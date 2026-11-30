@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-01
 - Current Sprint: ECO-01-S01
-- Current Task: ECO-01.001 — Reconcile the mandate and audit backlog with this ledger; reproduce each claimed defect against current source and record which are confirmed, already fixed or unconfirmed
+- Current Task: ECO-01.002 — Run the previously skipped Rust suite (`cargo test --release`) and verify signed-in screens with a safe test identity
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-01.002 — Run the previously skipped Rust suite (`cargo test --release`) and verify signed-in screens with a safe test identity
+- Next Task: ECO-01.003 — Blank stays blank: no import or cost path turns a missing decimal into zero
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 219
-- Remaining Tasks: 42
-- Completion: 83.9%
+- Completed Tasks: 220
+- Remaining Tasks: 41
+- Completion: 84.3%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -417,8 +417,8 @@ Owner request (2026-11-15, extended same day to all raw-material documents and e
 
 ## Sprint ECO-01-S01 — Stabilization and specialist gaps (FL-FIX)
 Owner mandate (2026-11-30): `docs/ecosystem/POVU_CLAUDE_EXECUTION_HANDOFF.md` (FormuLab) and the ERP lead mandate in fmcg-erp-system. Audit inputs: `docs/audits/FORMULAB_PROPOSED_BACKLOG.md`, `docs/audits/FORMULAB_ERP_INTEGRATION_AUDIT.md` (commit `570da47`). Stabilize and close local specialist gaps before any live integration. Live acceptance that needs ERP data, equipment, paid standards, entitlements or a qualified reviewer stays external and is recorded per task.
-- [~] ECO-01.001 — Reconcile the mandate and audit backlog with this ledger; reproduce each claimed defect against current source and record which are confirmed, already fixed or unconfirmed
-- [ ] ECO-01.002 — Run the previously skipped Rust suite (`cargo test --release`) and verify signed-in screens with a safe test identity
+- [x] ECO-01.001 — Reconcile the mandate and audit backlog with this ledger; reproduce each claimed defect against current source and record which are confirmed, already fixed or unconfirmed
+- [~] ECO-01.002 — Run the previously skipped Rust suite (`cargo test --release`) and verify signed-in screens with a safe test identity
 - [ ] ECO-01.003 — Blank stays blank: no import or cost path turns a missing decimal into zero
 - [ ] ECO-01.004 — Units of measure and currency codes: one validated vocabulary and explicit conversion, no silent mismatch
 - [ ] ECO-01.005 — Immutable published content hash for every formulation version (distinct from the generated-candidate fingerprint), verified on read
