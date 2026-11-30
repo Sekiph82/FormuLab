@@ -529,7 +529,7 @@ export const PACKAGING_BOM_LINE_FIELDS: FieldSpec[] = [
  */
 export function aggregateBomRows(
   rows: Record<string, unknown>[],
-): { code: string; skuCode: string; fillQuantity: string; fillUnit: string; fillLossPercent: string; unitsPerCase?: number; lines: { componentCode: string; quantityPerUnit: string; notes?: string }[] }[] {
+): { code: string; skuCode: string; fillQuantity?: string; fillUnit: string; fillLossPercent: string; unitsPerCase?: number; lines: { componentCode: string; quantityPerUnit: string; notes?: string }[] }[] {
   const byCode = new Map<string, Record<string, unknown>[]>();
   for (const row of rows) {
     const code = String(row.bomCode ?? "");
@@ -541,7 +541,8 @@ export function aggregateBomRows(
     return {
       code,
       skuCode: String(first.skuCode ?? ""),
-      fillQuantity: String(first.fillQuantity ?? "0"),
+      // Required on the BOM: a missing fill stays missing so validation reports it (never 0 ml).
+      ...(first.fillQuantity !== undefined && first.fillQuantity !== "" ? { fillQuantity: String(first.fillQuantity) } : {}),
       fillUnit: String(first.fillUnit ?? "ml"),
       fillLossPercent: String(first.fillLossPercent ?? "0"),
       unitsPerCase: typeof first.unitsPerCase === "number" ? first.unitsPerCase : undefined,

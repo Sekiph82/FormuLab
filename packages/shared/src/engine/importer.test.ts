@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { packagingBomSchema } from "../schemas/costing";
 import {
   MATERIAL_FIELDS,
   PACKAGING_BOM_LINE_FIELDS,
@@ -227,6 +228,18 @@ describe("aggregateBomRows", () => {
     expect(boms[0]).toMatchObject({ code: "BOM-1", skuCode: "SKU-1", fillQuantity: "500", fillUnit: "ml" });
     expect(boms[0].lines).toHaveLength(3);
     expect(boms[0].lines.map((l) => l.componentCode)).toEqual(["BOTTLE-500", "TRIGGER-1", "LABEL-1"]);
+  });
+
+  it("leaves a missing fill quantity missing instead of making it zero", () => {
+    const p = previewImportRows<Record<string, unknown>>(
+      [["bomCode", "skuCode", "componentCode", "quantityPerUnit", "fillQuantity", "fillUnit"],
+       ["BOM-2", "SKU-2", "BOTTLE-500", "1", "", ""]],
+      PACKAGING_BOM_LINE_FIELDS, [], { codeField: "bomCode", allowRepeatedCode: true },
+    );
+    const [bom] = aggregateBomRows(p.valid);
+    expect(bom.fillQuantity).toBeUndefined();
+    // The required field then fails validation rather than storing a 0 ml fill.
+    expect(packagingBomSchema.safeParse({ schemaVersion: "1.0", ...bom }).success).toBe(false);
   });
 });
 

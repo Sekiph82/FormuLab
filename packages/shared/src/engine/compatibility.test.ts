@@ -26,6 +26,32 @@ const ruleFor = (id: string): CompatibilityRule => {
   return r;
 };
 
+describe("evaluateCompatibility — a bound that is not set is not a bound of zero", () => {
+  const authored = (ruleType: CompatibilityRule["ruleType"], condition: Record<string, unknown>): CompatibilityRule => ({
+    schemaVersion: "1.0", id: `user-${ruleType}`, version: "1.0", name: "user rule", status: "draft", active: true, severity: "warning",
+    ruleType, conditions: [{ label: "surfactant", functionsAny: ["anionic_surfactant"], ...condition }],
+    message: "out of range", sourceReferences: [], verificationStatus: "not_verified",
+  } as unknown as CompatibilityRule);
+  const lines = [line({ displayName: "SLES", percent: "5", functions: ["anionic_surfactant"] })];
+
+  it("a minimum-only concentration rule does not flag a line above the minimum", () => {
+    const rule = authored("concentration_dependent", { minConcentrationPercent: "1" });
+    expect(evaluateCompatibility(lines, [rule], { materials: [] })).toHaveLength(0);
+    expect(evaluateCompatibility([line({ displayName: "SLES", percent: "0.5", functions: ["anionic_surfactant"] })], [rule], { materials: [] })).toHaveLength(1);
+  });
+
+  it("a minimum-only pH rule does not flag a pH above the minimum", () => {
+    const rule = authored("ph_dependent", { phMin: "4" });
+    expect(evaluateCompatibility(lines, [rule], { materials: [], phTarget: "6" })).toHaveLength(0);
+    expect(evaluateCompatibility(lines, [rule], { materials: [], phTarget: "3" })).toHaveLength(1);
+  });
+
+  it("a temperature rule without a maximum never flags", () => {
+    const rule = authored("temperature_dependent", {});
+    expect(evaluateCompatibility(lines, [rule], { materials: [], processTempC: "75" })).toHaveLength(0);
+  });
+});
+
 describe("evaluateCompatibility", () => {
   it("flags an anionic + cationic combination", () => {
     const lines = [

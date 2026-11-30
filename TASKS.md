@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-01
 - Current Sprint: ECO-01-S01
-- Current Task: ECO-01.002 — Run the previously skipped Rust suite (`cargo test --release`) and verify signed-in screens with a safe test identity
+- Current Task: ECO-01.004 — Units of measure and currency codes: one validated vocabulary and explicit conversion, no silent mismatch
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-01.003 — Blank stays blank: no import or cost path turns a missing decimal into zero
+- Next Task: ECO-01.005 — Immutable published content hash for every formulation version (distinct from the generated-candidate fingerprint), verified on read
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 220
-- Remaining Tasks: 41
-- Completion: 84.3%
+- Completed Tasks: 222
+- Remaining Tasks: 39
+- Completion: 85.1%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -418,9 +418,9 @@ Owner request (2026-11-15, extended same day to all raw-material documents and e
 ## Sprint ECO-01-S01 — Stabilization and specialist gaps (FL-FIX)
 Owner mandate (2026-11-30): `docs/ecosystem/POVU_CLAUDE_EXECUTION_HANDOFF.md` (FormuLab) and the ERP lead mandate in fmcg-erp-system. Audit inputs: `docs/audits/FORMULAB_PROPOSED_BACKLOG.md`, `docs/audits/FORMULAB_ERP_INTEGRATION_AUDIT.md` (commit `570da47`). Stabilize and close local specialist gaps before any live integration. Live acceptance that needs ERP data, equipment, paid standards, entitlements or a qualified reviewer stays external and is recorded per task.
 - [x] ECO-01.001 — Reconcile the mandate and audit backlog with this ledger; reproduce each claimed defect against current source and record which are confirmed, already fixed or unconfirmed
-- [~] ECO-01.002 — Run the previously skipped Rust suite (`cargo test --release`) and verify signed-in screens with a safe test identity
-- [ ] ECO-01.003 — Blank stays blank: no import or cost path turns a missing decimal into zero
-- [ ] ECO-01.004 — Units of measure and currency codes: one validated vocabulary and explicit conversion, no silent mismatch
+- [x] ECO-01.002 — Run the previously skipped Rust suite (`cargo test --release`): 421 passed at `5f5ce35` (signed-in screen checks moved to ECO-01.021: a QA identity needs an administrator, not the owner's password)
+- [x] ECO-01.003 — Blank stays blank: no import or cost path turns a missing decimal into zero
+- [~] ECO-01.004 — Units of measure and currency codes: one validated vocabulary and explicit conversion, no silent mismatch
 - [ ] ECO-01.005 — Immutable published content hash for every formulation version (distinct from the generated-candidate fingerprint), verified on read
 - [ ] ECO-01.006 — Approval provenance: approval records bind user, role, time, reason and the version content hash
 - [ ] ECO-01.007 — Approval re-authentication and optional TOTP MFA for approver and administrator roles; internal signature evidence (not a legal e-signature claim)
@@ -437,7 +437,7 @@ Owner mandate (2026-11-30): `docs/ecosystem/POVU_CLAUDE_EXECUTION_HANDOFF.md` (F
 - [ ] ECO-01.018 — Engineering scale-up checks against explicit equipment constraints (fixtures until ERP equipment data exists)
 - [ ] ECO-01.019 — Regulatory change records that flag affected rules and formulation versions for re-verification
 - [!] ECO-01.020 — Licensed full-text (Elsevier/ScienceDirect) adapter — BLOCKED: no institutional entitlement exists; open-access research stays available
-- [ ] ECO-01.021 — ECO-01 closure: regression, real UI checks, release build and push
+- [ ] ECO-01.021 — ECO-01 closure: regression, real UI checks of signed-in screens with an administrator-created QA identity, release build and push
 
 ## Sprint ECO-02-S01 — FormuLab Server and multi-user operation (FL-SERVER)
 Company-hosted specialist service and central store reusing the existing headless engines (Python `run_cli.py`, PuLP optimizer, UI-independent `packages/shared` engines). No shared writable folders, no duplicate engines, no runtime dependency installs.
