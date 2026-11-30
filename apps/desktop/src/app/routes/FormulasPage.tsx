@@ -508,6 +508,7 @@ export function FormulasPage() {
             versionId={baseVersion?.id}
             lines={draft.value.lines}
             batchKg={draft.value.basisBatchKg}
+            unsavedChanges={dirty}
           />
         )}
 

@@ -511,6 +511,7 @@ export function costSku(
 ): SkuCost {
   const byCode = new Map(components.map((c) => [c.code, c]));
   const warnings: string[] = [];
+  const rateCodes = new Set<string>();
 
   // Fill → kg of product.
   const fill = dec(bom.fillQuantity);
@@ -567,6 +568,7 @@ export function costSku(
         continue;
       }
       unit = unit.times(rate.rate);
+      rateCodes.add(rate.rateCode);
     }
     // Scrap on the line means more components are bought than shipped.
     const waste = ONE_HUNDRED.plus(dec(component.wasteFactorPercent ?? "0")).dividedBy(ONE_HUNDRED);
@@ -598,6 +600,7 @@ export function costSku(
       packedUnitCost && bom.unitsPerCase
         ? fmtMoney(packedUnitCost.times(bom.unitsPerCase), currency)
         : undefined,
+    exchangeRateCodes: [...rateCodes],
     warnings,
   };
 }
@@ -675,8 +678,21 @@ export function buildCostSnapshot(
     batchKg: input.batchKg,
     calculatedAt: new Date().toISOString(),
     calculatedBy: opts.calculatedBy ?? "local",
+    asOf: input.asOf,
+    frozenInputs: {
+      lines: input.lines,
+      factoryProfile: input.profile,
+      packagingComponents: input.packagingComponents ?? [],
+      boms: input.boms ?? [],
+      densityKgPerL: input.densityKgPerL,
+      materialDensities: Object.fromEntries(
+        input.materials
+          .filter((m) => m.density && input.lines.some((l) => l.materialCode === m.code))
+          .map((m) => [m.code, m.density as string]),
+      ),
+    },
     priceRecordCodes: formula.priceRecordCodes,
-    exchangeRateCodes: formula.exchangeRateCodes,
+    exchangeRateCodes: [...new Set([...formula.exchangeRateCodes, ...skuCosts.flatMap((s) => s.exchangeRateCodes)])],
     packagingComponentCodes: (input.packagingComponents ?? []).map((c) => c.code),
     factoryProfileCode: input.profile?.code,
     lines: formula.lines,
@@ -697,6 +713,74 @@ export function buildCostSnapshot(
     skuCosts,
     missingDataWarnings: warnings,
   };
+}
+
+// ------------------------------------------------------------ reproduction ---
+
+export interface CostReproduction {
+  /** `reproduced`: identical figures; `differs`: same inputs, different figures (an engine
+   *  change); `not_reproducible`: the snapshot predates frozen inputs or a referenced record is gone. */
+  status: "reproduced" | "differs" | "not_reproducible";
+  reasons: string[];
+  recomputed?: CostSnapshot;
+}
+
+const REPRODUCED_FIELDS = [
+  "rawMaterialCost", "landedMaterialCost", "labourCost", "utilitiesCost", "qcCost", "wasteCost",
+  "overheadCost", "totalManufacturingCost", "costPerKg", "costPerLitre", "impliedTargetSellingPricePerKg",
+] as const;
+
+/**
+ * ECO-01.008: recompute a saved snapshot from its own frozen inputs and only the (append-only)
+ * price and exchange-rate records it names, then compare. Prices added later — even backdated —
+ * cannot leak in, because the library is restricted to the recorded codes.
+ */
+export function reproduceCostSnapshot(
+  snapshot: CostSnapshot,
+  library: { prices: MaterialPrice[]; rates: ExchangeRate[] },
+): CostReproduction {
+  const frozen = snapshot.frozenInputs;
+  if (!frozen || !snapshot.asOf) {
+    return { status: "not_reproducible", reasons: ["The snapshot was saved before its inputs were frozen."] };
+  }
+  const prices = library.prices.filter((p) => snapshot.priceRecordCodes.includes(p.code));
+  const rates = library.rates.filter((r) => snapshot.exchangeRateCodes.includes(r.code));
+  const reasons = [
+    ...snapshot.priceRecordCodes.filter((c) => !prices.some((p) => p.code === c)).map((c) => `Price record ${c} is missing.`),
+    ...snapshot.exchangeRateCodes.filter((c) => !rates.some((r) => r.code === c)).map((c) => `Exchange rate ${c} is missing.`),
+  ];
+  if (reasons.length > 0) return { status: "not_reproducible", reasons };
+
+  const recomputed = buildCostSnapshot(
+    snapshot.formulationId,
+    snapshot.versionId,
+    {
+      lines: frozen.lines,
+      batchKg: snapshot.batchKg,
+      currency: snapshot.currency,
+      asOf: snapshot.asOf,
+      // Only `code` and `density` of a material are read by the cost engine.
+      materials: Object.entries(frozen.materialDensities).map(([code, density]) => ({ code, density }) as unknown as RawMaterial),
+      prices,
+      rates,
+      profile: frozen.factoryProfile,
+      packagingComponents: frozen.packagingComponents,
+      boms: frozen.boms,
+      densityKgPerL: frozen.densityKgPerL,
+    },
+    { code: snapshot.code, calculatedBy: snapshot.calculatedBy },
+  );
+
+  for (const field of REPRODUCED_FIELDS) {
+    if (snapshot[field] !== recomputed[field]) reasons.push(`${field}: saved ${snapshot[field] ?? "—"}, recomputed ${recomputed[field] ?? "—"}.`);
+  }
+  snapshot.lines.forEach((line, i) => {
+    if (line.lineCost !== recomputed.lines[i]?.lineCost) reasons.push(`Line ${line.displayName}: saved ${line.lineCost ?? "—"}, recomputed ${recomputed.lines[i]?.lineCost ?? "—"}.`);
+  });
+  snapshot.skuCosts.forEach((sku, i) => {
+    if (sku.packedUnitCost !== recomputed.skuCosts[i]?.packedUnitCost) reasons.push(`SKU ${sku.skuCode}: saved ${sku.packedUnitCost ?? "—"}, recomputed ${recomputed.skuCosts[i]?.packedUnitCost ?? "—"}.`);
+  });
+  return { status: reasons.length === 0 ? "reproduced" : "differs", reasons, recomputed };
 }
 
 // --------------------------------------------------------- cost comparison ---

@@ -1070,7 +1070,8 @@
     "snapshotInfoBody": "Le coût en direct est recalculé à chaque modification de la formule. Un instantané n'est enregistré que sur demande et ne change plus ensuite — il reflète le coût réel à ce moment-là.",
     "reasons": {
       "busy": "Enregistrement en cours — veuillez patienter.",
-      "needVersion": "Sélectionnez une version enregistrée avant d'enregistrer un instantané de coût."
+      "needVersion": "Sélectionnez une version enregistrée avant d'enregistrer un instantané de coût.",
+      "unsavedChanges": "Enregistrez d’abord la formule comme version : l’instantané de coût doit correspondre à une version enregistrée, pas à des modifications non enregistrées."
     }
   },
   "inventory": {

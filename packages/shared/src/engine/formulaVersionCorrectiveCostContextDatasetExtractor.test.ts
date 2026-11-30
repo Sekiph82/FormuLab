@@ -379,7 +379,7 @@ describe("extractFormulaVersionCorrectiveCostContextRows", () => {
     it("preserves the full CostSnapshot record verbatim, including lines/warnings/skuCosts", () => {
       const rich = costSnapshot({
         lines: [{ lineId: "L1", displayName: "Water", percent: "60", quantityKg: "60", lineCost: "0" }],
-        skuCosts: [{ skuCode: "SKU-0001", fillQuantity: "250", fillUnit: "ml", warnings: [] }],
+        skuCosts: [{ skuCode: "SKU-0001", fillQuantity: "250", fillUnit: "ml", exchangeRateCodes: [], warnings: [] }],
         missingDataWarnings: ["No price for material X"],
         rawMaterialCost: "12.50",
         costPerKg: "12.50",

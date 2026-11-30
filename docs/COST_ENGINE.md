@@ -133,6 +133,20 @@ Updating a current price does **not** rewrite a historical snapshot. The
 `upsert_master_records` rejects an existing code with an explanatory error. To
 get a current figure, create a new snapshot.
 
+### Reproducing a snapshot (ECO-01.008)
+
+Prices and exchange rates are append-only, so a snapshot can keep pointing at them by code. The
+factory profile, packaging components, BOMs, product density and material densities are editable,
+so the snapshot keeps copies of them in `frozenInputs`, together with the formula lines and the
+`asOf` date prices were selected for. Packaging exchange rates are recorded too.
+
+`reproduceCostSnapshot(snapshot, { prices, rates })` recomputes from those copies and from only the
+price and rate records the snapshot names, so a later or backdated price cannot leak in. It returns
+`reproduced`, `differs` (same inputs, different figures: an engine change or an altered record) or
+`not_reproducible` (a snapshot saved before ECO-01.008, or a referenced record is gone), with
+reasons. A snapshot can only be saved when the formula has no unsaved edits, so its lines are the
+saved version's lines.
+
 ## Cost comparison
 
 `compareCostSnapshots` reports the difference in each layer and attributes it by

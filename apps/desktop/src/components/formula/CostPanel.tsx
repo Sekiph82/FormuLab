@@ -35,11 +35,14 @@ export function CostPanel({
   versionId,
   lines,
   batchKg,
+  unsavedChanges = false,
 }: {
   formulation: Formulation;
   versionId?: string;
   lines: FormulationLine[];
   batchKg: string;
+  /** ECO-01.008: the lines differ from the saved version, so a snapshot would mislabel them. */
+  unsavedChanges?: boolean;
 }) {
   const { t } = useTranslation(["session", "common"]);
   const [materials, setMaterials] = useState<RawMaterial[]>([]);
@@ -127,6 +130,10 @@ export function CostPanel({
       setError(t("cost.needVersion"));
       return;
     }
+    if (unsavedChanges) {
+      setError(t("cost.reasons.unsavedChanges"));
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -181,7 +188,9 @@ export function CostPanel({
               ? { code: "cost_snapshot_busy", messageKey: "cost.reasons.busy", resolvable: true }
               : !versionId
                 ? { code: "cost_snapshot_no_version", messageKey: "cost.reasons.needVersion", relatedTopicId: "formulation", resolvable: true }
-                : null
+                : unsavedChanges
+                  ? { code: "cost_snapshot_unsaved_changes", messageKey: "cost.reasons.unsavedChanges", relatedTopicId: "formulation", resolvable: true }
+                  : null
           }
           onClick={() => void saveSnapshot()}
           ns="session"

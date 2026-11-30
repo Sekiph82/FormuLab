@@ -1070,7 +1070,8 @@
     "snapshotInfoBody": "El costo en vivo se recalcula a medida que cambia la fórmula. Una instantánea solo se escribe cuando la solicita, y una vez escrita no cambia — refleja el costo real en ese momento.",
     "reasons": {
       "busy": "Guardando — espere.",
-      "needVersion": "Seleccione una versión guardada antes de guardar una instantánea de costo."
+      "needVersion": "Seleccione una versión guardada antes de guardar una instantánea de costo.",
+      "unsavedChanges": "Guarde primero la fórmula como versión: la instantánea de costo debe coincidir con una versión guardada, no con cambios sin guardar."
     }
   },
   "inventory": {

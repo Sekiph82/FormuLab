@@ -1070,7 +1070,8 @@
     "snapshotInfoBody": "Canlı maliyet, formül değiştikçe yeniden hesaplanır. Anlık görüntü yalnızca talep edildiğinde yazılır ve yazıldıktan sonra değişmez — o andaki gerçek maliyeti gösterir.",
     "reasons": {
       "busy": "Kaydediliyor — lütfen bekleyin.",
-      "needVersion": "Maliyet anlık görüntüsünü kaydetmeden önce kaydedilmiş bir sürüm seçin."
+      "needVersion": "Maliyet anlık görüntüsünü kaydetmeden önce kaydedilmiş bir sürüm seçin.",
+      "unsavedChanges": "Önce formülü sürüm olarak kaydedin: maliyet anlık görüntüsü kaydedilmemiş düzenlemelerle değil, kaydedilmiş bir sürümle eşleşmelidir."
     }
   },
   "inventory": {

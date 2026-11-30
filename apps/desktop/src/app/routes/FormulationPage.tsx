@@ -182,7 +182,7 @@ export function FormulationPage() {
         )}
 
         {tab === "cost" && draft.value && (
-          <CostPanel formulation={active} versionId={ws.baseVersion?.id} lines={draft.value.lines} batchKg={draft.value.basisBatchKg} />
+          <CostPanel formulation={active} versionId={ws.baseVersion?.id} lines={draft.value.lines} batchKg={draft.value.basisBatchKg} unsavedChanges={ws.dirty} />
         )}
 
         {tab === "packaging" && <PackagingSummaryTab targetSkuCodes={active.targetSkuCodes} packagingBoms={ws.packagingBoms} />}

@@ -1070,7 +1070,8 @@
     "snapshotInfoBody": "Die aktuellen Kosten werden bei jeder Formeländerung neu berechnet. Ein Snapshot wird nur auf Anfrage geschrieben und ändert sich danach nicht mehr — er zeigt, was die Kosten zu diesem Zeitpunkt tatsächlich waren.",
     "reasons": {
       "busy": "Wird gespeichert — bitte warten.",
-      "needVersion": "Wählen Sie eine gespeicherte Version aus, bevor Sie einen Kosten-Snapshot speichern."
+      "needVersion": "Wählen Sie eine gespeicherte Version aus, bevor Sie einen Kosten-Snapshot speichern.",
+      "unsavedChanges": "Speichern Sie die Rezeptur zuerst als Version: Der Kosten-Snapshot muss einer gespeicherten Version entsprechen, nicht ungespeicherten Änderungen."
     }
   },
   "inventory": {

@@ -1070,7 +1070,8 @@
     "snapshotInfoBody": "The live cost recalculates as the formula changes. A snapshot is written only when you ask for one, and once written it does not move — it is what the cost actually was at that moment.",
     "reasons": {
       "busy": "Saving — please wait.",
-      "needVersion": "Select a saved version before saving a cost snapshot."
+      "needVersion": "Select a saved version before saving a cost snapshot.",
+      "unsavedChanges": "Save the formula as a version first: the cost snapshot must match a saved version, not unsaved edits."
     }
   },
   "inventory": {

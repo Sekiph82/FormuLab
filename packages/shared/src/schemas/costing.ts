@@ -16,7 +16,7 @@
  *    a formula cost last quarter — that history is what a margin review reads.
  */
 import { z } from "zod";
-import { decimalString } from "./formulation";
+import { decimalString, formulationLineSchema } from "./formulation";
 import { currencyCode } from "./primitives";
 
 /** Currencies the platform ships with. Adding one is a data change. */
@@ -248,6 +248,8 @@ export const skuCostSchema = z.object({
   filledUnitCost: decimalString.optional(),
   packedUnitCost: decimalString.optional(),
   caseCost: decimalString.optional(),
+  /** ECO-01.008: the exchange-rate records used to convert packaging prices. */
+  exchangeRateCodes: z.array(z.string()).default([]),
   warnings: z.array(z.string()).default([]),
 });
 export type SkuCost = z.infer<typeof skuCostSchema>;
@@ -268,6 +270,22 @@ export const costSnapshotSchema = z.object({
   batchKg: decimalString,
   calculatedAt: z.string(),
   calculatedBy: z.string().default("local"),
+  /** ECO-01.008: the date prices and exchange rates were selected for. Absent on older snapshots. */
+  asOf: z.string().optional(),
+  /** ECO-01.008: copies of every editable input the calculation read, so the snapshot can be
+   *  recomputed after the library changes. Prices and exchange rates are append-only and stay
+   *  referenced by code. Absent on snapshots saved before ECO-01.008. */
+  frozenInputs: z
+    .object({
+      lines: z.array(formulationLineSchema),
+      factoryProfile: factoryCostProfileSchema.optional(),
+      packagingComponents: z.array(packagingComponentSchema).default([]),
+      boms: z.array(packagingBomSchema).default([]),
+      densityKgPerL: decimalString.optional(),
+      /** Material density (kg/L) by material code, for volume-priced lines. */
+      materialDensities: z.record(z.string(), decimalString).default({}),
+    })
+    .optional(),
 
   /** Inputs, by code, so the calculation can be re-explained a year later. */
   priceRecordCodes: z.array(z.string()).default([]),
