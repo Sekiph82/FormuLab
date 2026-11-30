@@ -342,6 +342,39 @@ describe("formula cost", () => {
     expect(c.incomplete).toBe(true);
     expect(c.warnings.join(" ")).toMatch(/no recorded density/);
   });
+
+  // ECO-01.004: a price unit other than kg or litre used to be costed as if it were per kg.
+  const costed = (priceUnit: string, priceValue: string) =>
+    costFormula({
+      lines: [line({ id: "s", displayName: "SLES", percent: "100", materialCode: "M-SLES" })],
+      batchKg: "105",
+      currency: "KES",
+      asOf: NOW,
+      materials,
+      prices: [price({ code: `pr-${priceUnit}`, materialCode: "M-SLES", price: priceValue, currency: "KES", priceUnit })],
+      rates: RATES,
+    });
+
+  it("converts gram, tonne and pound prices exactly to the batch mass", () => {
+    expect(costed("g", "0.1").rawMaterialCost.toString()).toBe("10500"); // 105,000 g x 0.1
+    expect(costed("t", "100000").rawMaterialCost.toString()).toBe("10500"); // 0.105 t x 100,000
+    expect(costed("tonne", "100000").rawMaterialCost.toString()).toBe("10500");
+    expect(costed("lb", "1").rawMaterialCost.toFixed(4)).toBe("231.4854"); // 105 kg / 0.45359237 = 231.48537...
+  });
+
+  it("converts a per-millilitre price through density", () => {
+    // 105 kg at 1.05 kg/L is 100 L = 100,000 ml, at 0.1/ml.
+    expect(costed("ml", "0.1").rawMaterialCost.toString()).toBe("10000");
+    expect(costed("Litre", "100").rawMaterialCost.toString()).toBe("10000");
+  });
+
+  it("refuses a price per piece instead of costing it as per kg", () => {
+    const c = costed("pcs", "5");
+    expect(c.incomplete).toBe(true);
+    expect(c.lines[0]!.missingReason).toBe("unconvertible_unit");
+    expect(c.rawMaterialCost.toString()).toBe("0");
+    expect(c.warnings.join(" ")).toMatch(/not a mass or volume unit/);
+  });
 });
 
 describe("conversion cost", () => {

@@ -17,6 +17,7 @@
  */
 import { z } from "zod";
 import { decimalString } from "./formulation";
+import { currencyCode } from "./primitives";
 
 /** Currencies the platform ships with. Adding one is a data change. */
 export const CURRENCIES = ["KES", "USD", "EUR", "GBP", "TRY"] as const;
@@ -47,8 +48,8 @@ export const DEFAULT_CURRENCIES: Currency[] = [
 export const exchangeRateSchema = z.object({
   schemaVersion: z.literal("1.0"),
   code: z.string().min(1),
-  baseCurrency: z.string().min(1),
-  quoteCurrency: z.string().min(1),
+  baseCurrency: currencyCode,
+  quoteCurrency: currencyCode,
   /** Units of quote currency per one unit of base. */
   rate: decimalString,
   effectiveFrom: z.string(),
@@ -92,7 +93,7 @@ export const packagingComponentSchema = z.object({
   /** Unit the price is per, usually "piece" but "m" for film. */
   unit: z.string().default("piece"),
   unitPrice: decimalString.optional(),
-  currency: z.string().default("KES"),
+  currency: currencyCode.default("KES"),
   moq: decimalString.optional(),
   effectiveFrom: z.string().optional(),
   /** Component weight in grams, for transport and sustainability figures. */
@@ -156,7 +157,7 @@ export const factoryCostProfileSchema = z.object({
   schemaVersion: z.literal("1.0"),
   code: z.string().min(1),
   name: z.string().min(1),
-  currency: z.string().default("KES"),
+  currency: currencyCode.default("KES"),
   electricityPerKwh: decimalString.optional(),
   waterPerM3: decimalString.optional(),
   steamPerKg: decimalString.optional(),
@@ -227,7 +228,7 @@ export const costLineSchema = z.object({
   lineCost: decimalString.optional(),
   landedLineCost: decimalString.optional(),
   /** Why a cost is missing, stated rather than left as a silent zero. */
-  missingReason: z.enum(["no_price", "no_exchange_rate", "expired_price"]).optional(),
+  missingReason: z.enum(["no_price", "no_exchange_rate", "expired_price", "unconvertible_unit"]).optional(),
 });
 export type CostLine = z.infer<typeof costLineSchema>;
 

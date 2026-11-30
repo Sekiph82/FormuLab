@@ -1058,7 +1058,8 @@
     "missing": {
       "no_price": "kayıtlı fiyat yok",
       "no_exchange_rate": "döviz kuru yok",
-      "expired_price": "fiyatın süresi dolmuş"
+      "expired_price": "fiyatın süresi dolmuş",
+      "unconvertible_unit": "fiyat birimi dönüştürülemiyor"
     },
     "incomplete": "Bu maliyet eksik",
     "notYetAvailable": "Henüz kullanılamıyor — ana veriler hâlâ yükleniyor.",

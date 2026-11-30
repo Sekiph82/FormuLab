@@ -16,7 +16,7 @@
  * production.
  */
 import { z } from "zod";
-import { decimalString, MATERIAL_FUNCTIONS } from "./primitives";
+import { currencyCode, decimalString, MATERIAL_FUNCTIONS } from "./primitives";
 
 /** Why a value is absent. Never collapse these into an empty string. */
 export const DATA_STATES = ["known", "missing", "unknown", "not_applicable", "not_verified"] as const;
@@ -141,7 +141,7 @@ export const supplierSchema = z.object({
   email: z.string().optional(),
   phone: z.string().optional(),
   /** Currency this supplier normally quotes in. */
-  currency: z.string().default("KES"),
+  currency: currencyCode.default("KES"),
   incoterm: z.string().optional(),
   paymentTerms: z.string().optional(),
   defaultLeadTimeDays: z.number().int().nonnegative().optional(),
@@ -184,7 +184,7 @@ export const materialPriceSchema = z.object({
   materialCode: z.string().min(1),
   supplierCode: z.string().optional(),
   price: decimalString,
-  currency: z.string().min(1),
+  currency: currencyCode,
   /** Unit the price is per, e.g. "kg", "L", "piece". */
   priceUnit: z.string().default("kg"),
   moq: decimalString.optional(),
@@ -235,7 +235,7 @@ export const inventoryRecordSchema = z.object({
   quarantined: z.boolean().default(false),
   released: z.boolean().default(false),
   unitCost: decimalString.optional(),
-  currency: z.string().optional(),
+  currency: currencyCode.optional(),
   updatedAt: z.string(),
   notes: z.string().optional(),
 });

@@ -12,6 +12,15 @@ export const decimalString = z
   .string()
   .regex(/^-?\d+(\.\d+)?$/, "must be a plain decimal string");
 
+/** An ISO 4217-style currency code: three letters, stored upper-case ("kes" -> "KES").
+ *  Free text ("Ksh", "Shillings") would never match an exchange rate and silently leave a
+ *  cost uncomputed, so it is refused at entry. */
+export const currencyCode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3}$/, "must be a three-letter currency code such as KES or USD");
+
 /** Functional roles a material can play. Constraints are expressed over these. */
 export const MATERIAL_FUNCTIONS = [
   "anionic_surfactant",

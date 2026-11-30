@@ -14,7 +14,7 @@ import { z } from "zod";
 import { REGULATORY_JURISDICTIONS, regulatoryClassificationResultSchema, regulatoryFindingSchema, regulatoryRuleVersionSnapshotSchema } from "./regulatory";
 import { dossierApprovalSnapshotSchema } from "./dossier";
 import { claimsLabelApprovalSnapshotSchema } from "./claimsLabels";
-import { decimalString, MATERIAL_FUNCTIONS, type MaterialFunction } from "./primitives";
+import { currencyCode, decimalString, MATERIAL_FUNCTIONS, type MaterialFunction } from "./primitives";
 
 export { decimalString, MATERIAL_FUNCTIONS, type MaterialFunction };
 
@@ -126,7 +126,7 @@ export const formulationLineSchema = z.object({
   technicalMaxPercent: decimalString.optional(),
   /** Price used for this line's cost, snapshotted so history cannot drift. */
   unitPrice: decimalString.optional(),
-  currency: z.string().optional(),
+  currency: currencyCode.optional(),
   /** Unit the price is quoted per, e.g. "kg" or "L". */
   priceUnit: z.string().optional(),
   provenance: provenanceSchema,

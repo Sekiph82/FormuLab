@@ -1058,7 +1058,8 @@
     "missing": {
       "no_price": "no price on record",
       "no_exchange_rate": "no exchange rate",
-      "expired_price": "price expired"
+      "expired_price": "price expired",
+      "unconvertible_unit": "価格単位を換算できません"
     },
     "incomplete": "This cost is incomplete",
     "notYetAvailable": "Not yet available — master data is still loading.",

@@ -26,8 +26,25 @@
  * `cost.ts`, not this module.
  */
 
-const MASS_UNITS: Record<string, number> = { mg: 0.001, g: 1, kg: 1000 };
-const VOLUME_UNITS: Record<string, number> = { ml: 1, l: 1000 };
+import Decimal from "decimal.js";
+
+// Exact factors to the dimension's base unit (g, ml). International avoirdupois pound and
+// ounce are exact by definition; "t"/"tonne" is the metric tonne. "ton" is deliberately absent:
+// it is ambiguous (short, long or metric) and a wrong guess is a silent 10% cost error.
+const MASS_FACTORS: Record<string, string> = { mg: "0.001", g: "1", kg: "1000", t: "1000000", lb: "453.59237", oz: "28.349523125" };
+const VOLUME_FACTORS: Record<string, string> = { ml: "1", cl: "10", dl: "100", l: "1000", m3: "1000000" };
+const ALIASES: Record<string, string> = {
+  gram: "g", grams: "g", kilogram: "kg", kilograms: "kg", kgs: "kg", tonne: "t", tonnes: "t", mt: "t",
+  lbs: "lb", litre: "l", liter: "l", litres: "l", liters: "l", ltr: "l", millilitre: "ml", milliliter: "ml", "m³": "m3", cbm: "m3",
+};
+const MASS_UNITS: Record<string, number> = Object.fromEntries(Object.entries(MASS_FACTORS).map(([k, v]) => [k, Number(v)]));
+const VOLUME_UNITS: Record<string, number> = Object.fromEntries(Object.entries(VOLUME_FACTORS).map(([k, v]) => [k, Number(v)]));
+
+/** The canonical token for a unit as written ("Litre" -> "l", "KGS" -> "kg"), or the trimmed lower-case input. */
+export function canonicalUnit(unit: string): string {
+  const u = unit.trim().toLowerCase();
+  return ALIASES[u] ?? u;
+}
 
 /** The real, complete set of unit tokens this authority actually converts
  *  between — read directly from the same tables `convertUnit()` uses, so a
@@ -38,7 +55,7 @@ export const KNOWN_UNITS = [...Object.keys(MASS_UNITS), ...Object.keys(VOLUME_UN
 export type UnitDimension = "mass" | "volume";
 
 export function unitDimension(unit: string): UnitDimension | undefined {
-  const u = unit.trim().toLowerCase();
+  const u = canonicalUnit(unit);
   if (u in MASS_UNITS) return "mass";
   if (u in VOLUME_UNITS) return "volume";
   return undefined;
@@ -63,6 +80,16 @@ export function convertUnit(quantity: number, from: string, to: string): UnitCon
   if (!fromDim || !toDim) return { error: "unknown_unit" };
   if (fromDim !== toDim) return { error: "incompatible_unit_conversion" };
   const table = fromDim === "mass" ? MASS_UNITS : VOLUME_UNITS;
-  const base = quantity * table[from.trim().toLowerCase()];
-  return { value: base / table[to.trim().toLowerCase()] };
+  const base = quantity * table[canonicalUnit(from)];
+  return { value: base / table[canonicalUnit(to)] };
+}
+
+/** Exact Decimal factor that turns a quantity in `from` into `to` (same dimension only), for
+ *  money and formula arithmetic where a binary float would drift. Undefined across dimensions
+ *  or for an unknown unit — never a guess. */
+export function unitFactor(from: string, to: string): Decimal | undefined {
+  const fromDim = unitDimension(from);
+  if (!fromDim || fromDim !== unitDimension(to)) return undefined;
+  const table = fromDim === "mass" ? MASS_FACTORS : VOLUME_FACTORS;
+  return new Decimal(table[canonicalUnit(from)]).dividedBy(table[canonicalUnit(to)]);
 }

@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-01
 - Current Sprint: ECO-01-S01
-- Current Task: ECO-01.004 — Units of measure and currency codes: one validated vocabulary and explicit conversion, no silent mismatch
+- Current Task: ECO-01.005 — Immutable published content hash for every formulation version (distinct from the generated-candidate fingerprint), verified on read
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-01.005 — Immutable published content hash for every formulation version (distinct from the generated-candidate fingerprint), verified on read
+- Next Task: ECO-01.006 — Approval provenance: approval records bind user, role, time, reason and the version content hash
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 222
-- Remaining Tasks: 39
-- Completion: 85.1%
+- Completed Tasks: 223
+- Remaining Tasks: 38
+- Completion: 85.4%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -420,8 +420,8 @@ Owner mandate (2026-11-30): `docs/ecosystem/POVU_CLAUDE_EXECUTION_HANDOFF.md` (F
 - [x] ECO-01.001 — Reconcile the mandate and audit backlog with this ledger; reproduce each claimed defect against current source and record which are confirmed, already fixed or unconfirmed
 - [x] ECO-01.002 — Run the previously skipped Rust suite (`cargo test --release`): 421 passed at `5f5ce35` (signed-in screen checks moved to ECO-01.021: a QA identity needs an administrator, not the owner's password)
 - [x] ECO-01.003 — Blank stays blank: no import or cost path turns a missing decimal into zero
-- [~] ECO-01.004 — Units of measure and currency codes: one validated vocabulary and explicit conversion, no silent mismatch
-- [ ] ECO-01.005 — Immutable published content hash for every formulation version (distinct from the generated-candidate fingerprint), verified on read
+- [x] ECO-01.004 — Units of measure and currency codes: one validated vocabulary and explicit conversion, no silent mismatch
+- [~] ECO-01.005 — Immutable published content hash for every formulation version (distinct from the generated-candidate fingerprint), verified on read
 - [ ] ECO-01.006 — Approval provenance: approval records bind user, role, time, reason and the version content hash
 - [ ] ECO-01.007 — Approval re-authentication and optional TOTP MFA for approver and administrator roles; internal signature evidence (not a legal e-signature claim)
 - [ ] ECO-01.008 — Historical price, FX and cost snapshots stay immutable and reproducible after later price changes

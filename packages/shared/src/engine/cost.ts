@@ -14,6 +14,7 @@
 import Decimal from "decimal.js";
 import { ONE_HUNDRED, ZERO, dec, fmt, fmtMoney } from "./decimal";
 import { resolvedPercent, toDecimalString } from "./formula";
+import { canonicalUnit, unitDimension, unitFactor } from "./unitConversion";
 import type { FormulationLine } from "../schemas/formulation";
 import type {
   CostLine,
@@ -322,14 +323,19 @@ export function costFormula(input: CostInput): FormulaCost {
     // material's density to become a per-kg cost. Without one, the conversion
     // would be a guess, so the line is reported as uncosted instead.
     const material = line.materialCode ? materialsByCode.get(line.materialCode) : undefined;
-    const priceUnit = (
+    const priceUnit = canonicalUnit(
       line.priceUnit ??
       (priceCode ? input.prices.find((p) => p.code === priceCode)?.priceUnit : undefined) ??
-      "kg"
-    ).toLowerCase();
+      "kg",
+    );
 
-    let qtyInPriceUnit = qtyKg;
-    if (priceUnit === "l" || priceUnit === "litre" || priceUnit === "liter") {
+    // The formula quantity is a mass (kg). A mass price unit converts exactly; a volume price unit
+    // needs the material's density (kg/L); anything else (pieces, drums) cannot be costed per kg.
+    let qtyInPriceUnit: Decimal;
+    const massFactor = unitFactor("kg", priceUnit);
+    if (massFactor) {
+      qtyInPriceUnit = qtyKg.times(massFactor);
+    } else if (unitDimension(priceUnit) === "volume") {
       const density = material?.density ? dec(material.density) : undefined;
       if (!density || density.isZero()) {
         incomplete = true;
@@ -341,12 +347,26 @@ export function costFormula(input: CostInput): FormulaCost {
           missingReason: "no_price",
         });
         warnings.push(
-          `"${line.displayName}" is priced per litre but has no recorded density, so its ` +
+          `"${line.displayName}" is priced per ${priceUnit} but has no recorded density, so its ` +
             `mass cannot be converted to volume.`,
         );
         continue;
       }
-      qtyInPriceUnit = qtyKg.dividedBy(density);
+      qtyInPriceUnit = qtyKg.dividedBy(density).times(unitFactor("l", priceUnit)!);
+    } else {
+      incomplete = true;
+      lines.push({
+        ...base,
+        unitPrice: toDecimalString(unitPrice, 6),
+        sourceCurrency,
+        priceRecordCode: priceCode,
+        missingReason: "unconvertible_unit",
+      });
+      warnings.push(
+        `"${line.displayName}" is priced per "${priceUnit}", which is not a mass or volume unit, ` +
+          `so it cannot be costed per kg. Record the price per kg, g, t, lb, l or ml.`,
+      );
+      continue;
     }
 
     const lineCost = qtyInPriceUnit.times(unitPrice).times(rate.rate);
