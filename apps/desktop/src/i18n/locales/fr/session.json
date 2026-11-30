@@ -2436,6 +2436,15 @@
     "reasons": {
       "exportBusy": "Génération en cours — veuillez patienter.",
       "exportNotAuthorized": "Seul un rôle réglementaire autorisé peut exporter le document de dossier."
+    },
+    "patents": {
+      "title": "Recherche de brevets (Europe PMC)",
+      "privacy": "Seul le texte de recherche est envoyé à l’index public des brevets d’Europe PMC. Les résultats sont des références, pas des conclusions juridiques.",
+      "query": "Ingrédients, fonction ou type de produit",
+      "search": "Rechercher",
+      "none": "Aucun brevet trouvé.",
+      "add": "Ajouter comme preuve",
+      "added": "Ajouté"
     }
   },
   "claimsLabels": {

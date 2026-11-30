@@ -2436,6 +2436,15 @@
     "reasons": {
       "exportBusy": "生成中です — お待ちください。",
       "exportNotAuthorized": "認可された規制関連の役割のみがドシエ文書をエクスポートできます。"
+    },
+    "patents": {
+      "title": "特許検索（Europe PMC）",
+      "privacy": "検索語だけがEurope PMCの公開特許索引に送信されます。結果は参考情報であり、法的結論ではありません。",
+      "query": "成分、機能、製品タイプ",
+      "search": "検索",
+      "none": "特許は見つかりませんでした。",
+      "add": "エビデンスとして追加",
+      "added": "追加済み"
     }
   },
   "claimsLabels": {

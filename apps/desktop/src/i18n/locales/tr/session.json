@@ -2436,6 +2436,15 @@
     "reasons": {
       "exportBusy": "Oluşturuluyor — lütfen bekleyin.",
       "exportNotAuthorized": "Dosya belgesini yalnızca yetkili bir düzenleyici rol dışa aktarabilir."
+    },
+    "patents": {
+      "title": "Patent araması (Europe PMC)",
+      "privacy": "Yalnızca arama metni Europe PMC'nin açık patent dizinine gönderilir. Sonuçlar referanstır, hukuki sonuç değildir.",
+      "query": "Bileşenler, işlev veya ürün tipi",
+      "search": "Ara",
+      "none": "Patent bulunamadı.",
+      "add": "Kanıt olarak ekle",
+      "added": "Eklendi"
     }
   },
   "claimsLabels": {

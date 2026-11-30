@@ -15,6 +15,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PatentSearchCard } from "./PatentSearchCard";
 import { Link } from "react-router-dom";
 import { ArrowLeft, FileCheck2, History, Plus, RotateCcw, ShieldCheck, Tags } from "lucide-react";
 import { useTrustedActor } from "@/lib/currentActor";
@@ -22,6 +23,8 @@ import {
   assembleDossierExportSnapshot,
   DOSSIER_EVIDENCE_CANDIDATE_SOURCE_KINDS,
   DOSSIER_EVIDENCE_TYPES,
+  patentEvidenceFields,
+  type PatentHit,
   DOSSIER_REQUIREMENT_TYPES,
   DOSSIER_REVIEW_OUTCOMES,
   DOSSIER_STATUSES,
@@ -847,6 +850,36 @@ export function DossierPanel({
     }
   };
 
+  /** ECO-01.014: a public patent hit becomes unverified `patent_reference` evidence. */
+  const addPatentEvidence = async (hit: PatentHit, query: string) => {
+    if (!selectedDossier) return;
+    try {
+      const item = addDraftEvidence(
+        {
+          dossierId: selectedDossier.id,
+          formulationId: formulation.id,
+          formulaVersionId: selectedDossier.formulaVersionId,
+          packagingSkuCode: selectedDossier.packagingSkuCode,
+          jurisdictions: selectedDossier.jurisdictions,
+          ...patentEvidenceFields(hit, query),
+        },
+        actor,
+      );
+      await upsertRecords("regulatory_evidence_items", [item]);
+      setEvidenceItems((prev) => [...prev, item]);
+      await appendAudit(
+        auditEvent(formulation.id, "dossier.evidence_added", {
+          versionId: selectedDossier.formulaVersionId,
+          detail: `patent ${hit.id}`,
+          metadata: { dossierId: selectedDossier.id, evidenceItemId: item.id },
+        }),
+      );
+      await onAuditChanged();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
   const persistEvidence = (item: RegulatoryDossierEvidenceItem) => {
     setEvidenceItems((prev) => prev.map((e) => (e.id === item.id ? item : e)));
     return upsertRecords("regulatory_evidence_items", [item]);
@@ -1579,6 +1612,10 @@ export function DossierPanel({
                   <Plus size={12} /> {t("dossier.addEvidence")}
                 </button>
               </div>
+              <PatentSearchCard
+                onAdd={addPatentEvidence}
+                addedIds={evidenceItems.filter((e) => e.dossierId === selectedDossier.id && e.evidenceType === "patent_reference").map((e) => e.documentNumber ?? "")}
+              />
               {evidenceForm && (
                 <div className="mb-3 rounded-card border border-border p-2.5">
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

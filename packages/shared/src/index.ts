@@ -663,6 +663,7 @@ export * from "./engine/materialIdentifiers";
 export * from "./engine/ghsMixture";
 export * from "./engine/sdsDraft";
 export * from "./engine/fragranceCompliance";
+export * from "./engine/patentEvidence";
 export * from "./engine/unitConversion";
 export * from "./engine/transformation";
 export * from "./engine/artifactNaming";

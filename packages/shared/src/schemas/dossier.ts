@@ -166,6 +166,8 @@ export const DOSSIER_EVIDENCE_TYPES = [
   "process_description",
   "batch_record",
   "specification",
+  /** ECO-01.014: a published patent found through a public patent index. Prior-art awareness only. */
+  "patent_reference",
   "other",
 ] as const;
 export type DossierEvidenceType = (typeof DOSSIER_EVIDENCE_TYPES)[number];
@@ -237,7 +239,7 @@ export type DossierEvidenceLifecycleStatus = (typeof DOSSIER_EVIDENCE_LIFECYCLE_
  *  covers automatic-discovery-then-accepted evidence from an existing
  *  trial/study/supplier/etc. record (spec §7); `sourceEntityId` then
  *  names that record. */
-export const DOSSIER_EVIDENCE_SOURCE_TYPES = ["uploaded", "formulab_record", "manual_entry"] as const;
+export const DOSSIER_EVIDENCE_SOURCE_TYPES = ["uploaded", "formulab_record", "manual_entry", "public_patent_search"] as const;
 export type DossierEvidenceSourceType = (typeof DOSSIER_EVIDENCE_SOURCE_TYPES)[number];
 
 export const regulatoryDossierEvidenceItemSchema = z.object({

@@ -2436,6 +2436,15 @@
     "reasons": {
       "exportBusy": "正在生成——请稍候。",
       "exportNotAuthorized": "只有获得授权的法规角色才能导出档案文件。"
+    },
+    "patents": {
+      "title": "专利检索（Europe PMC）",
+      "privacy": "仅将检索词发送到 Europe PMC 公开专利索引。结果仅供参考，不构成法律结论。",
+      "query": "成分、功能或产品类型",
+      "search": "检索",
+      "none": "未找到专利。",
+      "add": "添加为证据",
+      "added": "已添加"
     }
   },
   "claimsLabels": {

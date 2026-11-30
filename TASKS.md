@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-01
 - Current Sprint: ECO-01-S01
-- Current Task: ECO-01.014 — Patent search through a legitimate public API or an account-gated adapter, feeding the evidence matrix without legal conclusions
+- Current Task: ECO-01.015 — Laboratory sample register: receipt, location, chain of custody and disposal
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-01.015 — Laboratory sample register: receipt, location, chain of custody and disposal
+- Next Task: ECO-01.016 — Electronic lab notebook entries with lock and named reviewer
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 232
-- Remaining Tasks: 29
-- Completion: 88.9%
+- Completed Tasks: 233
+- Remaining Tasks: 28
+- Completion: 89.3%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -430,8 +430,8 @@ Owner mandate (2026-11-30): `docs/ecosystem/POVU_CLAUDE_EXECUTION_HANDOFF.md` (F
 - [x] ECO-01.011 — GHS mixture classification assistant from supplier SDS data with qualified human approval
 - [x] ECO-01.012 — Finished-product 16-section SDS draft from a formulation version, draft-only until a qualified human approves
 - [x] ECO-01.013 — Fragrance allergen and IFRA limit rules in the regulatory rule engine behind a rights and standards gate
-- [~] ECO-01.014 — Patent search through a legitimate public API or an account-gated adapter, feeding the evidence matrix without legal conclusions
-- [ ] ECO-01.015 — Laboratory sample register: receipt, location, chain of custody and disposal
+- [x] ECO-01.014 — Patent search through a legitimate public API or an account-gated adapter, feeding the evidence matrix without legal conclusions
+- [~] ECO-01.015 — Laboratory sample register: receipt, location, chain of custody and disposal
 - [ ] ECO-01.016 — Electronic lab notebook entries with lock and named reviewer
 - [ ] ECO-01.017 — Efficacy and preservative challenge test templates linked to claims
 - [ ] ECO-01.018 — Engineering scale-up checks against explicit equipment constraints (fixtures until ERP equipment data exists)

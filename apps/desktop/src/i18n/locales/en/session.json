@@ -2436,6 +2436,15 @@
     "reasons": {
       "exportBusy": "Generating — please wait.",
       "exportNotAuthorized": "Only an authorized regulatory role may export the dossier document."
+    },
+    "patents": {
+      "title": "Patent search (Europe PMC)",
+      "privacy": "Only the search text is sent to Europe PMC's public patent index. Results are references, not legal conclusions.",
+      "query": "Ingredients, function or product type",
+      "search": "Search",
+      "none": "No patents found.",
+      "add": "Add as evidence",
+      "added": "Added"
     }
   },
   "claimsLabels": {
