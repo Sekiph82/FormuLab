@@ -441,6 +441,19 @@ export const approvalRecordSchema = z.object({
    *  version as stored (never from the caller); `approvedAt` is the backend's clock. Absent on
    *  records saved before ECO-01.006 and on rejections of versions saved without a digest. */
   versionContentHash: versionContentHashSchema.optional(),
+  /** ECO-01.007: written by the desktop backend after the approver re-entered their password (and
+   *  authenticator code when two-step verification is on). Internal evidence only — explicitly not
+   *  a legally recognized electronic signature. Absent on rejections and on older records. */
+  signatureEvidence: z
+    .object({
+      kind: z.literal("internal_approval_evidence"),
+      method: z.enum(["password", "password+totp"]),
+      reauthenticatedAt: z.string(),
+      algorithm: z.literal("sha256"),
+      digest: z.string().regex(/^[0-9a-f]{64}$/),
+      notice: z.string(),
+    })
+    .optional(),
   /** Distinct from `approvedBy`'s free-text name: the actor's stable user id
    *  and role, so a record can be traced to an account, not just a label. */
   reviewerUserId: z.string().optional(),

@@ -1883,10 +1883,13 @@
       "busy": "Wird verarbeitet — bitte warten.",
       "notReady": "Noch nicht alle Bereitschaftsblocker sind behoben ({{count}} verbleibend).",
       "roleNotAuthorized": "Ihre aktuelle Rolle darf diesen Statuswechsel nicht genehmigen.",
-      "missingFields": "Geben Sie vor der Genehmigung Ihren Namen und einen Grund ein.",
+      "missingFields": "Geben Sie vor der Freigabe Ihren Namen, eine Begründung und Ihr Passwort ein.",
       "stateInfoTitle": "Genehmigungsstatus",
       "stateInfoBody": "pilot_approved und production_approved erfordern jeweils eine namentlich genannte, autorisierte menschliche Rolle — kein automatisierter Akteur (Agent, System oder Import) kann eine Formelversion genehmigen."
-    }
+    },
+    "confirmPassword": "Mit Ihrem Passwort bestätigen",
+    "confirmCode": "Authentifizierungscode",
+    "confirmHelp": "Die Freigabe speichert nach der Bestätigung Ihrer Identität einen internen Freigabenachweis. Dies ist keine rechtlich anerkannte elektronische Signatur."
   },
   "workflowGate": {
     "states": {
@@ -3968,7 +3971,10 @@
       "submit": "Anmelden",
       "submitting": "Anmeldung läuft…",
       "genericError": "Ungültiger Benutzername oder ungültiges Passwort.",
-      "passwordRecoveryNotice": "Passwort vergessen? Bitten Sie Ihren Administrator, es zurückzusetzen."
+      "passwordRecoveryNotice": "Passwort vergessen? Bitten Sie Ihren Administrator, es zurückzusetzen.",
+      "codeLabel": "Authentifizierungscode",
+      "codeHelp": "Die Bestätigung in zwei Schritten ist aktiv. Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein.",
+      "codeInvalid": "Dieser Code wurde nicht akzeptiert. Geben Sie den aktuellen 6-stelligen Code ein."
     },
     "bootstrap": {
       "title": "FormuLab einrichten",

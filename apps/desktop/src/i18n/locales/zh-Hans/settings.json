@@ -481,5 +481,18 @@
     "summary": "{{count}} 种原料，{{priced}} 种有价格（{{currency}}）",
     "mixedCurrency": "价格包含多种货币（{{list}}）；统一之前不显示合计。",
     "columns": "CSV 或 TSV。可识别列：名称/原料、INCI、CAS、价格、货币、单位、供应商、库存、ERP 编码。"
+  },
+  "twoStep": {
+    "title": "两步验证",
+    "hint": "登录和批准配方版本时，要求输入身份验证器应用中的验证码。",
+    "on": "两步验证已开启。",
+    "off": "两步验证已关闭。",
+    "turnOn": "开启",
+    "addToApp": "将此密钥添加到身份验证器应用，然后输入其显示的 6 位验证码。密钥仅显示一次。",
+    "uriLabel": "或使用身份验证器应用打开此链接：",
+    "codeLabel": "6 位验证码",
+    "confirm": "确认",
+    "passwordLabel": "密码",
+    "turnOff": "关闭"
   }
 }

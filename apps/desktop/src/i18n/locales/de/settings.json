@@ -481,5 +481,18 @@
     "summary": "{{count}} Rohstoffe, {{priced}} mit Preis ({{currency}})",
     "mixedCurrency": "Die Preise nutzen mehrere Währungen ({{list}}); Summen bleiben leer, bis nur eine verwendet wird.",
     "columns": "CSV oder TSV. Erkannte Spalten: Name/Material, INCI, CAS, Preis, Währung, Einheit, Lieferant, Bestand, ERP-Code."
+  },
+  "twoStep": {
+    "title": "Bestätigung in zwei Schritten",
+    "hint": "Bei der Anmeldung und bei der Freigabe einer Rezepturversion einen Code aus einer Authenticator-App anfordern.",
+    "on": "Die Bestätigung in zwei Schritten ist aktiv.",
+    "off": "Die Bestätigung in zwei Schritten ist aus.",
+    "turnOn": "Aktivieren",
+    "addToApp": "Fügen Sie diesen Schlüssel Ihrer Authenticator-App hinzu und geben Sie dann den angezeigten 6-stelligen Code ein. Der Schlüssel wird nur einmal angezeigt.",
+    "uriLabel": "Oder öffnen Sie diesen Link mit Ihrer Authenticator-App:",
+    "codeLabel": "6-stelliger Code",
+    "confirm": "Bestätigen",
+    "passwordLabel": "Passwort",
+    "turnOff": "Deaktivieren"
   }
 }

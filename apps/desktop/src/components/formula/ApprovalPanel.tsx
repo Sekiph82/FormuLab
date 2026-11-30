@@ -147,6 +147,7 @@ import {
   type TrialDeviation,
 } from "@formulab/shared";
 import { appendAudit, auditEvent, listApprovalRecords, saveApprovalRecord } from "@/lib/formulations";
+import { mfaStatus } from "@/lib/mfa";
 import { listRecords, listRecordsSeeded, upsertRecords } from "@/lib/masterdata";
 import { cn } from "@/lib/cn";
 import { DisabledActionButton } from "@/components/help/DisabledActionButton";
@@ -427,6 +428,13 @@ export function ApprovalPanel({
   const effectiveReviewerUserId = trusted?.userId ?? (reviewerUserId.trim() || "local");
   const effectiveReviewerDisplayName = trusted?.displayName ?? reviewerDisplayName;
   const [reason, setReason] = useState("");
+  // ECO-01.007: approving is confirmed by re-entering the password (and the two-step code).
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [confirmCode, setConfirmCode] = useState("");
+  const [secondFactorEnabled, setSecondFactorEnabled] = useState(false);
+  useEffect(() => {
+    void mfaStatus().then((s) => setSecondFactorEnabled(s.enabled)).catch(() => setSecondFactorEnabled(false));
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [opened, setOpened] = useState(false);
@@ -860,7 +868,7 @@ export function ApprovalPanel({
             relatedTopicId: "approval",
             resolvable: false,
           }
-        : !effectiveReviewerDisplayName.trim() || !reason.trim()
+        : !effectiveReviewerDisplayName.trim() || !reason.trim() || !confirmPassword || (secondFactorEnabled && confirmCode.length !== 6)
           ? {
               code: "approval_missing_fields",
               messageKey: "approval.reasons.missingFields",
@@ -969,7 +977,10 @@ export function ApprovalPanel({
         }
         await saveApprovalRecord(
           buildApprovalRecord(approvalId, "approved", formulation.id, selectedVersion.id, currentStatus, targetStatus, actor, effectiveReviewerDisplayName, reason, snapshot, now, regulatorySnapshot, dossierSnapshot, claimsLabelSnapshot),
+          { password: confirmPassword, totpCode: confirmCode || undefined },
         );
+        setConfirmPassword("");
+        setConfirmCode("");
         await appendAudit(auditEvent(formulation.id, result.action, { versionId: selectedVersion.id, detail: reason }));
         await appendAudit(auditEvent(formulation.id, "approval.granted", { versionId: selectedVersion.id, detail: approvalId }));
       } else {
@@ -1247,6 +1258,21 @@ export function ApprovalPanel({
           <span className="mb-1 block text-[10px] text-muted">{t("approval.reason")}</span>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="w-full rounded-input border border-border bg-surface px-2 py-1 text-[11px] text-text" />
         </label>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block text-[10px] text-muted">{t("approval.confirmPassword")}</span>
+            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="current-password"
+              className="w-full rounded-input border border-border bg-surface px-2 py-1 text-[11px] text-text" />
+          </label>
+          {secondFactorEnabled && (
+            <label className="block">
+              <span className="mb-1 block text-[10px] text-muted">{t("approval.confirmCode")}</span>
+              <input value={confirmCode} onChange={(e) => setConfirmCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code"
+                className="w-full rounded-input border border-border bg-surface px-2 py-1 text-[11px] tracking-widest text-text" />
+            </label>
+          )}
+        </div>
+        <p className="mt-1 text-[10px] text-muted">{t("approval.confirmHelp")}</p>
         {!APPROVAL_AUTHORITY[targetStatus].includes(effectiveReviewerRole) && (
           <p className="mt-1 text-[10px] text-error">{t("approval.roleNotAuthorized")}</p>
         )}

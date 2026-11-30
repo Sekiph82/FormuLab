@@ -1883,10 +1883,13 @@
       "busy": "処理中です — お待ちください。",
       "notReady": "まだすべての準備ブロッカーが解決されていません（残り{{count}}件）。",
       "roleNotAuthorized": "現在の役割ではこのステータス遷移を承認できません。",
-      "missingFields": "承認する前に氏名と理由を入力してください。",
+      "missingFields": "承認する前に、氏名、理由、パスワードを入力してください。",
       "stateInfoTitle": "承認状態",
       "stateInfoBody": "pilot_approvedとproduction_approvedはそれぞれ、指名された認可済みの人間の役割を必要とします — 自動化されたアクター（エージェント、システム、インポート）が配合バージョンを承認することはできません。"
-    }
+    },
+    "confirmPassword": "パスワードで確認",
+    "confirmCode": "認証コード",
+    "confirmHelp": "承認すると、本人確認の後に社内承認記録が保存されます。法的に認められた電子署名ではありません。"
   },
   "workflowGate": {
     "states": {
@@ -3968,7 +3971,10 @@
       "submit": "サインイン",
       "submitting": "サインイン中…",
       "genericError": "ユーザー名またはパスワードが正しくありません。",
-      "passwordRecoveryNotice": "パスワードをお忘れですか？管理者にリセットを依頼してください。"
+      "passwordRecoveryNotice": "パスワードをお忘れですか？管理者にリセットを依頼してください。",
+      "codeLabel": "認証コード",
+      "codeHelp": "2段階認証が有効です。認証アプリの6桁のコードを入力してください。",
+      "codeInvalid": "このコードは受け付けられませんでした。現在の6桁のコードを入力してください。"
     },
     "bootstrap": {
       "title": "FormuLab のセットアップ",

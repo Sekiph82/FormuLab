@@ -35,6 +35,10 @@ reqwest = { version = "0.13", default-features = false, features = ["blocking", 
 # stability evidence files are hashed at copy time, not trusted from the
 # renderer.
 sha2 = "0.10"
+# ECO-01.007: RFC 6238 TOTP. Authenticator apps compute HMAC-SHA1, so SHA-1 is required here
+# (it is the HMAC primitive, not a collision-resistance use). Same RustCrypto family as sha2.
+sha1 = "0.10"
+hmac = "0.12"
 # Phase 11: portable .formulab-backup package format (ZIP container).
 zip = { version = "2", default-features = false, features = ["deflate"] }
 # Phase 13: Argon2id password hashing for the identity/authentication

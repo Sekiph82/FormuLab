@@ -481,5 +481,18 @@
     "summary": "{{count}} materials, {{priced}} priced ({{currency}})",
     "mixedCurrency": "Prices use more than one currency ({{list}}); totals are left blank until the list uses one.",
     "columns": "CSV or TSV. Recognised columns: name/material, INCI, CAS, price, currency, unit, supplier, stock, ERP code — English or Turkish headers."
+  },
+  "twoStep": {
+    "title": "Two-step verification",
+    "hint": "Ask for a code from an authenticator app when you sign in and when you approve a formula version.",
+    "on": "Two-step verification is on.",
+    "off": "Two-step verification is off.",
+    "turnOn": "Turn on",
+    "addToApp": "Add this key to your authenticator app, then enter the 6-digit code it shows. The key is shown only once.",
+    "uriLabel": "Or open this link with your authenticator app:",
+    "codeLabel": "6-digit code",
+    "confirm": "Confirm",
+    "passwordLabel": "Password",
+    "turnOff": "Turn off"
   }
 }

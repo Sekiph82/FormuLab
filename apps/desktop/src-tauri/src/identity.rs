@@ -217,6 +217,18 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX idx_audit_target ON security_audit_events(target_user_id);
     "#,
+    // Migration 2 (ECO-01.007): optional TOTP second factor. Seeds stay in the OS credential
+    // store; only opaque references, the enabled flag and the last accepted step live here.
+    r#"
+    CREATE TABLE user_mfa (
+        user_id     TEXT PRIMARY KEY REFERENCES users(id),
+        secret_ref  TEXT,
+        pending_ref TEXT,
+        enabled     INTEGER NOT NULL DEFAULT 0,
+        last_step   INTEGER,
+        enrolled_at TEXT
+    );
+    "#,
 ];
 
 fn run_migrations(conn: &Connection) -> Result<(), String> {

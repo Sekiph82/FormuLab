@@ -1883,10 +1883,13 @@
       "busy": "Traitement en cours — veuillez patienter.",
       "notReady": "Tous les blocages de préparation ne sont pas encore résolus ({{count}} restants).",
       "roleNotAuthorized": "Votre rôle actuel ne peut pas approuver cette transition de statut.",
-      "missingFields": "Saisissez votre nom et un motif avant d'approuver.",
+      "missingFields": "Saisissez votre nom, un motif et votre mot de passe avant d’approuver.",
       "stateInfoTitle": "État d'approbation",
       "stateInfoBody": "pilot_approved et production_approved nécessitent chacun un rôle humain nommé et autorisé — aucun acteur automatisé (agent, système ou import) ne peut jamais approuver une version de formule."
-    }
+    },
+    "confirmPassword": "Confirmez avec votre mot de passe",
+    "confirmCode": "Code d’authentification",
+    "confirmHelp": "L’approbation enregistre une preuve d’approbation interne après confirmation de votre identité. Ce n’est pas une signature électronique juridiquement reconnue."
   },
   "workflowGate": {
     "states": {
@@ -3968,7 +3971,10 @@
       "submit": "Se connecter",
       "submitting": "Connexion…",
       "genericError": "Nom d'utilisateur ou mot de passe invalide.",
-      "passwordRecoveryNotice": "Mot de passe oublié ? Demandez à votre administrateur de le réinitialiser."
+      "passwordRecoveryNotice": "Mot de passe oublié ? Demandez à votre administrateur de le réinitialiser.",
+      "codeLabel": "Code d’authentification",
+      "codeHelp": "La validation en deux étapes est activée. Saisissez le code à 6 chiffres de votre application d’authentification.",
+      "codeInvalid": "Ce code n’a pas été accepté. Saisissez le code actuel à 6 chiffres."
     },
     "bootstrap": {
       "title": "Configurer FormuLab",

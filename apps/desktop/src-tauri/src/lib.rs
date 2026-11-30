@@ -16,6 +16,7 @@ mod formulation_advanced;
 mod formulation_v2;
 mod formulations;
 mod masterdata;
+mod mfa;
 mod materials;
 mod migration;
 mod git_snapshot;
@@ -90,6 +91,10 @@ pub fn run() {
             auth::bootstrap_status,
             auth::bootstrap_create_administrator,
             auth::login,
+            mfa::mfa_status,
+            mfa::mfa_begin_enrollment,
+            mfa::mfa_confirm_enrollment,
+            mfa::mfa_disable,
             auth::logout,
             auth::current_session,
             auth::change_own_password,

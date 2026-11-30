@@ -481,5 +481,18 @@
     "summary": "{{count}} matières, {{priced}} avec prix ({{currency}})",
     "mixedCurrency": "Les prix utilisent plusieurs devises ({{list}}) ; les totaux restent vides jusqu'à unification.",
     "columns": "CSV ou TSV. Colonnes reconnues : nom/matière, INCI, CAS, prix, devise, unité, fournisseur, stock, code ERP."
+  },
+  "twoStep": {
+    "title": "Validation en deux étapes",
+    "hint": "Demander un code d’une application d’authentification à la connexion et lors de l’approbation d’une version de formule.",
+    "on": "La validation en deux étapes est activée.",
+    "off": "La validation en deux étapes est désactivée.",
+    "turnOn": "Activer",
+    "addToApp": "Ajoutez cette clé à votre application d’authentification, puis saisissez le code à 6 chiffres affiché. La clé n’est affichée qu’une fois.",
+    "uriLabel": "Ou ouvrez ce lien avec votre application d’authentification :",
+    "codeLabel": "Code à 6 chiffres",
+    "confirm": "Confirmer",
+    "passwordLabel": "Mot de passe",
+    "turnOff": "Désactiver"
   }
 }

@@ -481,5 +481,18 @@
     "summary": "{{count}} materiales, {{priced}} con precio ({{currency}})",
     "mixedCurrency": "Los precios usan más de una moneda ({{list}}); los totales quedan vacíos hasta unificarla.",
     "columns": "CSV o TSV. Columnas reconocidas: nombre/material, INCI, CAS, precio, moneda, unidad, proveedor, stock, código ERP."
+  },
+  "twoStep": {
+    "title": "Verificación en dos pasos",
+    "hint": "Solicitar un código de una aplicación de autenticación al iniciar sesión y al aprobar una versión de fórmula.",
+    "on": "La verificación en dos pasos está activada.",
+    "off": "La verificación en dos pasos está desactivada.",
+    "turnOn": "Activar",
+    "addToApp": "Añada esta clave a su aplicación de autenticación y luego introduzca el código de 6 dígitos que muestre. La clave solo se muestra una vez.",
+    "uriLabel": "O abra este enlace con su aplicación de autenticación:",
+    "codeLabel": "Código de 6 dígitos",
+    "confirm": "Confirmar",
+    "passwordLabel": "Contraseña",
+    "turnOff": "Desactivar"
   }
 }

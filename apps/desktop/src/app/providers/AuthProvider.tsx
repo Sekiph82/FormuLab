@@ -35,7 +35,7 @@ export interface AuthContextValue {
    *  `rolePolicy.ts` (architecture doc §20/§7). Present only when
    *  `phase === "authenticated"`. */
   user: SafeUser | null;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string, totpCode?: string) => Promise<void>;
   logout: () => Promise<void>;
   completeBootstrap: (input: {
     username: string;
@@ -138,8 +138,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const login = useCallback(
-    async (username: string, password: string) => {
-      const session = await loginRequest(username, password);
+    async (username: string, password: string, totpCode?: string) => {
+      const session = await loginRequest(username, password, totpCode);
       enterSession(session);
     },
     [enterSession],

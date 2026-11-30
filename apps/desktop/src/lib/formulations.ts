@@ -97,10 +97,18 @@ export async function discardDraft(formulationId: string): Promise<void> {
 
 // ------------------------------------------------------- approvals + audit ---
 
+/** ECO-01.007: an "approved" decision must be confirmed with the approver's password (and the
+ *  two-step code when enrolled); the backend re-authenticates and records internal evidence. */
+export interface ApprovalReauth {
+  password: string;
+  totpCode?: string;
+}
+
 export async function saveApprovalRecord(
   record: ApprovalRecord,
+  reauth?: ApprovalReauth,
 ): Promise<ApprovalRecord> {
-  return call<ApprovalRecord>("save_approval_record", { record });
+  return call<ApprovalRecord>("save_approval_record", { record, reauth: reauth ?? null });
 }
 
 export async function listApprovalRecords(

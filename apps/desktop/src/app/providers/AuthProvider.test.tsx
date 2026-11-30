@@ -15,10 +15,12 @@ const authMock = {
 vi.mock("@/lib/auth", () => ({
   bootstrapStatus: () => authMock.bootstrapStatus(),
   currentSession: (token: string) => authMock.currentSession(token),
-  login: (u: string, p: string) => authMock.login(u, p),
+  login: (u: string, p: string, c?: string) => authMock.login(u, p, c),
   logout: (token: string) => authMock.logout(token),
   bootstrapCreateAdministrator: (input: unknown) => authMock.bootstrapCreateAdministrator(input),
   changeOwnPassword: (input: unknown) => authMock.changeOwnPassword(input),
+  SECOND_FACTOR_REQUIRED: "MFA_REQUIRED",
+  SECOND_FACTOR_INVALID: "MFA_INVALID",
 }));
 
 const ADMIN_USER: SafeUser = {
@@ -201,6 +203,30 @@ describe("AuthProvider — login flow", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid username or password.");
     expect(screen.queryByTestId("protected-content")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Sign in/i })).toBeInTheDocument();
+  });
+
+  it("asks for an authenticator code after a correct password when two-step verification is on", async () => {
+    authMock.login.mockRejectedValueOnce(new Error("MFA_REQUIRED")).mockRejectedValueOnce(new Error("MFA_INVALID"));
+    render(
+      <AuthProvider>
+        <ProtectedProbe />
+      </AuthProvider>,
+    );
+    await screen.findByRole("heading", { name: /Sign in/i });
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Username/i), "someone");
+    await user.type(screen.getByLabelText(/^Password$/i), "right");
+    await user.click(screen.getByRole("button", { name: /^Sign in$/i }));
+
+    const codeInput = await screen.findByLabelText(/Authenticator code/i);
+    const submit = screen.getByRole("button", { name: /^Sign in$/i });
+    expect(submit).toBeDisabled();
+    await user.type(codeInput, "12345678");
+    expect(codeInput).toHaveValue("123456");
+    await user.click(submit);
+    expect(authMock.login).toHaveBeenLastCalledWith("someone", "right", "123456");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/not accepted/);
+    expect(screen.queryByTestId("protected-content")).not.toBeInTheDocument();
   });
 
   it("the Login screen has no signup, social, email, or SMS affordances", async () => {

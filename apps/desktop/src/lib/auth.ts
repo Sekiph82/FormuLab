@@ -64,11 +64,16 @@ export async function bootstrapCreateAdministrator(input: {
  *  ("Invalid username or password.") for every failure shape — unknown
  *  username, wrong password, disabled account, or temporary lockout are
  *  all indistinguishable here by design. */
-export async function login(username: string, password: string): Promise<AuthSession> {
+export async function login(username: string, password: string, totpCode?: string): Promise<AuthSession> {
   if (!isTauri) throw new Error("not running in the desktop app");
   const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<AuthSession>("login", { username, password });
+  return invoke<AuthSession>("login", { username, password, totpCode: totpCode || null });
 }
+
+/** ECO-01.007: errors the backend returns, after a correct password, for an account with
+ *  two-step verification. Everything else stays the one generic login error. */
+export const SECOND_FACTOR_REQUIRED = "MFA_REQUIRED";
+export const SECOND_FACTOR_INVALID = "MFA_INVALID";
 
 /** Replaces the signed-in user's own password. Clears the forced-change
  *  flag and revokes the user's other sessions; the current one stays. */

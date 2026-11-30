@@ -1879,11 +1879,14 @@
     "justification": "Justification",
     "declareEquivalence": "Declare equivalence",
     "evidenceFromEquivalent": "Includes evidence from equivalent version(s): {{versions}}",
+    "confirmPassword": "Confirm with your password",
+    "confirmCode": "Authenticator code",
+    "confirmHelp": "Approving records an internal approval evidence entry after you confirm your identity. It is not a legally recognized electronic signature.",
     "reasons": {
       "busy": "Working — please wait.",
       "notReady": "Not all readiness blockers are resolved yet ({{count}} remaining).",
       "roleNotAuthorized": "Your acting role cannot approve this status transition.",
-      "missingFields": "Enter your name and a reason before approving.",
+      "missingFields": "Enter your name, a reason and your password before approving.",
       "stateInfoTitle": "Approval state",
       "stateInfoBody": "pilot_approved and production_approved each require a named, authorized human role — no automated actor (agent, system, or import) can ever approve a formula version."
     }
@@ -3928,7 +3931,10 @@
       "submit": "Sign in",
       "submitting": "Signing in…",
       "genericError": "Invalid username or password.",
-      "passwordRecoveryNotice": "Forgotten your password? Ask your administrator to reset it."
+      "passwordRecoveryNotice": "Forgotten your password? Ask your administrator to reset it.",
+      "codeLabel": "Authenticator code",
+      "codeHelp": "Two-step verification is on. Enter the 6-digit code from your authenticator app.",
+      "codeInvalid": "That code was not accepted. Enter the current 6-digit code."
     },
     "bootstrap": {
       "title": "Set up FormuLab",

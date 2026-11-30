@@ -365,6 +365,43 @@ fn bind_approval_provenance(
     Ok(record)
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovalReauth {
+    password: String,
+    totp_code: Option<String>,
+}
+
+/// ECO-01.007: internal approval evidence — who confirmed, how, when, and a sha256 over the
+/// fields that make the approval (record, version, content digest, decision, gate, reviewer, time,
+/// justification). Altering any of them afterwards no longer matches the digest. This is not a
+/// legally recognized electronic signature and is labelled so.
+fn attach_signature_evidence(record: serde_json::Value, method: &str, now: &str) -> serde_json::Value {
+    use sha2::{Digest, Sha256};
+    let field = |name: &str| record.get(name).cloned().unwrap_or(serde_json::Value::Null);
+    let signed = serde_json::json!({
+        "id": field("id"), "formulationId": field("formulationId"), "versionId": field("versionId"),
+        "versionContentDigest": record.get("versionContentHash").and_then(|h| h.get("digest")).cloned().unwrap_or(serde_json::Value::Null),
+        "decision": field("decision"), "requestedStatus": field("requestedStatus"),
+        "reviewerUserId": field("reviewerUserId"), "approvedAt": field("approvedAt"), "justification": field("justification"),
+    });
+    // serde_json's default map is ordered by key, so this serialization is canonical.
+    let digest = Sha256::digest(signed.to_string().as_bytes());
+    let digest_hex = digest.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    let mut record = record;
+    if let Some(obj) = record.as_object_mut() {
+        obj.insert("signatureEvidence".into(), serde_json::json!({
+            "kind": "internal_approval_evidence",
+            "method": method,
+            "reauthenticatedAt": now,
+            "algorithm": "sha256",
+            "digest": digest_hex,
+            "notice": "Internal approval evidence; not a legally recognized electronic signature."
+        }));
+    }
+    record
+}
+
 fn read_approval_records(dir: &std::path::Path) -> Vec<serde_json::Value> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     entries
@@ -415,6 +452,7 @@ pub async fn save_approval_record(
     app: AppHandle,
     token: String,
     record: serde_json::Value,
+    reauth: Option<ApprovalReauth>,
 ) -> Result<serde_json::Value, String> {
     let formulation_id = record
         .get("formulationId")
@@ -460,6 +498,16 @@ pub async fn save_approval_record(
         Err(_) => return Err(format!("version {version_id} does not exist")),
     };
     let record = bind_approval_provenance(record, &decision, &stored_version, &crate::masterdata::now_rfc3339_utc())?;
+    // ECO-01.007: an approval is confirmed by re-entering the password (and second-factor code if
+    // enrolled) at the moment of approving; a session token alone is not enough.
+    let record = if decision == "approved" {
+        let reauth = reauth.ok_or("Confirm the approval with your password.")?;
+        let conn = crate::identity::open_identity_db(&app)?;
+        let method = crate::auth::reauthenticate(&conn, &crate::mfa::OsSeedVault, &actor.user_id, &reauth.password, reauth.totp_code.as_deref())?;
+        attach_signature_evidence(record, method, &crate::masterdata::now_rfc3339_utc())
+    } else {
+        record
+    };
 
     let dir = formulation_dir(&app, &formulation_id)?.join("approvals");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -620,6 +668,20 @@ mod tests {
     }
 
     // ------------------------------------------------- approval_area_for ---
+
+    #[test]
+    fn signature_evidence_digest_changes_when_the_approval_changes() {
+        let record = serde_json::json!({ "id": "ap-1", "versionId": "v1", "decision": "approved", "justification": "fit",
+            "versionContentHash": { "digest": "d".repeat(64) }, "approvedAt": "2026-11-30T12:00:00Z" });
+        let a = attach_signature_evidence(record.clone(), "password+totp", "2026-11-30T12:00:00Z");
+        assert_eq!(a["signatureEvidence"]["method"], "password+totp");
+        assert_eq!(a["signatureEvidence"]["kind"], "internal_approval_evidence");
+        let mut changed = record.clone();
+        changed["justification"] = serde_json::json!("fit, edited later");
+        let b = attach_signature_evidence(changed, "password+totp", "2026-11-30T12:00:00Z");
+        assert_ne!(a["signatureEvidence"]["digest"], b["signatureEvidence"]["digest"]);
+        assert_eq!(a["signatureEvidence"]["digest"].as_str().unwrap().len(), 64);
+    }
 
     #[test]
     fn an_approval_event_needs_a_matching_record_by_the_same_user() {

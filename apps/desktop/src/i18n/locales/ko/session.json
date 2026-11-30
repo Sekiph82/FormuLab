@@ -1883,10 +1883,13 @@
       "busy": "처리 중입니다 — 잠시 기다려 주세요.",
       "notReady": "아직 모든 준비 차단 요소가 해결되지 않았습니다 (남은 {{count}}개).",
       "roleNotAuthorized": "현재 역할로는 이 상태 전환을 승인할 수 없습니다.",
-      "missingFields": "승인하기 전에 이름과 사유를 입력하세요.",
+      "missingFields": "승인하기 전에 이름, 사유, 비밀번호를 입력하세요.",
       "stateInfoTitle": "승인 상태",
       "stateInfoBody": "pilot_approved 및 production_approved는 각각 지정된 승인된 인간 역할이 필요합니다 — 자동화된 행위자(에이전트, 시스템, 가져오기)는 절대 배합 버전을 승인할 수 없습니다."
-    }
+    },
+    "confirmPassword": "비밀번호로 확인",
+    "confirmCode": "인증 코드",
+    "confirmHelp": "승인하면 본인 확인 후 내부 승인 증적이 기록됩니다. 법적으로 인정되는 전자 서명이 아닙니다."
   },
   "workflowGate": {
     "states": {
@@ -3968,7 +3971,10 @@
       "submit": "로그인",
       "submitting": "로그인 중…",
       "genericError": "사용자 이름 또는 비밀번호가 올바르지 않습니다.",
-      "passwordRecoveryNotice": "비밀번호를 잊으셨나요? 관리자에게 재설정을 요청하세요."
+      "passwordRecoveryNotice": "비밀번호를 잊으셨나요? 관리자에게 재설정을 요청하세요.",
+      "codeLabel": "인증 코드",
+      "codeHelp": "2단계 인증이 켜져 있습니다. 인증 앱의 6자리 코드를 입력하세요.",
+      "codeInvalid": "코드가 승인되지 않았습니다. 현재 6자리 코드를 입력하세요."
     },
     "bootstrap": {
       "title": "FormuLab 설정",

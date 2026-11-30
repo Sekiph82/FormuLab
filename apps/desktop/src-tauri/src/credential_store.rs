@@ -74,6 +74,22 @@ fn store_with(backend: &dyn CredentialBackend, secret: Zeroizing<String>) -> Res
     Ok(reference)
 }
 
+/// Crate-internal secrets (ECO-01.007 TOTP seeds) use the same OS store and opaque references
+/// as connector credentials; the renderer never sees the reference or the value.
+pub(crate) fn store_internal_secret(secret: &str) -> Result<String, String> {
+    store_with(&OsCredentialBackend, Zeroizing::new(secret.to_string()))
+        .map_err(|_| "OS credential storage is unavailable".to_string())
+}
+
+pub(crate) fn read_internal_secret(reference: &str) -> Result<Zeroizing<String>, String> {
+    validate_reference(reference).map_err(|_| "invalid secret reference".to_string())?;
+    OsCredentialBackend.get(reference).map_err(|_| "OS credential storage is unavailable".to_string())
+}
+
+pub(crate) fn delete_internal_secret(reference: &str) -> Result<(), String> {
+    delete_with(&OsCredentialBackend, reference).map_err(|_| "OS credential storage is unavailable".to_string())
+}
+
 fn delete_with(backend: &dyn CredentialBackend, reference: &str) -> Result<(), ()> {
     validate_reference(reference)?;
     backend.delete(reference)

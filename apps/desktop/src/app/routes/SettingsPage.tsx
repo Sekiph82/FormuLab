@@ -32,6 +32,7 @@ import { DiagnosticsCard } from "@/components/settings/DiagnosticsCard";
 import { UpdateCheckerCard } from "@/components/settings/UpdateCheckerCard";
 import { ModalCard } from "@/components/settings/ModalCard";
 import { DataFlowCard } from "@/components/settings/DataFlowCard";
+import { TwoStepVerificationCard } from "@/components/settings/TwoStepVerificationCard";
 import { FormulationProviderCard } from "@/components/settings/FormulationProviderCard";
 import { MaterialsCard } from "@/components/settings/MaterialsCard";
 import { loadProviderConfig } from "@/lib/formulationV2";
@@ -256,6 +257,7 @@ export function SettingsPage() {
         )}
 
         {/* ---- Privacy & data flow ---- */}
+        {section === "privacy" && <TwoStepVerificationCard />}
         {section === "privacy" && <DataFlowCard model={defaultModel} workspace={wsPath} />}
 
         {/* ---- Appearance ---- */}

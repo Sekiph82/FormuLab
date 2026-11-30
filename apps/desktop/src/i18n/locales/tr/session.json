@@ -1883,10 +1883,13 @@
       "busy": "İşleniyor — lütfen bekleyin.",
       "notReady": "Tüm hazırlık engelleri henüz çözülmedi ({{count}} kaldı).",
       "roleNotAuthorized": "Mevcut rolünüz bu durum geçişini onaylayamaz.",
-      "missingFields": "Onaylamadan önce adınızı ve bir gerekçe girin.",
+      "missingFields": "Onaylamadan önce adınızı, bir gerekçe ve parolanızı girin.",
       "stateInfoTitle": "Onay durumu",
       "stateInfoBody": "pilot_approved ve production_approved, her biri adı belirtilmiş, yetkili bir insan rolü gerektirir — hiçbir otomatik aktör (ajan, sistem veya içe aktarma) bir formül sürümünü onaylayamaz."
-    }
+    },
+    "confirmPassword": "Parolanızla onaylayın",
+    "confirmCode": "Doğrulama kodu",
+    "confirmHelp": "Onay, kimliğinizi doğruladıktan sonra dahili bir onay kanıtı kaydeder. Bu, yasal olarak tanınan bir elektronik imza değildir."
   },
   "workflowGate": {
     "states": {
@@ -3968,7 +3971,10 @@
       "submit": "Oturum aç",
       "submitting": "Oturum açılıyor…",
       "genericError": "Geçersiz kullanıcı adı veya parola.",
-      "passwordRecoveryNotice": "Parolanızı mı unuttunuz? Sıfırlaması için yöneticinize başvurun."
+      "passwordRecoveryNotice": "Parolanızı mı unuttunuz? Sıfırlaması için yöneticinize başvurun.",
+      "codeLabel": "Doğrulama kodu",
+      "codeHelp": "İki adımlı doğrulama açık. Doğrulama uygulamanızdaki 6 haneli kodu girin.",
+      "codeInvalid": "Bu kod kabul edilmedi. Güncel 6 haneli kodu girin."
     },
     "bootstrap": {
       "title": "FormuLab'ı kur",

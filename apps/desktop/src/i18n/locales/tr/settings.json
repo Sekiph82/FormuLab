@@ -481,5 +481,18 @@
     "summary": "{{count}} hammadde, {{priced}} fiyatlandırılmış ({{currency}})",
     "mixedCurrency": "Fiyatlar birden fazla para birimi kullanıyor ({{list}}); liste tek bir para birimi kullanana kadar toplamlar boş bırakılır.",
     "columns": "CSV veya TSV. Tanınan sütunlar: name/material, INCI, CAS, price, currency, unit, supplier, stock, ERP code — İngilizce veya Türkçe başlıklar."
+  },
+  "twoStep": {
+    "title": "İki adımlı doğrulama",
+    "hint": "Oturum açarken ve bir formül sürümünü onaylarken doğrulama uygulamasından kod iste.",
+    "on": "İki adımlı doğrulama açık.",
+    "off": "İki adımlı doğrulama kapalı.",
+    "turnOn": "Aç",
+    "addToApp": "Bu anahtarı doğrulama uygulamanıza ekleyin, ardından gösterdiği 6 haneli kodu girin. Anahtar yalnızca bir kez gösterilir.",
+    "uriLabel": "Veya bu bağlantıyı doğrulama uygulamanızla açın:",
+    "codeLabel": "6 haneli kod",
+    "confirm": "Onayla",
+    "passwordLabel": "Parola",
+    "turnOff": "Kapat"
   }
 }

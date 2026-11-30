@@ -191,6 +191,20 @@ impl LoginFailure {
 }
 
 pub(crate) fn login_logic(conn: &Connection, username: &str, password: &str) -> Result<AuthSession, String> {
+    login_logic_with_second_factor(conn, &crate::mfa::OsSeedVault, username, password, None, crate::mfa::now_unix())
+}
+
+/// ECO-01.007: after a correct password, a user with a second factor must also give a current
+/// code. A missing code returns `MFA_REQUIRED` (the renderer then asks for it); a wrong code
+/// counts as a failed login towards the lockout.
+pub(crate) fn login_logic_with_second_factor(
+    conn: &Connection,
+    vault: &dyn crate::mfa::SeedVault,
+    username: &str,
+    password: &str,
+    totp_code: Option<&str>,
+    now: u64,
+) -> Result<AuthSession, String> {
     // Oversized input is rejected before ever touching the database or
     // Argon2 — never distinguished from any other failure to the caller.
     if password.chars().count() > MAX_LOGIN_PASSWORD_LEN {
@@ -223,6 +237,18 @@ pub(crate) fn login_logic(conn: &Connection, username: &str, password: &str) -> 
     }
 
     let ok = identity::verify_password(password, &user.password_hash);
+    if ok {
+        match crate::mfa::check_second_factor(conn, vault, &user.id, totp_code, now) {
+            Ok(_) => {}
+            Err(reason) if reason == crate::mfa::MFA_REQUIRED => return Err(reason),
+            Err(reason) => {
+                identity::update_login_state(conn, &user.id, false, LOGIN_LOCKOUT_THRESHOLD, LOGIN_LOCKOUT_SECS)?;
+                identity::record_login_attempt(conn, &normalized, "invalid_second_factor", None)?;
+                identity::record_security_audit_event(conn, None, Some(&user.id), "login_failure", "failure", Some("invalid_second_factor"))?;
+                return Err(reason);
+            }
+        }
+    }
     let pre_count = user.failed_login_count;
     identity::update_login_state(conn, &user.id, ok, LOGIN_LOCKOUT_THRESHOLD, LOGIN_LOCKOUT_SECS)?;
     identity::record_login_attempt(conn, &normalized, if ok { "success" } else { "invalid_password" }, None)?;
@@ -355,9 +381,33 @@ pub async fn bootstrap_create_administrator(
 }
 
 #[tauri::command(async)]
-pub async fn login(app: AppHandle, username: String, password: String) -> Result<AuthSession, String> {
+pub async fn login(app: AppHandle, username: String, password: String, totp_code: Option<String>) -> Result<AuthSession, String> {
     let conn = identity::open_identity_db(&app)?;
-    login_logic(&conn, &username, &password)
+    login_logic_with_second_factor(&conn, &crate::mfa::OsSeedVault, &username, &password, totp_code.as_deref(), crate::mfa::now_unix())
+}
+
+/// ECO-01.007: re-enter the password (and the second-factor code, if enrolled) to confirm an
+/// approval or a security change. Failures count towards the same lockout as login. Returns the
+/// method used, recorded on the approval as internal evidence.
+pub(crate) fn reauthenticate(
+    conn: &Connection,
+    vault: &dyn crate::mfa::SeedVault,
+    user_id: &str,
+    password: &str,
+    totp_code: Option<&str>,
+) -> Result<&'static str, String> {
+    let user = identity::find_user_by_id(conn, user_id)?.ok_or("account not found")?;
+    if user.status != "active" || identity::is_locked(&user) {
+        return Err("This account cannot confirm approvals right now.".into());
+    }
+    if !identity::verify_password(password, &user.password_hash) {
+        identity::update_login_state(conn, &user.id, false, LOGIN_LOCKOUT_THRESHOLD, LOGIN_LOCKOUT_SECS)?;
+        identity::record_security_audit_event(conn, Some(user_id), Some(user_id), "reauthentication", "failure", Some("invalid_password"))?;
+        return Err("The password is not correct.".into());
+    }
+    let used_second_factor = crate::mfa::check_second_factor(conn, vault, user_id, totp_code, crate::mfa::now_unix())?;
+    identity::record_security_audit_event(conn, Some(user_id), Some(user_id), "reauthentication", "success", None)?;
+    Ok(if used_second_factor { "password+totp" } else { "password" })
 }
 
 #[tauri::command(async)]
@@ -420,6 +470,32 @@ mod tests {
         assert!(!result.token.is_empty());
         assert!(!result.user.must_change_password);
         assert!(!bootstrap_status_logic(&conn).unwrap().bootstrap_required);
+    }
+
+    #[test]
+    fn a_second_factor_is_required_after_the_password_and_for_reauthentication() {
+        let mut conn = tmp_conn("mfa-login");
+        let session = bootstrap(&mut conn, "mfa.admin", "correct-password-1");
+        let vault = crate::mfa::tests::MemoryVault::new();
+        let now = 1_700_000_000;
+        let secret = crate::mfa::begin_enrollment(&conn, &vault, &session.user.user_id).unwrap();
+        let seed = crate::mfa::base32_decode(&secret).unwrap();
+        crate::mfa::confirm_enrollment(&conn, &vault, &session.user.user_id, &crate::mfa::code_at_step(&seed, now / 30), now).unwrap();
+
+        let later = now + 90;
+        let code = crate::mfa::code_at_step(&seed, later / 30);
+        let missing = login_logic_with_second_factor(&conn, &vault, "mfa.admin", "correct-password-1", None, later).unwrap_err();
+        assert_eq!(missing, crate::mfa::MFA_REQUIRED);
+        let wrong = login_logic_with_second_factor(&conn, &vault, "mfa.admin", "correct-password-1", Some("000000"), later).unwrap_err();
+        assert_eq!(wrong, crate::mfa::MFA_INVALID);
+        // A wrong password never reveals whether a second factor exists.
+        let bad_password = login_logic_with_second_factor(&conn, &vault, "mfa.admin", "wrong-password", Some(&code), later).unwrap_err();
+        assert_eq!(bad_password, GENERIC_LOGIN_ERROR);
+        assert!(login_logic_with_second_factor(&conn, &vault, "mfa.admin", "correct-password-1", Some(&code), later).is_ok());
+
+        assert!(reauthenticate(&conn, &vault, &session.user.user_id, "wrong-password", None).is_err());
+        let fresh = crate::mfa::code_at_step(&seed, crate::mfa::now_unix() / 30);
+        assert_eq!(reauthenticate(&conn, &vault, &session.user.user_id, "correct-password-1", Some(&fresh)), Ok("password+totp"));
     }
 
     #[test]

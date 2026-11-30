@@ -199,6 +199,9 @@ describe("ApprovalPanel — approval flow", () => {
     await user.type(screen.getByLabelText(/^Reason/i), "Meets all readiness gates.");
 
     const approveButton = screen.getByRole("button", { name: /Approve/ });
+    // ECO-01.007: approval needs the approver's password re-entered.
+    expect(approveButton).toBeDisabled();
+    await user.type(screen.getByLabelText(/Confirm with your password/i), "approver-password");
     expect(approveButton).not.toBeDisabled();
     await user.click(approveButton);
 
@@ -206,6 +209,7 @@ describe("ApprovalPanel — approval flow", () => {
     const savedRecord = formulationsBridge.saveApprovalRecord.mock.calls[0][0];
     expect(savedRecord.decision).toBe("approved");
     expect(savedRecord.requestedStatus).toBe("pilot_approved");
+    expect(formulationsBridge.saveApprovalRecord.mock.calls[0][1]).toEqual({ password: "approver-password", totpCode: undefined });
 
     const actions = formulationsBridge.appendAudit.mock.calls.map((c) => c[0].action);
     expect(actions).toContain("version.approved.pilot_approved");
