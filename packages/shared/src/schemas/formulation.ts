@@ -437,6 +437,10 @@ export const approvalRecordSchema = z.object({
   approvedBy: z.string().min(1),
   approvedByRole: z.string().optional(),
   approvedAt: z.string(),
+  /** ECO-01.006: the approved version's content digest, copied by the desktop backend from the
+   *  version as stored (never from the caller); `approvedAt` is the backend's clock. Absent on
+   *  records saved before ECO-01.006 and on rejections of versions saved without a digest. */
+  versionContentHash: versionContentHashSchema.optional(),
   /** Distinct from `approvedBy`'s free-text name: the actor's stable user id
    *  and role, so a record can be traced to an account, not just a label. */
   reviewerUserId: z.string().optional(),

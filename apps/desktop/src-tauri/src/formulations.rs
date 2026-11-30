@@ -337,6 +337,55 @@ fn finalize_approval_record(
     Ok(record)
 }
 
+/// ECO-01.006: bind an approval to exact content and a trusted time. The content hash is copied
+/// from the version as stored on disk, never from the caller; an "approved" decision on a version
+/// without a content hash is refused (save the content as a new version first). The approval time
+/// is the server's clock, so a backdated client clock cannot change it.
+fn bind_approval_provenance(
+    record: serde_json::Value,
+    decision: &str,
+    stored_version: &serde_json::Value,
+    now: &str,
+) -> Result<serde_json::Value, String> {
+    let content_hash = stored_version
+        .get("contentHash")
+        .filter(|hash| hash.get("digest").and_then(|d| d.as_str()).map(|d| d.len() == 64).unwrap_or(false))
+        .cloned();
+    if decision == "approved" && content_hash.is_none() {
+        return Err("This version was saved before content hashes existed. Save it as a new version, then approve that version.".into());
+    }
+    let mut record = record;
+    if let Some(obj) = record.as_object_mut() {
+        obj.remove("versionContentHash");
+        if let Some(hash) = content_hash {
+            obj.insert("versionContentHash".into(), hash);
+        }
+        obj.insert("approvedAt".into(), serde_json::Value::String(now.to_string()));
+    }
+    Ok(record)
+}
+
+fn read_approval_records(dir: &std::path::Path) -> Vec<serde_json::Value> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    entries
+        .filter_map(|entry| entry.ok())
+        .filter_map(|entry| std::fs::read_to_string(entry.path()).ok())
+        .filter_map(|text| serde_json::from_str(&text).ok())
+        .collect()
+}
+
+/// An approval event is backed when the same user saved an "approved" record for this exact
+/// version and gate, bound to the version's content hash.
+fn approval_event_is_backed(approvals: &[serde_json::Value], version_id: &str, gate: &str, user_id: &str) -> bool {
+    approvals.iter().any(|record| {
+        record.get("versionId").and_then(|v| v.as_str()) == Some(version_id)
+            && record.get("decision").and_then(|v| v.as_str()) == Some("approved")
+            && record.get("requestedStatus").and_then(|v| v.as_str()) == Some(gate)
+            && record.get("reviewerUserId").and_then(|v| v.as_str()) == Some(user_id)
+            && record.get("versionContentHash").and_then(|h| h.get("digest")).and_then(|d| d.as_str()).map(|d| d.len() == 64).unwrap_or(false)
+    })
+}
+
 /// Record a human signing off a version.
 ///
 /// Phase 13 Session 4 (architecture doc §9.3): closes the Session 0/2
@@ -398,6 +447,19 @@ pub async fn save_approval_record(
     let capability = approval_capability_for(&decision);
     let actor = authz::authorize_app(&app, &token, area, capability)?;
     let record = finalize_approval_record(record, &decision, &previous_status, &requested_status, &actor)?;
+    let version_id = record
+        .get("versionId")
+        .and_then(|v| v.as_str())
+        .ok_or("record.versionId is required")?
+        .to_string();
+    let version_path = formulation_dir(&app, &formulation_id)?
+        .join("versions")
+        .join(format!("{}.json", safe_id(&version_id)?));
+    let stored_version: serde_json::Value = match std::fs::read_to_string(&version_path) {
+        Ok(text) => serde_json::from_str(&text).map_err(|e| format!("version {version_id} is unreadable: {e}"))?,
+        Err(_) => return Err(format!("version {version_id} does not exist")),
+    };
+    let record = bind_approval_provenance(record, &decision, &stored_version, &crate::masterdata::now_rfc3339_utc())?;
 
     let dir = formulation_dir(&app, &formulation_id)?.join("approvals");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -472,6 +534,18 @@ pub async fn append_audit_event(
         .ok_or("event.formulationId is required")?
         .to_string();
     let dir = formulation_dir(&app, &formulation_id)?;
+    // ECO-01.006: the status shown for a version is derived from these events, so an approval
+    // event is accepted only when this same user has a saved "approved" record for that version
+    // and gate. Without this, any signed-in user could append "version.approved.production_approved".
+    if let Some(gate) = event.get("action").and_then(|a| a.as_str()).and_then(|a| a.strip_prefix("version.approved.")) {
+        let version_id = event.get("versionId").and_then(|v| v.as_str()).unwrap_or("");
+        let approvals = read_approval_records(&dir.join("approvals"));
+        if !approval_event_is_backed(&approvals, version_id, gate, &actor.user_id) {
+            return Err(format!(
+                "An approval to {gate} needs a saved approval record by the same person for this version."
+            ));
+        }
+    }
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut file = std::fs::OpenOptions::new()
         .create(true)
@@ -546,6 +620,38 @@ mod tests {
     }
 
     // ------------------------------------------------- approval_area_for ---
+
+    #[test]
+    fn an_approval_event_needs_a_matching_record_by_the_same_user() {
+        let record = serde_json::json!({
+            "versionId": "v1", "decision": "approved", "requestedStatus": "production_approved",
+            "reviewerUserId": "u-chemist", "versionContentHash": { "digest": "c".repeat(64) }
+        });
+        let approvals = vec![record.clone()];
+        assert!(approval_event_is_backed(&approvals, "v1", "production_approved", "u-chemist"));
+        // Another user, another version, another gate, or no record at all: refused.
+        assert!(!approval_event_is_backed(&approvals, "v1", "production_approved", "u-viewer"));
+        assert!(!approval_event_is_backed(&approvals, "v2", "production_approved", "u-chemist"));
+        assert!(!approval_event_is_backed(&approvals, "v1", "pilot_approved", "u-chemist"));
+        assert!(!approval_event_is_backed(&[], "v1", "production_approved", "u-chemist"));
+        let mut rejected = record.clone();
+        rejected["decision"] = serde_json::json!("rejected");
+        assert!(!approval_event_is_backed(&[rejected], "v1", "production_approved", "u-chemist"));
+    }
+
+    #[test]
+    fn an_approval_is_bound_to_the_stored_content_hash_and_server_time() {
+        let digest = "b".repeat(64);
+        let stored = serde_json::json!({ "contentHash": { "algorithm": "sha256", "digest": digest } });
+        let forged = serde_json::json!({ "approvedAt": "2001-01-01T00:00:00Z", "versionContentHash": { "digest": "f".repeat(64) } });
+        let bound = bind_approval_provenance(forged, "approved", &stored, "2026-11-30T12:00:00Z").unwrap();
+        assert_eq!(bound["versionContentHash"]["digest"], digest);
+        assert_eq!(bound["approvedAt"], "2026-11-30T12:00:00Z");
+        // A version saved before content hashes existed cannot be approved, only rejected.
+        assert!(bind_approval_provenance(serde_json::json!({}), "approved", &serde_json::json!({}), "t").is_err());
+        let rejected = bind_approval_provenance(serde_json::json!({}), "rejected", &serde_json::json!({}), "t").unwrap();
+        assert!(rejected.get("versionContentHash").is_none());
+    }
 
     #[test]
     fn an_approved_version_needs_a_content_hash() {

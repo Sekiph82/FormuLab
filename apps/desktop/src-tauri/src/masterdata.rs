@@ -2962,7 +2962,7 @@ fn merge_evidence_location(expected: &mut serde_json::Value, evidence: &serde_js
     }
 }
 
-fn now_rfc3339_utc() -> String {
+pub(crate) fn now_rfc3339_utc() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
     let seconds = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
     let days = seconds.div_euclid(86_400);
