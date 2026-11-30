@@ -4040,5 +4040,47 @@
       "signedInAs": "Signed in as {{name}}"
     },
     "actingAsTrusted": "Acting as {{name}} ({{role}})"
+  },
+  "samples": {
+    "tab": "Samples",
+    "title": "Sample register",
+    "hint": "Receipt, location, custody, use and disposal. Records cannot be edited afterwards; each step is a new entry.",
+    "code": "Sample code",
+    "type": "Type",
+    "description": "Description",
+    "location": "Location",
+    "custodian": "Custodian",
+    "quantity": "Quantity received",
+    "lot": "Supplier lot",
+    "expires": "Expiry date",
+    "register": "Register receipt",
+    "quantityUnknown": "Quantity not recorded",
+    "disposed": "Disposed",
+    "expired": "Expired",
+    "inStorage": "In storage",
+    "chain": "Chain of custody — {{code}}",
+    "receivedLine": "Received by {{by}} at {{at}} into {{location}}, custodian {{custodian}}",
+    "eventType": "Event",
+    "record": "Record",
+    "types": {
+      "raw_material": "Raw material",
+      "trial_batch": "Trial batch",
+      "retained_sample": "Retained sample",
+      "stability_sample": "Stability sample",
+      "competitor_product": "Competitor product",
+      "other": "Other"
+    },
+    "events": {
+      "moved": "Moved",
+      "transferred": "Handed over",
+      "used": "Used",
+      "disposed": "Disposed"
+    },
+    "eventValue": {
+      "moved": "New location",
+      "transferred": "New custodian",
+      "used": "Quantity used",
+      "disposed": "Reason for disposal"
+    }
   }
 }

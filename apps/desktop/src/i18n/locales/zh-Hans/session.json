@@ -4080,5 +4080,47 @@
       "signedInAs": "已登录：{{name}}"
     },
     "actingAsTrusted": "以 {{name}}（{{role}}）身份操作"
+  },
+  "samples": {
+    "tab": "样品",
+    "title": "样品登记",
+    "hint": "接收、存放位置、保管链、使用和处置。记录事后不可修改，每一步都是新的记录。",
+    "code": "样品编号",
+    "type": "类型",
+    "description": "描述",
+    "location": "存放位置",
+    "custodian": "保管人",
+    "quantity": "接收数量",
+    "lot": "供应商批号",
+    "expires": "有效期",
+    "register": "登记接收",
+    "quantityUnknown": "未记录数量",
+    "disposed": "已处置",
+    "expired": "已过期",
+    "inStorage": "在库",
+    "chain": "保管链 — {{code}}",
+    "receivedLine": "{{by}} 于 {{at}} 接收，存放于 {{location}}，保管人 {{custodian}}",
+    "eventType": "事件",
+    "record": "记录",
+    "types": {
+      "raw_material": "原料",
+      "trial_batch": "试验批次",
+      "retained_sample": "留样",
+      "stability_sample": "稳定性样品",
+      "competitor_product": "竞品",
+      "other": "其他"
+    },
+    "events": {
+      "moved": "已移动",
+      "transferred": "已移交",
+      "used": "已使用",
+      "disposed": "已处置"
+    },
+    "eventValue": {
+      "moved": "新位置",
+      "transferred": "新保管人",
+      "used": "使用数量",
+      "disposed": "处置原因"
+    }
   }
 }

@@ -664,6 +664,8 @@ export * from "./engine/ghsMixture";
 export * from "./engine/sdsDraft";
 export * from "./engine/fragranceCompliance";
 export * from "./engine/patentEvidence";
+export * from "./engine/sampleRegister";
+export * from "./schemas/samples";
 export * from "./engine/unitConversion";
 export * from "./engine/transformation";
 export * from "./engine/artifactNaming";

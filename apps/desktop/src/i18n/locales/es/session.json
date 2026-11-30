@@ -4080,5 +4080,47 @@
       "signedInAs": "Sesión iniciada como {{name}}"
     },
     "actingAsTrusted": "Actuando como {{name}} ({{role}})"
+  },
+  "samples": {
+    "tab": "Muestras",
+    "title": "Registro de muestras",
+    "hint": "Recepción, ubicación, custodia, uso y eliminación. Los registros no se pueden editar después; cada paso es una nueva entrada.",
+    "code": "Código de muestra",
+    "type": "Tipo",
+    "description": "Descripción",
+    "location": "Ubicación",
+    "custodian": "Custodio",
+    "quantity": "Cantidad recibida",
+    "lot": "Lote del proveedor",
+    "expires": "Fecha de caducidad",
+    "register": "Registrar recepción",
+    "quantityUnknown": "Cantidad no registrada",
+    "disposed": "Eliminada",
+    "expired": "Caducada",
+    "inStorage": "En almacén",
+    "chain": "Cadena de custodia — {{code}}",
+    "receivedLine": "Recibida por {{by}} el {{at}} en {{location}}, custodio {{custodian}}",
+    "eventType": "Evento",
+    "record": "Registrar",
+    "types": {
+      "raw_material": "Materia prima",
+      "trial_batch": "Lote de ensayo",
+      "retained_sample": "Muestra retenida",
+      "stability_sample": "Muestra de estabilidad",
+      "competitor_product": "Producto de la competencia",
+      "other": "Otro"
+    },
+    "events": {
+      "moved": "Trasladada",
+      "transferred": "Entregada",
+      "used": "Usada",
+      "disposed": "Eliminada"
+    },
+    "eventValue": {
+      "moved": "Nueva ubicación",
+      "transferred": "Nuevo custodio",
+      "used": "Cantidad usada",
+      "disposed": "Motivo de la eliminación"
+    }
   }
 }

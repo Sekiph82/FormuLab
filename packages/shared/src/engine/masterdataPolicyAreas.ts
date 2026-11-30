@@ -47,6 +47,8 @@ export const MASTERDATA_COLLECTIONS = [
   "ghs_classification_reviews",
   "sds_reviews",
   "fragrance_declarations",
+  "lab_samples",
+  "lab_sample_events",
   "material_hazard_records",
   "optimization_profiles",
   "optimization_runs",
@@ -189,6 +191,8 @@ export const MASTERDATA_COLLECTION_POLICY_AREAS: Record<MasterdataCollection, Po
   ghs_classification_reviews: "regulatory",
   sds_reviews: "regulatory",
   fragrance_declarations: "rawMaterials",
+  lab_samples: "laboratory",
+  lab_sample_events: "laboratory",
 
   // Laboratory.
   laboratory_trials: "laboratory",

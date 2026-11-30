@@ -140,7 +140,7 @@ static REFERENCE_FORMULATION_SOURCE_WRITE_LOCK: Mutex<()> = Mutex::new(());
 /// An explicit allow-list rather than a free-text filename: the collection name
 /// arrives from the webview, and joining untrusted text onto a path is how a
 /// renderer bug becomes an arbitrary file write.
-const COLLECTIONS: [(&str, bool); 111] = [
+const COLLECTIONS: [(&str, bool); 113] = [
     // (name, append_only)
     ("materials", false),
     ("suppliers", false),
@@ -167,6 +167,9 @@ const COLLECTIONS: [(&str, bool); 111] = [
     ("sds_reviews", true),
     // ECO-01.013: fragrance supplier allergen / IFRA certificate declarations (append-only).
     ("fragrance_declarations", true),
+    // ECO-01.015: sample receipt records and their custody events, both immutable.
+    ("lab_samples", true),
+    ("lab_sample_events", true),
     ("material_hazard_records", false),
     // Advanced Optimizer: profiles are editable structural defaults; a run
     // (the exact problem sent to the solver + the result it returned) and a
@@ -724,6 +727,13 @@ pub async fn upsert_master_records(
             .into_iter()
             .map(|record| stamp_ghs_classification_review(record, &actor, &now))
             .collect::<Result<Vec<_>, _>>()?
+    } else if name == "lab_samples" {
+        let now = crate::masterdata::now_rfc3339_utc();
+        records.into_iter().map(|r| stamp_lab_sample(r, &actor, &now, &rows)).collect::<Result<Vec<_>, _>>()?
+    } else if name == "lab_sample_events" {
+        let now = crate::masterdata::now_rfc3339_utc();
+        let samples = read_array(&collection_path(&app, "lab_samples")?)?;
+        records.into_iter().map(|r| stamp_lab_sample_event(r, &actor, &now, &samples, &rows)).collect::<Result<Vec<_>, _>>()?
     } else if name == "fragrance_declarations" {
         let now = crate::masterdata::now_rfc3339_utc();
         let mut stamped = Vec::with_capacity(records.len());
@@ -3410,6 +3420,52 @@ fn stamp_fragrance_declaration(mut record: serde_json::Value, actor: &authz::Tru
     Ok(record)
 }
 
+/// ECO-01.015: the receiver and time come from the session; a sample code is registered once.
+fn stamp_lab_sample(mut record: serde_json::Value, actor: &authz::TrustedActor, now: &str, existing: &[serde_json::Value]) -> Result<serde_json::Value, String> {
+    for key in ["id", "sampleCode", "sampleType", "description", "location", "custodian"] {
+        if record[key].as_str().map_or(true, |v| v.trim().is_empty()) {
+            return Err(format!("sample receipt requires {key}"));
+        }
+    }
+    if existing.iter().any(|r| r["sampleCode"] == record["sampleCode"]) {
+        return Err("this sample code is already registered".to_string());
+    }
+    record["receivedBy"] = serde_json::Value::String(actor.user_id.clone());
+    record["receivedAt"] = serde_json::Value::String(now.to_string());
+    Ok(record)
+}
+
+/// ECO-01.015: custody events need a registered sample and stop at disposal.
+fn stamp_lab_sample_event(
+    mut record: serde_json::Value,
+    actor: &authz::TrustedActor,
+    now: &str,
+    samples: &[serde_json::Value],
+    existing: &[serde_json::Value],
+) -> Result<serde_json::Value, String> {
+    let code = record["sampleCode"].clone();
+    if !samples.iter().any(|s| s["sampleCode"] == code) {
+        return Err("custody events need a registered sample".to_string());
+    }
+    if existing.iter().any(|e| e["sampleCode"] == code && e["eventType"] == "disposed") {
+        return Err("the sample has been disposed of; no further events can be recorded".to_string());
+    }
+    let kind = record["eventType"].as_str().unwrap_or_default();
+    let needs = match kind {
+        "moved" => "location",
+        "transferred" => "custodian",
+        "used" => "quantityUsed",
+        "disposed" => "reason",
+        _ => return Err("unsupported sample event".to_string()),
+    };
+    if record[needs].as_str().map_or(true, |v| v.trim().is_empty()) {
+        return Err(format!("a {kind} event requires {needs}"));
+    }
+    record["recordedBy"] = serde_json::Value::String(actor.user_id.clone());
+    record["recordedAt"] = serde_json::Value::String(now.to_string());
+    Ok(record)
+}
+
 fn stamp_safety_resolution(
     mut record: serde_json::Value,
     actor: &authz::TrustedActor,
@@ -3489,6 +3545,24 @@ mod tests {
             "reviewerName": "forged", "reviewerRole": "owner", "reviewedAt": "1999-01-01T00:00:00Z",
             "classificationDigest": "forged"
         })
+    }
+
+    #[test]
+    fn sample_custody_is_stamped_ordered_and_closed_by_disposal() {
+        let actor = authz::TrustedActor { user_id: "usr_lab".into(), role: "researcher".into(), display_name: "L".into() };
+        let receipt = serde_json::json!({ "id": "s1", "sampleCode": "S-1", "sampleType": "trial_batch", "description": "Batch", "location": "Fridge", "custodian": "usr_lab", "receivedBy": "forged" });
+        let stamped = stamp_lab_sample(receipt.clone(), &actor, "t0", &[]).unwrap();
+        assert_eq!(stamped["receivedBy"], "usr_lab");
+        assert!(stamp_lab_sample(receipt.clone(), &actor, "t0", &[stamped.clone()]).is_err());
+        let samples = vec![stamped];
+        let event = |kind: &str, field: &str| serde_json::json!({ "id": "e", "sampleCode": "S-1", "eventType": kind, field: "x" });
+        assert_eq!(stamp_lab_sample_event(event("moved", "location"), &actor, "t1", &samples, &[]).unwrap()["recordedBy"], "usr_lab");
+        assert!(stamp_lab_sample_event(event("moved", "custodian"), &actor, "t1", &samples, &[]).is_err());
+        let mut unknown = event("moved", "location");
+        unknown["sampleCode"] = serde_json::json!("S-404");
+        assert!(stamp_lab_sample_event(unknown, &actor, "t1", &samples, &[]).is_err());
+        let disposed = vec![serde_json::json!({ "sampleCode": "S-1", "eventType": "disposed" })];
+        assert!(stamp_lab_sample_event(event("moved", "location"), &actor, "t2", &samples, &disposed).is_err());
     }
 
     #[test]
@@ -3808,7 +3882,7 @@ mod tests {
         // Regression guard for the array-length/entry-count mismatch this
         // session repaired: COLLECTIONS must declare exactly as many slots
         // as it has entries.
-        assert_eq!(COLLECTIONS.len(), 111);
+        assert_eq!(COLLECTIONS.len(), 113);
     }
 
     #[test]

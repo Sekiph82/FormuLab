@@ -100,6 +100,8 @@ import type {
   GhsClassificationReview,
   SdsReview,
   FragranceDeclaration,
+  LabSample,
+  LabSampleEvent,
   SafetyRule,
   SafetySnapshot,
   StabilityFailure,
@@ -152,6 +154,8 @@ interface CollectionTypes {
   ghs_classification_reviews: GhsClassificationReview;
   sds_reviews: SdsReview;
   fragrance_declarations: FragranceDeclaration;
+  lab_samples: LabSample;
+  lab_sample_events: LabSampleEvent;
   material_hazard_records: MaterialHazardRecord;
   optimization_profiles: OptimizationProfile;
   optimization_runs: OptimizationRun;

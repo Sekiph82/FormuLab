@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import { Beaker, ClipboardList, GitBranch, Wrench } from "lucide-react";
+import { Beaker, ClipboardList, FlaskConical, GitBranch, Wrench } from "lucide-react";
 import { TrialsPanel } from "@/components/formula/TrialsPanel";
 import { LaboratoryLineagePanel } from "@/components/formula/LaboratoryLineagePanel";
 import { TestDefinitionsPanel } from "@/components/formula/TestDefinitionsPanel";
 import { CorrectiveActionsPanel } from "@/components/formula/CorrectiveActionsPanel";
+import { SamplesPanel } from "@/components/formula/SamplesPanel";
 import { useFormulationWorkspace } from "@/hooks/useFormulationWorkspace";
 import { useProjectParam } from "@/hooks/useProjectParam";
 import { ProjectContextBar, ProjectPicker } from "@/components/workspace/ProjectContextBar";
@@ -15,7 +16,7 @@ import { readAcceptedPredictiveModels } from "@/lib/predictiveModelRegistry";
 import { listSessions } from "@/lib/formulationV2";
 import type { LaboratoryLineageRecordSet } from "@formulab/shared";
 
-type Section = "trials" | "tests" | "correctiveActions" | "lineage";
+type Section = "trials" | "tests" | "correctiveActions" | "lineage" | "samples";
 // Bound before the JSX: a section key written inline in an onClick reads as
 // display text to the i18next lint rule, and these are route-ish
 // identifiers, not labels.
@@ -23,6 +24,7 @@ const SECTION_TRIALS: Section = "trials";
 const SECTION_TESTS: Section = "tests";
 const SECTION_CORRECTIVE_ACTIONS: Section = "correctiveActions";
 const SECTION_LINEAGE: Section = "lineage";
+const SECTION_SAMPLES: Section = "samples";
 
 /**
  * The Laboratory workspace — trials (with test results, result history,
@@ -43,7 +45,7 @@ export function LaboratoryPage() {
 
   useEffect(() => {
     const requested = searchParams.get("section");
-    if (requested === "trials" || requested === "tests" || requested === "correctiveActions" || requested === "lineage") setSection(requested);
+    if (requested === "trials" || requested === "tests" || requested === "correctiveActions" || requested === "lineage" || requested === "samples") setSection(requested);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, searchParams.get("section")]);
 
@@ -126,6 +128,9 @@ export function LaboratoryPage() {
         <SectionTab active={section === "lineage"} onClick={() => setSection(SECTION_LINEAGE)} icon={<GitBranch size={13} />}>
           {t("session:builder.tabLineage")}
         </SectionTab>
+        <SectionTab active={section === "samples"} onClick={() => setSection(SECTION_SAMPLES)} icon={<FlaskConical size={13} />}>
+          {t("session:samples.tab")}
+        </SectionTab>
       </div>
       <div className="min-h-0 flex-1">
         {section === "trials" && (
@@ -139,6 +144,7 @@ export function LaboratoryPage() {
           />
         )}
         {section === "tests" && <TestDefinitionsPanel />}
+        {section === "samples" && <SamplesPanel formulationId={active.id} versionId={versionId ?? ws.baseVersion?.id} />}
         {section === "correctiveActions" && (
           <CorrectiveActionsPanel
             formulation={active}

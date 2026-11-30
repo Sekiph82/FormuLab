@@ -4080,5 +4080,47 @@
       "signedInAs": "{{name}} としてサインイン中"
     },
     "actingAsTrusted": "{{name}}（{{role}}）として操作中"
+  },
+  "samples": {
+    "tab": "サンプル",
+    "title": "サンプル台帳",
+    "hint": "受領、保管場所、管理責任、使用、廃棄。記録は後から編集できず、各手順は新しい記録になります。",
+    "code": "サンプルコード",
+    "type": "種類",
+    "description": "説明",
+    "location": "保管場所",
+    "custodian": "管理責任者",
+    "quantity": "受領数量",
+    "lot": "供給元ロット",
+    "expires": "有効期限",
+    "register": "受領を登録",
+    "quantityUnknown": "数量未記録",
+    "disposed": "廃棄済み",
+    "expired": "期限切れ",
+    "inStorage": "保管中",
+    "chain": "管理履歴 — {{code}}",
+    "receivedLine": "{{at}} に {{by}} が受領、保管場所 {{location}}、管理責任者 {{custodian}}",
+    "eventType": "イベント",
+    "record": "記録",
+    "types": {
+      "raw_material": "原料",
+      "trial_batch": "試作バッチ",
+      "retained_sample": "保存サンプル",
+      "stability_sample": "安定性サンプル",
+      "competitor_product": "競合製品",
+      "other": "その他"
+    },
+    "events": {
+      "moved": "移動",
+      "transferred": "引き渡し",
+      "used": "使用",
+      "disposed": "廃棄"
+    },
+    "eventValue": {
+      "moved": "新しい保管場所",
+      "transferred": "新しい管理責任者",
+      "used": "使用量",
+      "disposed": "廃棄理由"
+    }
   }
 }

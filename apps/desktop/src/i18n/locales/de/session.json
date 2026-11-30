@@ -4080,5 +4080,47 @@
       "signedInAs": "Angemeldet als {{name}}"
     },
     "actingAsTrusted": "Aktiv als {{name}} ({{role}})"
+  },
+  "samples": {
+    "tab": "Proben",
+    "title": "Probenregister",
+    "hint": "Eingang, Lagerort, Verantwortung, Verbrauch und Entsorgung. Einträge sind danach nicht änderbar; jeder Schritt ist ein neuer Eintrag.",
+    "code": "Probencode",
+    "type": "Art",
+    "description": "Beschreibung",
+    "location": "Lagerort",
+    "custodian": "Verantwortlich",
+    "quantity": "Eingangsmenge",
+    "lot": "Lieferantencharge",
+    "expires": "Verfallsdatum",
+    "register": "Eingang erfassen",
+    "quantityUnknown": "Menge nicht erfasst",
+    "disposed": "Entsorgt",
+    "expired": "Abgelaufen",
+    "inStorage": "Eingelagert",
+    "chain": "Verwahrkette — {{code}}",
+    "receivedLine": "Eingegangen bei {{by}} am {{at}} nach {{location}}, verantwortlich {{custodian}}",
+    "eventType": "Ereignis",
+    "record": "Erfassen",
+    "types": {
+      "raw_material": "Rohstoff",
+      "trial_batch": "Versuchsansatz",
+      "retained_sample": "Rückstellmuster",
+      "stability_sample": "Stabilitätsprobe",
+      "competitor_product": "Wettbewerbsprodukt",
+      "other": "Sonstiges"
+    },
+    "events": {
+      "moved": "Umgelagert",
+      "transferred": "Übergeben",
+      "used": "Verbraucht",
+      "disposed": "Entsorgt"
+    },
+    "eventValue": {
+      "moved": "Neuer Lagerort",
+      "transferred": "Neue verantwortliche Person",
+      "used": "Verbrauchte Menge",
+      "disposed": "Grund der Entsorgung"
+    }
   }
 }

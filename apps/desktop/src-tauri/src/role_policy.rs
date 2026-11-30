@@ -303,8 +303,8 @@ mod tests {
     // -------------------------------------------- masterdata_area_for ---
 
     #[test]
-    fn masterdata_area_for_has_all_111_collections_mapped() {
-        assert_eq!(masterdata_areas().collections.len(), 111);
+    fn masterdata_area_for_has_all_113_collections_mapped() {
+        assert_eq!(masterdata_areas().collections.len(), 113);
         for collection in &masterdata_areas().collections {
             assert!(
                 masterdata_area_for(collection).is_some(),

@@ -4080,5 +4080,47 @@
       "signedInAs": "Connecté en tant que {{name}}"
     },
     "actingAsTrusted": "Agissant en tant que {{name}} ({{role}})"
+  },
+  "samples": {
+    "tab": "Échantillons",
+    "title": "Registre des échantillons",
+    "hint": "Réception, emplacement, garde, utilisation et élimination. Les entrées ne sont plus modifiables ensuite ; chaque étape est une nouvelle entrée.",
+    "code": "Code échantillon",
+    "type": "Type",
+    "description": "Description",
+    "location": "Emplacement",
+    "custodian": "Responsable",
+    "quantity": "Quantité reçue",
+    "lot": "Lot fournisseur",
+    "expires": "Date de péremption",
+    "register": "Enregistrer la réception",
+    "quantityUnknown": "Quantité non enregistrée",
+    "disposed": "Éliminé",
+    "expired": "Périmé",
+    "inStorage": "En stock",
+    "chain": "Chaîne de traçabilité — {{code}}",
+    "receivedLine": "Reçu par {{by}} le {{at}} à {{location}}, responsable {{custodian}}",
+    "eventType": "Événement",
+    "record": "Enregistrer",
+    "types": {
+      "raw_material": "Matière première",
+      "trial_batch": "Lot d’essai",
+      "retained_sample": "Échantillon conservé",
+      "stability_sample": "Échantillon de stabilité",
+      "competitor_product": "Produit concurrent",
+      "other": "Autre"
+    },
+    "events": {
+      "moved": "Déplacé",
+      "transferred": "Remis",
+      "used": "Utilisé",
+      "disposed": "Éliminé"
+    },
+    "eventValue": {
+      "moved": "Nouvel emplacement",
+      "transferred": "Nouveau responsable",
+      "used": "Quantité utilisée",
+      "disposed": "Motif d’élimination"
+    }
   }
 }

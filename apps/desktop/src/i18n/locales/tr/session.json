@@ -4080,5 +4080,47 @@
       "signedInAs": "{{name}} olarak oturum açıldı"
     },
     "actingAsTrusted": "{{name}} ({{role}}) olarak işlem yapılıyor"
+  },
+  "samples": {
+    "tab": "Numuneler",
+    "title": "Numune kaydı",
+    "hint": "Kabul, konum, sorumluluk zinciri, kullanım ve imha. Kayıtlar sonradan değiştirilemez; her adım yeni bir kayıttır.",
+    "code": "Numune kodu",
+    "type": "Tür",
+    "description": "Açıklama",
+    "location": "Konum",
+    "custodian": "Sorumlu",
+    "quantity": "Kabul edilen miktar",
+    "lot": "Tedarikçi lotu",
+    "expires": "Son kullanma tarihi",
+    "register": "Kabulü kaydet",
+    "quantityUnknown": "Miktar kaydedilmedi",
+    "disposed": "İmha edildi",
+    "expired": "Süresi doldu",
+    "inStorage": "Depoda",
+    "chain": "Sorumluluk zinciri — {{code}}",
+    "receivedLine": "{{at}} tarihinde {{by}} tarafından {{location}} konumuna kabul edildi, sorumlu {{custodian}}",
+    "eventType": "Olay",
+    "record": "Kaydet",
+    "types": {
+      "raw_material": "Hammadde",
+      "trial_batch": "Deneme partisi",
+      "retained_sample": "Şahit numune",
+      "stability_sample": "Stabilite numunesi",
+      "competitor_product": "Rakip ürün",
+      "other": "Diğer"
+    },
+    "events": {
+      "moved": "Taşındı",
+      "transferred": "Devredildi",
+      "used": "Kullanıldı",
+      "disposed": "İmha edildi"
+    },
+    "eventValue": {
+      "moved": "Yeni konum",
+      "transferred": "Yeni sorumlu",
+      "used": "Kullanılan miktar",
+      "disposed": "İmha gerekçesi"
+    }
   }
 }
