@@ -9,7 +9,7 @@ Owner: FormuLab agent (Claude). Audience: ERP lead (fmcg-erp-system). FormuLab n
 | FormuLab stabilization (ECO-01) | In progress | Confirmed defects and gaps: `docs/ecosystem/FORMULAB_ECO01_VERIFICATION.md` |
 | FormuLab Server (ECO-02) | Not started | Independent of ERP; starts after ECO-01 closure |
 | Commercial collections | Frozen pending ERP ownership (ECO-01.009) | suppliers, material_prices, inventory, exchange_rates, factory_profiles, packaging_components, packaging_boms and label_artworks (`packages/shared/src/engine/commercialOwnership.ts`). No new FormuLab features on them; local entries are labelled provisional; local editing stays until a verified ERP sync replaces it. ERP rows will arrive through Data Exchange with external-id crosswalks; an ERP change to a locally edited row surfaces as `CANONICAL_LOCAL_CONFLICT` for a person to resolve. |
-| ERP contract v1 | **Pinned (ECO-03.001)** | `povu-ecosystem` 1.0.0, `content_sha256` `9ad4385e56a0bfb5c493df0d4faa6b1be1aa299f1abe89e66662ebd54942dad6`, released in fmcg-erp-system `b77a43f` (2026-11-30). Hash reproduced independently from the 19 files under `contracts/v1/` with the `contracts/release.py` rule. |
+| ERP contract v1 | **Pinned (ECO-03.001)** | `povu-ecosystem` 1.1.0, `content_sha256` `ad60eaa560a46a402b4176dcfe2f3d5f2eec3b6e26ec1769c651a189b6ef863c`, released in fmcg-erp-system `8cdab7f` (2026-11-30); previously 1.0.0 / `9ad4385e…dad6` (`b77a43f`). Each hash reproduced independently with the `contracts/release.py` rule. |
 
 ## What FormuLab needs from the ERP contract (input for ERP-CONTRACT)
 
@@ -26,10 +26,12 @@ Owner: FormuLab agent (Claude). Audience: ERP lead (fmcg-erp-system). FormuLab n
 | Field | Value |
 |---|---|
 | Contract | `povu-ecosystem` |
-| Version | `1.0.0` |
-| content_sha256 | `9ad4385e56a0bfb5c493df0d4faa6b1be1aa299f1abe89e66662ebd54942dad6` |
-| Source | `Sekiph82/fmcg-erp-system` `contracts/RELEASE.json` at `b77a43f4c4966fd2343a209c55d7768d18666d16` |
-| Verification | Recomputed by FormuLab (read-only, GitHub API): SHA-256 over every file under `contracts/v1/` in sorted path order, each as `<path>\n<sha256 of LF-normalised bytes>\n`; 19 files (schema, 12 valid and 6 invalid fixtures); result equals the pin. |
+| Version | `1.1.0` (current pin) |
+| content_sha256 | `ad60eaa560a46a402b4176dcfe2f3d5f2eec3b6e26ec1769c651a189b6ef863c` |
+| Source | `Sekiph82/fmcg-erp-system` `contracts/RELEASE.json` at `8cdab7ffe33b61728ad28a2e0c0c0843b5dce713` |
+| Verification | Recomputed by FormuLab (read-only, GitHub API): SHA-256 over every file under `contracts/v1/` in sorted path order, each as `<path>\n<sha256 of LF-normalised bytes>\n`; 20 files (schema, 13 valid and 6 invalid fixtures); result equals the pin. |
+| Change from 1.0.0 | Optional `formula_release.source.version_content_sha256` (FormuLab request). When sent it is inside `source`, so it is part of the canonical `{product, source, basis, lines}` digest the ERP recomputes. FormuLab will send it on every release. |
+| Previous pin | 1.0.0 / `9ad4385e56a0bfb5c493df0d4faa6b1be1aa299f1abe89e66662ebd54942dad6` at `b77a43f` (19 files, reproduced); still valid. |
 | Compatibility rule | 1.x adds optional fields or `$defs` only; anything breaking is 2.0.0. FormuLab accepts 1.x and refuses 2.x until re-pinned. |
 
 The requests in the list above are covered by v1 (identifiers and crosswalk, change feed and snapshot, commands with idempotency key and `expected_version`, stock as ledger movements, append-only supplier prices, shared units, `formula_release`), except service access (item 7).
@@ -38,7 +40,7 @@ The requests in the list above are covered by v1 (identifiers and crosswalk, cha
 
 1. **Approver identity — confirmed by the ERP lead (2026-11-30).** `approval_evidence.approver.user_id` must be the company IdP subject UUID. There is no v1 workaround: the ERP refuses a release carrying a local `usr_…` id. A conformant export therefore waits on ERP gate E3 (M57.S03.T003: IdP, PKCE, service accounts), the FormuLab server (ECO-02) and the approver mapping (ECO-03.002). Until then FormuLab uses the contract fixtures as clearly labelled mocks for development only.
 2. **Meaning of `formula_release.content_sha256` — resolved by the ERP lead (2026-11-30).** It is the SHA-256 (lowercase hex) of the canonical JSON (sorted keys, no whitespace, UTF-8) of the release's own `{product, source, basis, lines}` exactly as sent: after crosswalk mapping to ERP material references, decimal normalisation and unit mapping. The ERP recomputes it on receipt and refuses a mismatch, and `approval.content_sha256` carries the same value. FormuLab's `formulab.version-content.v1` digest stays the internal binding of the human approval. FormuLab's export will: refuse export when the version's stored digest no longer verifies or does not match its approval record; derive the release payload deterministically from that version; and log "release digest X produced from approved version digest Y" in its export record.
-   **Request to ERP (contract v1.1, optional field):** add `source.version_content_sha256` so the ERP record links each release to the exact FormuLab version digest the person approved. Today `source` has `additionalProperties: false`, so this cannot be sent in v1. FormuLab does not need it to be conformant; it closes the evidence chain on the ERP side. **Accepted by the ERP lead (2026-11-30)** for contract v1.1.0 (additive; 1.0.0 payloads stay valid). FormuLab keeps pinning 1.0.0 until the v1.1.0 version and content_sha256 are published, then re-pins and verifies the hash.
+   **Request to ERP (contract v1.1, optional field):** add `source.version_content_sha256` so the ERP record links each release to the exact FormuLab version digest the person approved. Today `source` has `additionalProperties: false`, so this cannot be sent in v1. FormuLab does not need it to be conformant; it closes the evidence chain on the ERP side. **Accepted by the ERP lead (2026-11-30)** for contract v1.1.0 (additive; 1.0.0 payloads stay valid). Released in 1.1.0 (`8cdab7f`); FormuLab re-pinned and verified the hash.
 3. **Lines.** A release is refused unless every line maps to an ERP material through an active crosswalk (never by name). Quantum-satis lines are resolved to a number; decimals are normalised to the contract pattern.
 4. **Units.** On the wire FormuLab sends only the shared vocabulary: `ml`→`mL`, `l`→`L`, `piece`→`pcs`. FormuLab units outside it (`cl`, `dl`, `lb`, `oz`) are converted to `g`/`kg`/`mL`/`L` before sending, or the message is refused.
 5. **Roles.** `actor.role` is free text; FormuLab sends its role names unchanged (for example `research_manager`).

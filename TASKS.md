@@ -454,7 +454,7 @@ Company-hosted specialist service and central store reusing the existing headles
 
 ## Sprint ECO-03-S01 — ERP integration (FL-INTEGRATION)
 Consumes the ERP lead's pinned contract v1 (fmcg-erp-system `contracts/`, `docs/ecosystem/`). FormuLab never edits the ERP repository; discrepancies and dependency status go to the ERP lead through `docs/ecosystem/FORMULAB_HANDOFF_STATUS.md`.
-- [x] ECO-03.001 — Pin and review ERP contract v1 (version and hash) against FormuLab schemas — pinned povu-ecosystem 1.0.0 / 9ad4385e…dad6 (fmcg-erp-system b77a43f), hash reproduced; discrepancies in docs/ecosystem/FORMULAB_HANDOFF_STATUS.md
+- [x] ECO-03.001 — Pin and review ERP contract v1 (version and hash) against FormuLab schemas — pinned povu-ecosystem 1.1.0 / ad60eaa5…863c (fmcg-erp-system 8cdab7f; 1.0.0 / 9ad4385e…dad6 at b77a43f before it), hashes reproduced; discrepancies in docs/ecosystem/FORMULAB_HANDOFF_STATUS.md
 - [ ] ECO-03.002 — Corporate identity: desktop PKCE sign-in against the company IdP, service account for the server
 - [ ] ECO-03.003 — ERP master-data read projections (UUID, SKU, material, supplier, price, stock, FX, BOM) from the change feed and snapshot into the local cache
 - [ ] ECO-03.004 — Authorized commands to ERP (supplier, price and BOM changes; stock adjustments as ledger movements) with idempotency, expected version and re-authorization
