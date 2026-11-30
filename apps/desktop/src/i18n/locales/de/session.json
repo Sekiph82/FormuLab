@@ -1107,6 +1107,7 @@
     "import": "Import",
     "export": "Export",
     "appendOnlyNote": "These records are append-only. A past cost snapshot points at them, so they are superseded rather than edited.",
+    "erpOwnedNote": "Diese Daten werden künftig vom ERP verwaltet. Hier erfasste Einträge sind vorläufig, bis die ERP-Synchronisierung verbunden ist; bis dahin erhält dieser Bereich keine neuen Funktionen.",
     "search": "Search materials",
     "filterFunction": "Function",
     "allFunctions": "All functions",

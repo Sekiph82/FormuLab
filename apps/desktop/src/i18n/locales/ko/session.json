@@ -1107,6 +1107,7 @@
     "import": "Import",
     "export": "Export",
     "appendOnlyNote": "These records are append-only. A past cost snapshot points at them, so they are superseded rather than edited.",
+    "erpOwnedNote": "이 데이터는 ERP가 관리하게 됩니다. ERP 동기화가 연결될 때까지 여기에서 입력한 항목은 임시이며, 그동안 이 영역에는 새 기능이 추가되지 않습니다.",
     "search": "Search materials",
     "filterFunction": "Function",
     "allFunctions": "All functions",

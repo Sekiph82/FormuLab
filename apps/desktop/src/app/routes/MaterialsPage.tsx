@@ -25,6 +25,7 @@ import {
   type PackagingComponent,
   type RawMaterial,
   type Supplier,
+  isErpOwnedCommercialCollection,
 } from "@formulab/shared";
 import { ImportDialog } from "@/components/formula/ImportDialog";
 import { MaterialEditor } from "@/components/formula/MaterialEditor";
@@ -424,6 +425,11 @@ export function MaterialsPage() {
         </div>
       )}
 
+      {isErpOwnedCommercialCollection(config.collection) && (
+        <p data-testid="erp-owned-note" className="shrink-0 border-b border-border-faint px-5 py-1.5 text-[11px] text-muted">
+          {t("materials.erpOwnedNote")}
+        </p>
+      )}
       {config.appendOnly && (
         <p className="shrink-0 border-b border-border-faint px-5 py-1.5 text-[11px] text-muted">
           {t("materials.appendOnlyNote")}

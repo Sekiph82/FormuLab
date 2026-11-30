@@ -1107,6 +1107,7 @@
     "import": "Import",
     "export": "Export",
     "appendOnlyNote": "These records are append-only. A past cost snapshot points at them, so they are superseded rather than edited.",
+    "erpOwnedNote": "このデータは今後ERPが管理します。ERP同期が接続されるまで、ここでの入力は暫定です。その間、この領域に新機能は追加されません。",
     "search": "Search materials",
     "filterFunction": "Function",
     "allFunctions": "All functions",

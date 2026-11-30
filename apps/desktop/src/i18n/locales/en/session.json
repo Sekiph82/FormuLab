@@ -1109,6 +1109,7 @@
     "export": "Export (CSV)",
     "exportXlsx": "Export (Excel)",
     "appendOnlyNote": "These records are append-only. A past cost snapshot points at them, so they are superseded rather than edited.",
+    "erpOwnedNote": "ERP will own this data. Entries made here are provisional until ERP synchronization is connected, and this area gets no new features meanwhile.",
     "search": "Search materials",
     "filterFunction": "Function",
     "allFunctions": "All functions",

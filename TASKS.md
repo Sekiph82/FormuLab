@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-01
 - Current Sprint: ECO-01-S01
-- Current Task: ECO-01.009 — Freeze duplicate commercial collections (suppliers, purchase prices, inventory, FX, factory profiles, packaging BOM, artwork) as pending ERP ownership; crosswalk mapping and import conflict handling verified
+- Current Task: ECO-01.010 — Chemical identifier validation (CAS and EC check digits, INCI/CAS consistency) with optional read-only public lookups
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-01.010 — Chemical identifier validation (CAS and EC check digits, INCI/CAS consistency) with optional read-only public lookups
+- Next Task: ECO-01.011 — GHS mixture classification assistant from supplier SDS data with qualified human approval
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 227
-- Remaining Tasks: 34
-- Completion: 87.0%
+- Completed Tasks: 228
+- Remaining Tasks: 33
+- Completion: 87.4%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -425,8 +425,8 @@ Owner mandate (2026-11-30): `docs/ecosystem/POVU_CLAUDE_EXECUTION_HANDOFF.md` (F
 - [x] ECO-01.006 — Approval provenance: approval records bind user, role, time, reason and the version content hash
 - [x] ECO-01.007 — Approval re-authentication and optional TOTP MFA for approver and administrator roles; internal signature evidence (not a legal e-signature claim)
 - [x] ECO-01.008 — Historical price, FX and cost snapshots stay immutable and reproducible after later price changes
-- [~] ECO-01.009 — Freeze duplicate commercial collections (suppliers, purchase prices, inventory, FX, factory profiles, packaging BOM, artwork) as pending ERP ownership; crosswalk mapping and import conflict handling verified
-- [ ] ECO-01.010 — Chemical identifier validation (CAS and EC check digits, INCI/CAS consistency) with optional read-only public lookups
+- [x] ECO-01.009 — Freeze duplicate commercial collections (suppliers, purchase prices, inventory, FX, factory profiles, packaging BOM, artwork) as pending ERP ownership; crosswalk mapping and import conflict handling verified
+- [~] ECO-01.010 — Chemical identifier validation (CAS and EC check digits, INCI/CAS consistency) with optional read-only public lookups
 - [ ] ECO-01.011 — GHS mixture classification assistant from supplier SDS data with qualified human approval
 - [ ] ECO-01.012 — Finished-product 16-section SDS draft from a formulation version, draft-only until a qualified human approves
 - [ ] ECO-01.013 — Fragrance allergen and IFRA limit rules in the regulatory rule engine behind a rights and standards gate

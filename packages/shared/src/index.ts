@@ -658,6 +658,7 @@ export * from "./engine/httpFetchAdapter";
 export * from "./engine/schemaDiscovery";
 export * from "./engine/mappingProfile";
 export * from "./engine/crosswalk";
+export * from "./engine/commercialOwnership";
 export * from "./engine/unitConversion";
 export * from "./engine/transformation";
 export * from "./engine/artifactNaming";
