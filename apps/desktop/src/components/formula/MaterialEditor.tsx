@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   IONIC_CHARACTERS,
@@ -7,10 +7,12 @@ import {
   type MaterialFunction,
   type RawMaterial,
   type Supplier,
+  validateMaterialIdentifiers,
 } from "@formulab/shared";
 import { cn } from "@/lib/cn";
 import { WorkflowGatePanel } from "@/components/workflow/WorkflowGatePanel";
 import { MaterialDocumentsPanel } from "@/components/formula/MaterialDocumentsPanel";
+import { MaterialIdentifierChecks } from "@/components/formula/MaterialIdentifierChecks";
 
 /**
  * Create or edit a raw material.
@@ -29,9 +31,12 @@ export function MaterialEditor({
   onCancel,
   onSave,
   isExisting,
+  library = [],
 }: {
   material: RawMaterial;
   suppliers: Supplier[];
+  /** ECO-01.010: the rest of the Material Master, for INCI/CAS consistency review flags. */
+  library?: RawMaterial[];
   onCancel: () => void;
   onSave: (m: RawMaterial) => Promise<void> | void;
   /** True once `material.code` is a persisted record, not still an unsaved
@@ -44,6 +49,12 @@ export function MaterialEditor({
   const { t } = useTranslation(["session", "common"]);
   const [draft, setDraft] = useState<RawMaterial>(material);
   const [busy, setBusy] = useState(false);
+
+  const identifierErrors = useMemo(() => validateMaterialIdentifiers(draft), [draft]);
+  // A new or changed CAS/EC number must pass its check digit; one already stored is shown, not blocking.
+  const blockingIdentifier = identifierErrors.some(
+    (e) => "value" in e && !material.casNumbers.includes(e.value) && !material.ecNumbers.includes(e.value),
+  );
 
   const set = <K extends keyof RawMaterial>(key: K, value: RawMaterial[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -71,7 +82,7 @@ export function MaterialEditor({
   ) as Record<string, ReturnType<typeof text>>;
 
   const submit = async () => {
-    if (!draft.code.trim() || !draft.displayName.trim() || busy) return;
+    if (!draft.code.trim() || !draft.displayName.trim() || busy || blockingIdentifier) return;
     setBusy(true);
     try {
       await onSave({
@@ -125,6 +136,7 @@ export function MaterialEditor({
                   aria-label={t("materials.cas")}
                 />
               </Field>
+              <MaterialIdentifierChecks draft={draft} library={library} errors={identifierErrors} />
               <Field label={t("materials.manufacturer")}>
                 <input
                   {...bind.manufacturer}
@@ -364,7 +376,7 @@ export function MaterialEditor({
           </button>
           <button
             onClick={submit}
-            disabled={!draft.code.trim() || !draft.displayName.trim() || busy}
+            disabled={!draft.code.trim() || !draft.displayName.trim() || busy || blockingIdentifier}
             className="rounded-input bg-accent px-3 py-1.5 text-xs font-medium text-accent-fg hover:opacity-90 disabled:opacity-40"
           >
             {t("common:actions.save")}

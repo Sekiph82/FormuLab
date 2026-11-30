@@ -527,6 +527,7 @@ export function MaterialsPage() {
           onCancel={() => setEditing(null)}
           onSave={saveMaterial}
           isExisting={materials.some((m) => m.code === editing.code)}
+          library={materials}
         />
       )}
 

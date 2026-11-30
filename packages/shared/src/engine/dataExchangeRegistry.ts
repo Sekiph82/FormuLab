@@ -125,8 +125,8 @@ const MATERIAL_COLUMNS: DataExchangeColumnDefinition[] = [
   col({ key: "material_code", dataType: "code_reference", description: "Stable internal material code — the natural key.", ...REQ, example: "TEST-MAT-001" }),
   col({ key: "material_name", dataType: "string", description: "Display name.", ...REQ, example: "TEST Decyl Glucoside" }),
   col({ key: "inci_name", dataType: "string", description: "INCI name." , example: "Decyl Glucoside"}),
-  col({ key: "cas_number", dataType: "multi_value", description: "CAS number(s), semicolon-separated.", example: "68515-73-1" }),
-  col({ key: "ec_number", dataType: "multi_value", description: "EC number(s), semicolon-separated." }),
+  col({ key: "cas_number", dataType: "multi_value", format: "cas", description: "CAS number(s), semicolon-separated; each check digit is verified.", example: "68515-73-1" }),
+  col({ key: "ec_number", dataType: "multi_value", format: "ec", description: "EC number(s), semicolon-separated; each check digit is verified." }),
   col({ key: "material_category", dataType: "string", description: "Broad category, e.g. Surfactant, Preservative." , example: "Surfactant"}),
   // FVL-04.001: values are validated against the canonical `MaterialFunction`
   // enum at commit time (unrecognized tokens are silently dropped, the same
@@ -776,7 +776,7 @@ const INGREDIENT_DECLARATION_LINE_COLUMNS: DataExchangeColumnDefinition[] = [
   col({ key: "declared_name", dataType: "string", description: "Ingredient name as declared on the label.", ...REQ, example: "Aqua" }),
   col({ key: "raw_text", dataType: "string", description: "Original text fragment for this line, if different from declared_name." }),
   col({ key: "inci_name", dataType: "string", description: "INCI name, if known." }),
-  col({ key: "cas_number", dataType: "string", description: "CAS number, if known." }),
+  col({ key: "cas_number", dataType: "string", format: "cas", description: "CAS number, if known; the check digit is verified." }),
   col({ key: "function_hint", dataType: "string", description: "Suspected function, if known." }),
   col({ key: "concentration_hint", dataType: "string", description: "Concentration hint as declared/estimated (e.g. \"2-5%\"). Left blank, it stays unknown — never treated as 0%." }),
   col({ key: "regulatory_notes", dataType: "string", description: "Free-text regulatory notes." }),

@@ -35,8 +35,8 @@ the code itself is immutable once created.
 | material_code | code_reference | yes | Stable internal material code — the natural key. |
 | material_name | string | yes | Display name. |
 | inci_name | string | | INCI name. |
-| cas_number | multi_value | | CAS number(s), semicolon-separated. |
-| ec_number | multi_value | | EC number(s), semicolon-separated. |
+| cas_number | multi_value | | CAS number(s), semicolon-separated; each check digit is verified. |
+| ec_number | multi_value | | EC number(s), semicolon-separated; each check digit is verified. |
 | material_category | string | | Broad category, e.g. Surfactant, Preservative. |
 | material_function | multi_value | | Functional role(s), semicolon-separated — real `MaterialFunction` enum values only; an unrecognized token is dropped at commit, never fabricated as a role (FVL-04.001 — this mapping was previously silently discarded entirely; now real). |
 | physical_form | string | | Liquid, powder, paste, ... |

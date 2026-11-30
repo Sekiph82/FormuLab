@@ -807,3 +807,20 @@ describe("previewDataExchangeImport — formula BOM q.s. line", () => {
     expect(messages[1]).toMatch(/"percentage" is required/);
   });
 });
+
+describe("ECO-01.010 CAS and EC check digits on import", () => {
+  it("rejects a row with an invalid CAS or EC number and keeps a blank cell unknown", () => {
+    const headers = ["material_code", "material_name", "cas_number", "ec_number"];
+    const p = previewDataExchangeImport(materials, [
+      headers,
+      ["TEST-MAT-001", "TEST Water", "7732-18-5", "231-791-2"],
+      ["TEST-MAT-002", "TEST Bad CAS", "7732-18-5; 7732-18-4", ""],
+      ["TEST-MAT-003", "TEST Bad EC", "", "231-791-3"],
+      ["TEST-MAT-004", "TEST Unknown", "", ""],
+    ]);
+    expect(p.rows.map((r) => r.state)).toEqual(["valid_create", "invalid", "invalid", "valid_create"]);
+    expect(p.rows[1].messages.join(" ")).toMatch(/"7732-18-4" is not a valid CAS number/);
+    expect(p.rows[2].messages.join(" ")).toMatch(/"231-791-3" is not a valid EC number/);
+    expect(p.rows[3].record.cas_number ?? "").toBe("");
+  });
+});

@@ -15,3 +15,9 @@ Checked at FormuLab `5f5ce35` (2026-11-30) against the mandate (`docs/ecosystem/
 | Signed-in screens | **Open.** Needs a safe test identity, not the owner's password. | — | ECO-01.002 |
 
 Specialist gaps (GHS, SDS, IFRA, patents, samples, ELN, efficacy, scale-up, regulatory change, identifiers) are confirmed absent or partial by the audit matrix (`POVU_590_FORMULAB_MATRIX.csv`) and are tasks ECO-01.010–.019. Licensed full text is blocked (ECO-01.020): no entitlement in code or configuration.
+
+## Specialist gaps closed
+
+| Task | Result |
+|---|---|
+| ECO-01.010 Chemical identifiers | CAS/EC check digits already existed (`schemas/chemicalIdentifiers.ts`) but nothing used them for the Material Master: the editor and the Data Exchange import accepted any text. Now a new or changed CAS/EC number with a bad format or check digit blocks saving in the material editor (a value already stored is shown, not blocking), the `raw_materials` and declaration-line import columns reject such cells, and `engine/materialIdentifiers.ts` raises review flags when the library holds the same INCI name with disjoint CAS numbers or a shared CAS under a different INCI name. An optional PubChem lookup (`src-tauri/src/pubchem.rs`) runs only when a person presses it, sends only a valid CAS number, and is never copied into the record. |

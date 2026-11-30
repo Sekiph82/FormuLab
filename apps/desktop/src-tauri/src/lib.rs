@@ -17,6 +17,7 @@ mod formulation_v2;
 mod formulations;
 mod masterdata;
 mod mfa;
+mod pubchem;
 mod materials;
 mod migration;
 mod git_snapshot;
@@ -95,6 +96,7 @@ pub fn run() {
             mfa::mfa_begin_enrollment,
             mfa::mfa_confirm_enrollment,
             mfa::mfa_disable,
+            pubchem::pubchem_lookup_cas,
             auth::logout,
             auth::current_session,
             auth::change_own_password,

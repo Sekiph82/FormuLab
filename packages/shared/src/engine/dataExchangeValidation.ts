@@ -18,6 +18,7 @@
  */
 import { parseCsv, desanitizeCell } from "./importer";
 import { parseHumanDecimal } from "./decimal";
+import { normalizeCasIdentifier, normalizeEcIdentifier } from "../schemas/chemicalIdentifiers";
 import type { ApprovalRole } from "../schemas/status";
 import type { DataExchangeRowState } from "../schemas/dataExchange";
 import { getDataExchangeTemplate, type DataExchangeColumnDefinition, type DataExchangeTemplateDefinition } from "./dataExchangeRegistry";
@@ -155,6 +156,17 @@ function splitMultiValue(cell: string): string[] {
  * data to report, not a program error.
  */
 function validateCell(column: DataExchangeColumnDefinition, raw: string): { value: string } | { error: string } {
+  const result = validateCellType(column, raw);
+  // ECO-01.010: CAS/EC columns verify each identifier's check digit.
+  if ("value" in result && (column.format === "cas" || column.format === "ec")) {
+    const check = column.format === "cas" ? normalizeCasIdentifier : normalizeEcIdentifier;
+    const bad = splitMultiValue(result.value).filter((v) => !check(v).ok);
+    if (bad.length) return { error: `${bad.map((v) => `"${v}"`).join(", ")} is not a valid ${column.format.toUpperCase()} number (format or check digit). Leave the cell blank if it is unknown.` };
+  }
+  return result;
+}
+
+function validateCellType(column: DataExchangeColumnDefinition, raw: string): { value: string } | { error: string } {
   const cell = raw.trim();
   switch (column.dataType) {
     case "string":
