@@ -79,6 +79,10 @@ export const materialHazardRecordSchema = z.object({
   statementText: z.string().optional(),
   /** Concentration threshold above which the classification applies, if any. */
   thresholdPercent: z.string().optional(),
+  /** ECO-01.011: aquatic M-factor for this CAS, when the source states one. */
+  mFactor: z.string().optional(),
+  /** ECO-01.011: acute toxicity point estimate (mg/kg bw, oral) when the source states one. */
+  acuteToxicityEstimate: z.string().optional(),
   pictograms: z.array(z.enum(GHS_PICTOGRAMS)).default([]),
   signalWord: z.enum(SIGNAL_WORDS).optional(),
   source: z.string().optional(),
@@ -187,3 +191,46 @@ export const safetySnapshotSchema = z.object({
   findings: z.array(safetyFindingSchema).default([]),
 });
 export type SafetySnapshot = z.infer<typeof safetySnapshotSchema>;
+
+/**
+ * ECO-01.011: a qualified person's decision on a draft GHS mixture classification
+ * (`engine/ghsMixture.ts`). Append-only. The desktop backend stamps the reviewer, the time and the
+ * classification digest, refuses approval of an incomplete draft, and admits only roles the policy
+ * matrix lets approve regulatory work. No AI or system actor can produce one.
+ */
+export const ghsClassificationReviewSchema = z.object({
+  schemaVersion: z.literal("1.0"),
+  id: z.string().min(1),
+  formulationId: z.string().min(1),
+  versionId: z.string().min(1),
+  versionContentDigest: z.string().optional(),
+  classification: z.record(z.string(), z.unknown()),
+  classificationDigest: z.string().optional(),
+  decision: z.enum(["approved", "rejected"]),
+  justification: z.string().min(1),
+  reviewerName: z.string().optional(),
+  reviewerRole: z.string().optional(),
+  reviewedAt: z.string().optional(),
+});
+export type GhsClassificationReview = z.infer<typeof ghsClassificationReviewSchema>;
+
+/**
+ * ECO-01.012: a qualified person's decision on a finished-product SDS draft (`engine/sdsDraft.ts`).
+ * Approval needs all 16 sections written and an approved GHS classification review of the same
+ * formulation version; the backend stamps reviewer, time and document digest.
+ */
+export const sdsReviewSchema = z.object({
+  schemaVersion: z.literal("1.0"),
+  id: z.string().min(1),
+  formulationId: z.string().min(1),
+  versionId: z.string().min(1),
+  ghsReviewId: z.string().optional(),
+  document: z.record(z.string(), z.unknown()),
+  documentDigest: z.string().optional(),
+  decision: z.enum(["approved", "rejected"]),
+  justification: z.string().min(1),
+  reviewerName: z.string().optional(),
+  reviewerRole: z.string().optional(),
+  reviewedAt: z.string().optional(),
+});
+export type SdsReview = z.infer<typeof sdsReviewSchema>;

@@ -192,3 +192,60 @@ gate or downgrade a classification.
 `packages/shared/src/engine/safety.test.ts` (19 tests) and
 `runtime/pipeline/test_pipeline.py`'s safety-gate tests cover classification,
 rule evaluation, human-review routing, and the resolution/audit shape.
+
+## GHS mixture classification assistant (ECO-01.011)
+
+`packages/shared/src/engine/ghsMixture.ts`, shown in the formula's Safety tab.
+
+- **Inputs.** Ingredient hazards come from `material_hazard_records`: one record per CAS number and
+  H-statement, with category, specific concentration limit (`thresholdPercent`), M-factor and
+  acute oral ATE when the source states them. A record without an H-statement code is not used and
+  is listed as a missing input. Unverified records are used and listed.
+- **Composition.** A formula line counts as 100% of its material's single CAS number (conservative,
+  stated as an assumption). A material with no valid CAS number or several CAS numbers is listed as
+  a missing input and its hazards are not counted.
+- **Rules (CLP Annex I calculation method).** Skin corrosion/irritation and serious eye
+  damage/irritation by summation with generic limits or SCLs; skin and respiratory sensitisers
+  (with EUH208 at one tenth of the limit), CMR and STOT categories 1 and 2 by single-ingredient
+  limits; STOT SE 3 by additivity at 20%; aquatic acute and chronic by M-factor summation; acute
+  oral toxicity by the ATE formula (converted ATEs for category-only data). Label elements
+  (pictograms, signal word) follow from the result.
+- **Not assessed.** Physical hazards, acute dermal and inhalation toxicity. Aspiration hazard is a
+  missing input when category 1 ingredients reach 10%, because it needs the mixture's viscosity.
+- **Approval.** The result is a draft. A decision is a `ghs_classification_reviews` record, allowed
+  only for roles with `approve` on the regulatory area. The backend stamps the reviewer, time and a
+  SHA-256 digest of the classification, and refuses to approve a draft with missing inputs.
+
+## Finished-product SDS draft (ECO-01.012)
+
+`packages/shared/src/engine/sdsDraft.ts`, shown under the GHS card in the Safety tab.
+
+- The draft has the 16 sections in GHS / REACH Annex II order. FormuLab fills section 2 (the GHS
+  result, marked as a draft unless an approved GHS review exists for the version), section 3
+  (hazardous ingredients from 0.1 %, with name, CAS, concentration band and H-statements; the exact
+  formula is never written) and section 16 (generation date, engine versions, version digest).
+- Every other section starts empty with guidance derived from the hazards found. FormuLab does not
+  write first-aid, fire-fighting, transport or regulatory text, and does not determine transport
+  classification or physical properties.
+- Approval is an `sds_reviews` record by a role with regulatory `approve`. The backend refuses it
+  unless all 16 sections are written and the record names an approved GHS classification review
+  of the same formulation version; it stamps reviewer, time and a SHA-256 digest of the document.
+- An approved SDS can be exported as Markdown with the approval line and digest.
+
+## Fragrance allergens and IFRA levels (ECO-01.013)
+
+`packages/shared/src/engine/fragranceCompliance.ts`, shown in the Safety tab when the formula uses a
+material with the `fragrance` function.
+
+- **Rights and standards gate.** FormuLab ships no IFRA Standards tables and no allergen lists. The
+  inputs are the fragrance supplier's own allergen declaration and IFRA Certificate of Conformity,
+  entered per fragrance material (Materials → material → Fragrance allergens and IFRA certificate)
+  with the document reference. Declarations are append-only and saved unverified; only a role with
+  raw-material `verify` can record the verified copy, and the backend stamps who and when. Formula
+  checks use the newest verified declaration only.
+- **Allergens.** Product concentration = Σ fragrance % × allergen % in fragrance. Labelling is
+  required above 0.001 % (leave-on) or 0.01 % (rinse-off), the Regulation (EC) No 1223/2009 Annex III
+  thresholds, unless a market-specific threshold with its source is supplied.
+- **IFRA.** A fragrance used above its certified level for the selected IFRA category is a blocking
+  finding; a category the certificate does not cover, a missing or unverified declaration, and a
+  missing product type or category are listed as gaps.

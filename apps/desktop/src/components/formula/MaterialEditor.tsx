@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { WorkflowGatePanel } from "@/components/workflow/WorkflowGatePanel";
 import { MaterialDocumentsPanel } from "@/components/formula/MaterialDocumentsPanel";
 import { MaterialIdentifierChecks } from "@/components/formula/MaterialIdentifierChecks";
+import { FragranceDeclarationsPanel } from "@/components/formula/FragranceDeclarationsPanel";
 
 /**
  * Create or edit a raw material.
@@ -365,6 +366,8 @@ export function MaterialEditor({
               <MaterialDocumentsPanel materialCode={material.code} suppliers={suppliers} />
             </Section>
           )}
+
+          {isExisting && draft.functions.includes("fragrance") && <FragranceDeclarationsPanel materialCode={material.code} />}
         </div>
 
         <div className="flex justify-end gap-2 border-t border-border px-5 py-3">

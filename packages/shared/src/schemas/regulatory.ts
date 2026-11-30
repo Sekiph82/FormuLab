@@ -515,3 +515,32 @@ export function activeReviewEquivalencesFor(targetVersionId: string, all: Regula
   const revokedIds = new Set(all.filter((e) => e.revokesEquivalenceId).map((e) => e.revokesEquivalenceId));
   return all.filter((e) => e.targetVersionId === targetVersionId && !e.revokesEquivalenceId && !revokedIds.has(e.id));
 }
+
+/**
+ * ECO-01.013: a fragrance supplier's declaration for one perfume compound — allergen content and the
+ * IFRA Certificate of Conformity use levels — recorded from the supplier's document. FormuLab ships
+ * no IFRA Standards data; this is the customer's own supplier evidence. Append-only: a new
+ * certificate is a new record. Used only after a person verifies it against the document.
+ */
+export const fragranceDeclarationSchema = z.object({
+  schemaVersion: z.literal("1.0"),
+  id: z.string().min(1),
+  materialCode: z.string().min(1),
+  supplierCode: z.string().optional(),
+  /** The certificate / declaration document, e.g. "IFRA CoC 51st amendment, ref 2026-117". */
+  documentReference: z.string().min(1),
+  issuedAt: z.string().min(1),
+  ifraAmendment: z.string().optional(),
+  /** Maximum certified use level of the fragrance in the finished product, by IFRA category. */
+  ifraMaxUsePercent: z.record(z.string(), z.string().regex(/^\d+(\.\d+)?$/)).default({}),
+  allergens: z
+    .array(z.object({ name: z.string().min(1), casNumber: z.string().optional(), percentInFragrance: z.string().regex(/^\d+(\.\d+)?$/) }))
+    .default([]),
+  rightsBasis: z.literal("supplier_document").default("supplier_document"),
+  verificationStatus: z.enum(["not_verified", "verified"]).default("not_verified"),
+  verifiedBy: z.string().optional(),
+  verifiedAt: z.string().optional(),
+  createdBy: z.string().optional(),
+  createdAt: z.string().optional(),
+});
+export type FragranceDeclaration = z.infer<typeof fragranceDeclarationSchema>;

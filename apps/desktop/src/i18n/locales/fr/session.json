@@ -1255,7 +1255,22 @@
     "phMax": "pH maximum",
     "templateXlsx": "Template (Excel)",
     "exportXlsx": "Export (Excel)",
-    "fileUnreadable": "This file could not be read. It may be corrupted, password-protected, or not a valid CSV/.xlsx file."
+    "fileUnreadable": "This file could not be read. It may be corrupted, password-protected, or not a valid CSV/.xlsx file.",
+    "fragrance": {
+      "title": "Allergènes de parfum et certificat IFRA",
+      "hint": "Saisissez les valeurs de la déclaration d’allergènes et du certificat de conformité IFRA du fournisseur du parfum. Une personne habilitée à vérifier les confirme sur le document avant que les contrôles de formule ne les utilisent.",
+      "summary": "{{categories}} catégories IFRA, {{allergens}} allergènes",
+      "verified": "Vérifié par {{by}}",
+      "unverified": "Non vérifié",
+      "verify": "Vérifier sur le document",
+      "document": "Référence du document",
+      "issuedAt": "Date d’émission",
+      "amendment": "Amendement IFRA",
+      "levels": "Niveaux d’utilisation IFRA (catégorie=%)",
+      "allergens": "Allergènes (nom ; CAS ; % dans le parfum)",
+      "add": "Ajouter la déclaration",
+      "badLine": "Cette ligne n’a pas pu être lue : {{line}}"
+    }
   },
   "compatibility": {
     "needVersion": "Save a version first to attach a compatibility snapshot to it.",
@@ -1336,7 +1351,47 @@
     "resolutionKindAccepted": "Accepted risk — proceeding as-is",
     "resolutionKindChanged": "Formula changed to remove the issue",
     "resolutionKindDisputed": "Rule disputed — needs review",
-    "confirmResolve": "Confirm resolution"
+    "confirmResolve": "Confirm resolution",
+    "ghs": {
+      "title": "Classification SGH (méthode de calcul)",
+      "draftNotice": "Projet calculé à partir des fiches de danger des ingrédients. Ce n’est une classification qu’après approbation par une personne qualifiée.",
+      "none": "Les données enregistrées des ingrédients ne donnent aucune classification pour la santé ou l’environnement.",
+      "label": "Étiquette : {{signalWord}} ; pictogrammes {{pictograms}}",
+      "supplemental": "Informations complémentaires",
+      "gaps": "Données manquantes",
+      "assumptions": "Hypothèses",
+      "unverified": "Fiches de danger non vérifiées utilisées",
+      "notAssessed": "Non évalué par cette méthode",
+      "justification": "Motif de votre décision",
+      "approve": "Approuver la classification",
+      "reject": "Rejeter",
+      "incomplete": "Les données manquantes doivent être résolues avant de pouvoir approuver ce projet.",
+      "needVersion": "Enregistrez d’abord une version de la formule ; la décision est rattachée à une version enregistrée.",
+      "unsaved": "Enregistrez d’abord vos modifications comme version ; la décision doit correspondre à une version enregistrée.",
+      "roleRequired": "Seul un rôle autorisé à approuver le travail réglementaire peut se prononcer sur ce projet.",
+      "decided": "{{decision}} pour la version {{version}} par {{reviewer}} ({{role}}) le {{at}}"
+    },
+    "sds": {
+      "title": "Projet de fiche de données de sécurité (16 rubriques)",
+      "draftNotice": "FormuLab remplit l’identification, la classification, la composition par plages et les informations de révision. Une personne qualifiée rédige les autres rubriques et approuve la fiche.",
+      "guidance": "À couvrir : {{guidance}}",
+      "empty": "À rédiger par la personne qualifiée.",
+      "incomplete": "Rubriques encore vides : {{sections}}.",
+      "needGhs": "Une classification SGH approuvée de cette version est nécessaire avant d’approuver la FDS.",
+      "approve": "Approuver la FDS",
+      "export": "Exporter"
+    },
+    "fragrance": {
+      "title": "Allergènes de parfum et niveaux IFRA",
+      "productType": "Type de produit",
+      "rinseOff": "À rincer",
+      "leaveOn": "Sans rinçage",
+      "ifraCategory": "Catégorie IFRA",
+      "labelRequired": "À étiqueter",
+      "belowThreshold": "Sous le seuil",
+      "threshold": "Seuil d’étiquetage {{percent}}% ({{source}})",
+      "rights": "N’utilise que des déclarations fournisseur vérifiées ; FormuLab ne fournit ni données des normes IFRA ni listes d’allergènes."
+    }
   },
   "ruleManager": {
     "newRuleName": "New rule",

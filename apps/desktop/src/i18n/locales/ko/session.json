@@ -1255,7 +1255,22 @@
     "phMax": "pH maximum",
     "templateXlsx": "Template (Excel)",
     "exportXlsx": "Export (Excel)",
-    "fileUnreadable": "This file could not be read. It may be corrupted, password-protected, or not a valid CSV/.xlsx file."
+    "fileUnreadable": "This file could not be read. It may be corrupted, password-protected, or not a valid CSV/.xlsx file.",
+    "fragrance": {
+      "title": "향료 알레르기 유발 물질 및 IFRA 인증서",
+      "hint": "향료 공급업체의 알레르기 유발 물질 신고서와 IFRA 적합성 인증서의 수치를 입력하세요. 검증 권한이 있는 사람이 문서와 대조해 확인해야 처방 검사에 사용됩니다.",
+      "summary": "IFRA 범주 {{categories}}개, 알레르기 유발 물질 {{allergens}}개",
+      "verified": "{{by}} 검증",
+      "unverified": "미검증",
+      "verify": "문서와 대조해 검증",
+      "document": "문서 참조",
+      "issuedAt": "발행일",
+      "amendment": "IFRA 개정판",
+      "levels": "IFRA 사용 한도(범주=%)",
+      "allergens": "알레르기 유발 물질(이름; CAS; 향료 중 %)",
+      "add": "신고 추가",
+      "badLine": "이 줄을 읽을 수 없습니다: {{line}}"
+    }
   },
   "compatibility": {
     "needVersion": "Save a version first to attach a compatibility snapshot to it.",
@@ -1336,7 +1351,47 @@
     "resolutionKindAccepted": "Accepted risk — proceeding as-is",
     "resolutionKindChanged": "Formula changed to remove the issue",
     "resolutionKindDisputed": "Rule disputed — needs review",
-    "confirmResolve": "Confirm resolution"
+    "confirmResolve": "Confirm resolution",
+    "ghs": {
+      "title": "GHS 분류(계산법)",
+      "draftNotice": "성분 유해성 기록으로 계산한 초안입니다. 자격을 갖춘 담당자가 승인하기 전에는 분류가 아닙니다.",
+      "none": "기록된 성분 데이터로는 건강 또는 환경 분류가 나오지 않습니다.",
+      "label": "표시: {{signalWord}}; 그림문자 {{pictograms}}",
+      "supplemental": "추가 정보",
+      "gaps": "누락된 입력",
+      "assumptions": "가정",
+      "unverified": "사용된 미검증 유해성 기록",
+      "notAssessed": "이 방법으로 평가하지 않음",
+      "justification": "결정 사유",
+      "approve": "분류 승인",
+      "reject": "반려",
+      "incomplete": "이 초안을 승인하려면 누락된 입력을 먼저 해결해야 합니다.",
+      "needVersion": "먼저 처방 버전을 저장하세요. 결정은 저장된 버전에 대해 기록됩니다.",
+      "unsaved": "먼저 편집 내용을 버전으로 저장하세요. 결정은 저장된 버전과 일치해야 합니다.",
+      "roleRequired": "규제 업무 승인 권한이 있는 역할만 이 초안을 결정할 수 있습니다.",
+      "decided": "{{decision}} - 버전 {{version}}, {{reviewer}}({{role}}), {{at}}"
+    },
+    "sds": {
+      "title": "물질안전보건자료 초안(16개 항목)",
+      "draftNotice": "FormuLab은 제품 식별, 분류, 범위로 표시한 성분, 개정 정보를 채웁니다. 나머지 항목은 자격을 갖춘 담당자가 작성하고 승인합니다.",
+      "guidance": "다룰 내용: {{guidance}}",
+      "empty": "자격을 갖춘 담당자가 작성합니다.",
+      "incomplete": "아직 비어 있는 항목: {{sections}}.",
+      "needGhs": "SDS를 승인하려면 이 버전의 승인된 GHS 분류가 필요합니다.",
+      "approve": "SDS 승인",
+      "export": "내보내기"
+    },
+    "fragrance": {
+      "title": "향료 알레르기 유발 물질 및 IFRA 수준",
+      "productType": "제품 유형",
+      "rinseOff": "씻어내는 제품",
+      "leaveOn": "씻어내지 않는 제품",
+      "ifraCategory": "IFRA 범주",
+      "labelRequired": "표시 필요",
+      "belowThreshold": "기준 미만",
+      "threshold": "표시 기준 {{percent}}% ({{source}})",
+      "rights": "검증된 공급업체 신고만 사용합니다. FormuLab은 IFRA 표준 데이터나 알레르기 유발 물질 목록을 제공하지 않습니다."
+    }
   },
   "ruleManager": {
     "newRuleName": "New rule",

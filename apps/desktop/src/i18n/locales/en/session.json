@@ -1255,7 +1255,22 @@
     "commit": "Import",
     "importResult": "{{inserted}} created, {{updated}} updated.",
     "phMin": "pH minimum",
-    "phMax": "pH maximum"
+    "phMax": "pH maximum",
+    "fragrance": {
+      "title": "Fragrance allergens and IFRA certificate",
+      "hint": "Type the figures from the fragrance supplier's allergen declaration and IFRA Certificate of Conformity. A person with verify rights confirms them against the document before formula checks use them.",
+      "summary": "{{categories}} IFRA categories, {{allergens}} allergens",
+      "verified": "Verified by {{by}}",
+      "unverified": "Not verified",
+      "verify": "Verify against the document",
+      "document": "Document reference",
+      "issuedAt": "Issue date",
+      "amendment": "IFRA amendment",
+      "levels": "IFRA use levels (category=%)",
+      "allergens": "Allergens (name; CAS; % in fragrance)",
+      "add": "Add declaration",
+      "badLine": "This line could not be read: {{line}}"
+    }
   },
   "compatibility": {
     "needVersion": "Save a version first to attach a compatibility snapshot to it.",
@@ -1336,7 +1351,47 @@
     "resolutionKindAccepted": "Accepted risk — proceeding as-is",
     "resolutionKindChanged": "Formula changed to remove the issue",
     "resolutionKindDisputed": "Rule disputed — needs review",
-    "confirmResolve": "Confirm resolution"
+    "confirmResolve": "Confirm resolution",
+    "ghs": {
+      "title": "GHS classification (calculation method)",
+      "draftNotice": "Draft calculated from ingredient hazard records. It is not a classification until a qualified person approves it.",
+      "none": "No health or environmental classification results from the recorded ingredient data.",
+      "label": "Label: {{signalWord}}; pictograms {{pictograms}}",
+      "supplemental": "Supplemental information",
+      "gaps": "Missing inputs",
+      "assumptions": "Assumptions",
+      "unverified": "Unverified hazard records used",
+      "notAssessed": "Not assessed by this method",
+      "justification": "Reason for your decision",
+      "approve": "Approve classification",
+      "reject": "Reject",
+      "incomplete": "Missing inputs must be resolved before this draft can be approved.",
+      "needVersion": "Save a formula version first; a decision is recorded against a saved version.",
+      "unsaved": "Save your edits as a version first; the decision must match a saved version.",
+      "roleRequired": "Only a role allowed to approve regulatory work can decide on this draft.",
+      "decided": "{{decision}} for version {{version}} by {{reviewer}} ({{role}}) at {{at}}"
+    },
+    "sds": {
+      "title": "Safety Data Sheet draft (16 sections)",
+      "draftNotice": "FormuLab fills identity, classification, banded composition and revision facts. A qualified person writes the other sections and approves the sheet.",
+      "guidance": "To cover: {{guidance}}",
+      "empty": "To be written by the qualified person.",
+      "incomplete": "Sections still empty: {{sections}}.",
+      "needGhs": "An approved GHS classification of this version is needed before the SDS can be approved.",
+      "approve": "Approve SDS",
+      "export": "Export"
+    },
+    "fragrance": {
+      "title": "Fragrance allergens and IFRA levels",
+      "productType": "Product type",
+      "rinseOff": "Rinse-off",
+      "leaveOn": "Leave-on",
+      "ifraCategory": "IFRA category",
+      "labelRequired": "Must be labelled",
+      "belowThreshold": "Below threshold",
+      "threshold": "Labelling threshold {{percent}}% ({{source}})",
+      "rights": "Uses only verified supplier declarations; FormuLab ships no IFRA Standards data or allergen lists."
+    }
   },
   "ruleManager": {
     "newRuleName": "New rule",

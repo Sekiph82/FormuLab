@@ -97,6 +97,9 @@ import type {
   ReverseFormulaCandidate,
   CandidateScoreExplanation,
   SafetyResolution,
+  GhsClassificationReview,
+  SdsReview,
+  FragranceDeclaration,
   SafetyRule,
   SafetySnapshot,
   StabilityFailure,
@@ -146,6 +149,9 @@ interface CollectionTypes {
   safety_rules: SafetyRule;
   safety_snapshots: SafetySnapshot;
   safety_resolutions: SafetyResolution;
+  ghs_classification_reviews: GhsClassificationReview;
+  sds_reviews: SdsReview;
+  fragrance_declarations: FragranceDeclaration;
   material_hazard_records: MaterialHazardRecord;
   optimization_profiles: OptimizationProfile;
   optimization_runs: OptimizationRun;

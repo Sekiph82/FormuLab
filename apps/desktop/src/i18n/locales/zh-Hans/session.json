@@ -1255,7 +1255,22 @@
     "phMax": "pH maximum",
     "templateXlsx": "Template (Excel)",
     "exportXlsx": "Export (Excel)",
-    "fileUnreadable": "This file could not be read. It may be corrupted, password-protected, or not a valid CSV/.xlsx file."
+    "fileUnreadable": "This file could not be read. It may be corrupted, password-protected, or not a valid CSV/.xlsx file.",
+    "fragrance": {
+      "title": "香精过敏原与 IFRA 证书",
+      "hint": "请输入香精供应商过敏原声明和 IFRA 符合性证书中的数值。具有验证权限的人员对照文件确认后，配方检查才会使用这些数据。",
+      "summary": "{{categories}} 个 IFRA 类别，{{allergens}} 种过敏原",
+      "verified": "已由 {{by}} 验证",
+      "unverified": "未验证",
+      "verify": "对照文件验证",
+      "document": "文件编号",
+      "issuedAt": "签发日期",
+      "amendment": "IFRA 修订版",
+      "levels": "IFRA 使用限量（类别=%）",
+      "allergens": "过敏原（名称; CAS; 在香精中的 %）",
+      "add": "添加声明",
+      "badLine": "无法读取此行：{{line}}"
+    }
   },
   "compatibility": {
     "needVersion": "Save a version first to attach a compatibility snapshot to it.",
@@ -1336,7 +1351,47 @@
     "resolutionKindAccepted": "Accepted risk — proceeding as-is",
     "resolutionKindChanged": "Formula changed to remove the issue",
     "resolutionKindDisputed": "Rule disputed — needs review",
-    "confirmResolve": "Confirm resolution"
+    "confirmResolve": "Confirm resolution",
+    "ghs": {
+      "title": "GHS 分类（计算法）",
+      "draftNotice": "根据成分危害记录计算的草案。在有资质的人员批准之前，它不是正式分类。",
+      "none": "根据已记录的成分数据，不产生健康或环境分类。",
+      "label": "标签：{{signalWord}}；象形图 {{pictograms}}",
+      "supplemental": "补充信息",
+      "gaps": "缺少的输入",
+      "assumptions": "假设",
+      "unverified": "使用的未验证危害记录",
+      "notAssessed": "本方法未评估",
+      "justification": "决定理由",
+      "approve": "批准分类",
+      "reject": "驳回",
+      "incomplete": "必须先解决缺少的输入，才能批准此草案。",
+      "needVersion": "请先保存配方版本；决定将针对已保存的版本记录。",
+      "unsaved": "请先将修改保存为版本；决定必须对应已保存的版本。",
+      "roleRequired": "只有有权批准法规工作的角色才能对此草案作出决定。",
+      "decided": "{{decision}}：版本 {{version}}，{{reviewer}}（{{role}}），{{at}}"
+    },
+    "sds": {
+      "title": "安全技术说明书草案（16 部分）",
+      "draftNotice": "FormuLab 填写标识、分类、按范围表示的成分和修订信息。其余部分由有资质的人员编写并批准。",
+      "guidance": "需涵盖：{{guidance}}",
+      "empty": "由有资质的人员编写。",
+      "incomplete": "仍为空的部分：{{sections}}。",
+      "needGhs": "批准 SDS 之前，需要此版本已批准的 GHS 分类。",
+      "approve": "批准 SDS",
+      "export": "导出"
+    },
+    "fragrance": {
+      "title": "香精过敏原与 IFRA 限量",
+      "productType": "产品类型",
+      "rinseOff": "淋洗类",
+      "leaveOn": "驻留类",
+      "ifraCategory": "IFRA 类别",
+      "labelRequired": "须标注",
+      "belowThreshold": "低于阈值",
+      "threshold": "标注阈值 {{percent}}%（{{source}}）",
+      "rights": "仅使用已验证的供应商声明；FormuLab 不附带 IFRA 标准数据或过敏原清单。"
+    }
   },
   "ruleManager": {
     "newRuleName": "New rule",

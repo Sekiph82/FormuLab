@@ -499,6 +499,7 @@ export function FormulasPage() {
             versionId={baseVersion?.id}
             lines={draft.value.lines}
             onFocusLine={focusLine}
+            unsavedChanges={dirty}
           />
         )}
 

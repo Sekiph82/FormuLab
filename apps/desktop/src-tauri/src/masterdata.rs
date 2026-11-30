@@ -140,7 +140,7 @@ static REFERENCE_FORMULATION_SOURCE_WRITE_LOCK: Mutex<()> = Mutex::new(());
 /// An explicit allow-list rather than a free-text filename: the collection name
 /// arrives from the webview, and joining untrusted text onto a path is how a
 /// renderer bug becomes an arbitrary file write.
-const COLLECTIONS: [(&str, bool); 108] = [
+const COLLECTIONS: [(&str, bool); 111] = [
     // (name, append_only)
     ("materials", false),
     ("suppliers", false),
@@ -161,6 +161,12 @@ const COLLECTIONS: [(&str, bool); 108] = [
     ("safety_rules", false),
     ("safety_snapshots", true),
     ("safety_resolutions", true),
+    // ECO-01.011: a qualified person's decision on a draft GHS mixture classification.
+    ("ghs_classification_reviews", true),
+    // ECO-01.012: a qualified person's decision on a finished-product SDS draft.
+    ("sds_reviews", true),
+    // ECO-01.013: fragrance supplier allergen / IFRA certificate declarations (append-only).
+    ("fragrance_declarations", true),
     ("material_hazard_records", false),
     // Advanced Optimizer: profiles are editable structural defaults; a run
     // (the exact problem sent to the solver + the result it returned) and a
@@ -709,6 +715,32 @@ pub async fn upsert_master_records(
         records
             .into_iter()
             .map(|record| stamp_safety_resolution(record, &actor))
+            .collect::<Result<Vec<_>, _>>()?
+    } else if name == "ghs_classification_reviews" {
+        // Only a role the policy matrix lets approve regulatory work may decide.
+        authz::authorize_app(&app, &token, "regulatory", "approve")?;
+        let now = crate::masterdata::now_rfc3339_utc();
+        records
+            .into_iter()
+            .map(|record| stamp_ghs_classification_review(record, &actor, &now))
+            .collect::<Result<Vec<_>, _>>()?
+    } else if name == "fragrance_declarations" {
+        let now = crate::masterdata::now_rfc3339_utc();
+        let mut stamped = Vec::with_capacity(records.len());
+        for record in records {
+            if record["verificationStatus"] == "verified" {
+                authz::authorize_app(&app, &token, "rawMaterials", "verify")?;
+            }
+            stamped.push(stamp_fragrance_declaration(record, &actor, &now)?);
+        }
+        stamped
+    } else if name == "sds_reviews" {
+        authz::authorize_app(&app, &token, "regulatory", "approve")?;
+        let now = crate::masterdata::now_rfc3339_utc();
+        let ghs_reviews = read_array(&collection_path(&app, "ghs_classification_reviews")?)?;
+        records
+            .into_iter()
+            .map(|record| stamp_sds_review(record, &actor, &now, &ghs_reviews))
             .collect::<Result<Vec<_>, _>>()?
     } else {
         records
@@ -3262,6 +3294,122 @@ fn authorize_masterdata_records(
     Ok(actor)
 }
 
+/// ECO-01.011: the reviewer, time and content digest come from the backend, never the caller; an
+/// incomplete draft (missing inputs) cannot be approved.
+fn stamp_ghs_classification_review(
+    mut record: serde_json::Value,
+    actor: &authz::TrustedActor,
+    now: &str,
+) -> Result<serde_json::Value, String> {
+    ensure_object_keys(
+        &record,
+        &[
+            "schemaVersion", "id", "formulationId", "versionId", "versionContentDigest", "classification",
+            "classificationDigest", "decision", "justification", "reviewerName", "reviewerRole", "reviewedAt",
+        ],
+        "GHS classification review",
+    )?;
+    for key in ["id", "formulationId", "versionId", "justification"] {
+        if record[key].as_str().map_or(true, |value| value.trim().is_empty()) {
+            return Err(format!("GHS classification review requires {key}"));
+        }
+    }
+    if record["schemaVersion"] != "1.0" || !matches!(record["decision"].as_str(), Some("approved" | "rejected")) {
+        return Err("GHS classification review has an unsupported schema or decision".to_string());
+    }
+    let classification = record["classification"].clone();
+    if !classification.is_object() || classification["engineVersion"].as_str().is_none() {
+        return Err("GHS classification review must carry the draft classification it decides on".to_string());
+    }
+    if record["decision"] == "approved" && classification["complete"] != serde_json::Value::Bool(true) {
+        return Err("An incomplete GHS classification cannot be approved; resolve its missing inputs first".to_string());
+    }
+    let digest = Sha256::digest(serde_json::to_vec(&classification).map_err(|e| e.to_string())?);
+    record["classificationDigest"] = serde_json::Value::String(format!("{digest:x}"));
+    record["reviewerName"] = serde_json::Value::String(actor.user_id.clone());
+    record["reviewerRole"] = serde_json::Value::String(actor.role.clone());
+    record["reviewedAt"] = serde_json::Value::String(now.to_string());
+    Ok(record)
+}
+
+/// ECO-01.012: an SDS is approved only with all 16 sections written and an approved GHS
+/// classification review for the same formulation version.
+fn stamp_sds_review(
+    mut record: serde_json::Value,
+    actor: &authz::TrustedActor,
+    now: &str,
+    ghs_reviews: &[serde_json::Value],
+) -> Result<serde_json::Value, String> {
+    ensure_object_keys(
+        &record,
+        &[
+            "schemaVersion", "id", "formulationId", "versionId", "ghsReviewId", "document", "documentDigest",
+            "decision", "justification", "reviewerName", "reviewerRole", "reviewedAt",
+        ],
+        "SDS review",
+    )?;
+    for key in ["id", "formulationId", "versionId", "justification"] {
+        if record[key].as_str().map_or(true, |value| value.trim().is_empty()) {
+            return Err(format!("SDS review requires {key}"));
+        }
+    }
+    if record["schemaVersion"] != "1.0" || !matches!(record["decision"].as_str(), Some("approved" | "rejected")) {
+        return Err("SDS review has an unsupported schema or decision".to_string());
+    }
+    let document = record["document"].clone();
+    let sections = document["sections"].as_array().ok_or("SDS review must carry the document it decides on")?;
+    if record["decision"] == "approved" {
+        if sections.len() != 16 || sections.iter().any(|s| s["text"].as_str().map_or(true, |t| t.trim().is_empty())) {
+            return Err("An SDS can be approved only when all 16 sections are written".to_string());
+        }
+        let ghs_id = record["ghsReviewId"].as_str().unwrap_or_default();
+        let backed = ghs_reviews.iter().any(|r| {
+            r["id"] == ghs_id && r["decision"] == "approved" && r["formulationId"] == record["formulationId"] && r["versionId"] == record["versionId"]
+        });
+        if !backed {
+            return Err("An SDS can be approved only on an approved GHS classification of the same version".to_string());
+        }
+    }
+    let digest = Sha256::digest(serde_json::to_vec(&document).map_err(|e| e.to_string())?);
+    record["documentDigest"] = serde_json::Value::String(format!("{digest:x}"));
+    record["reviewerName"] = serde_json::Value::String(actor.user_id.clone());
+    record["reviewerRole"] = serde_json::Value::String(actor.role.clone());
+    record["reviewedAt"] = serde_json::Value::String(now.to_string());
+    Ok(record)
+}
+
+/// ECO-01.013: creator and verifier come from the session, never the caller.
+fn stamp_fragrance_declaration(mut record: serde_json::Value, actor: &authz::TrustedActor, now: &str) -> Result<serde_json::Value, String> {
+    ensure_object_keys(
+        &record,
+        &[
+            "schemaVersion", "id", "materialCode", "supplierCode", "documentReference", "issuedAt", "ifraAmendment",
+            "ifraMaxUsePercent", "allergens", "rightsBasis", "verificationStatus", "verifiedBy", "verifiedAt", "createdBy", "createdAt",
+        ],
+        "fragrance declaration",
+    )?;
+    for key in ["id", "materialCode", "documentReference", "issuedAt"] {
+        if record[key].as_str().map_or(true, |value| value.trim().is_empty()) {
+            return Err(format!("fragrance declaration requires {key}"));
+        }
+    }
+    if record["schemaVersion"] != "1.0" || record.get("rightsBasis").map_or(false, |v| v != "supplier_document") {
+        return Err("fragrance declaration must come from a supplier document".to_string());
+    }
+    let obj = record.as_object_mut().ok_or("fragrance declaration must be an object")?;
+    obj.insert("createdBy".into(), serde_json::Value::String(actor.user_id.clone()));
+    obj.insert("createdAt".into(), serde_json::Value::String(now.to_string()));
+    if obj.get("verificationStatus").and_then(|v| v.as_str()) == Some("verified") {
+        obj.insert("verifiedBy".into(), serde_json::Value::String(actor.user_id.clone()));
+        obj.insert("verifiedAt".into(), serde_json::Value::String(now.to_string()));
+    } else {
+        obj.insert("verificationStatus".into(), serde_json::Value::String("not_verified".into()));
+        obj.remove("verifiedBy");
+        obj.remove("verifiedAt");
+    }
+    Ok(record)
+}
+
 fn stamp_safety_resolution(
     mut record: serde_json::Value,
     actor: &authz::TrustedActor,
@@ -3332,6 +3480,75 @@ fn validate_raw_sensitive_write(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn ghs_review(decision: &str, complete: bool) -> serde_json::Value {
+        serde_json::json!({
+            "schemaVersion": "1.0", "id": "ghs-1", "formulationId": "f1", "versionId": "v1",
+            "classification": { "engineVersion": "formulab-ghs-mixture-v1", "complete": complete, "classifications": [] },
+            "decision": decision, "justification": "Checked against supplier SDS.",
+            "reviewerName": "forged", "reviewerRole": "owner", "reviewedAt": "1999-01-01T00:00:00Z",
+            "classificationDigest": "forged"
+        })
+    }
+
+    #[test]
+    fn fragrance_declaration_verifier_and_creator_come_from_the_session() {
+        let actor = authz::TrustedActor { user_id: "usr_rm".into(), role: "raw_material".into(), display_name: "RM".into() };
+        let base = serde_json::json!({
+            "schemaVersion": "1.0", "id": "fd-1", "materialCode": "FR-A", "documentReference": "IFRA CoC 117",
+            "issuedAt": "2026-01-10", "verificationStatus": "not_verified", "verifiedBy": "forged", "createdBy": "forged",
+        });
+        let saved = stamp_fragrance_declaration(base.clone(), &actor, "2026-11-30T00:00:00Z").unwrap();
+        assert_eq!(saved["createdBy"], "usr_rm");
+        assert!(saved.get("verifiedBy").is_none());
+        let mut verified = base.clone();
+        verified["verificationStatus"] = serde_json::json!("verified");
+        let v = stamp_fragrance_declaration(verified, &actor, "t").unwrap();
+        assert_eq!(v["verifiedBy"], "usr_rm");
+        let mut other = base.clone();
+        other["rightsBasis"] = serde_json::json!("ifra_standards_table");
+        assert!(stamp_fragrance_declaration(other, &actor, "t").is_err());
+    }
+
+    #[test]
+    fn sds_review_needs_every_section_and_an_approved_ghs_review_of_the_same_version() {
+        let actor = authz::TrustedActor { user_id: "usr_reviewer".into(), role: "regulatory".into(), display_name: "R".into() };
+        let sections = |text: &str| (1..=16).map(|n| serde_json::json!({ "number": n, "text": text })).collect::<Vec<_>>();
+        let review = |text: &str, ghs: &str| serde_json::json!({
+            "schemaVersion": "1.0", "id": "sds-1", "formulationId": "f1", "versionId": "v1", "ghsReviewId": ghs,
+            "document": { "sections": sections(text) }, "decision": "approved", "justification": "Reviewed.",
+        });
+        let ghs = vec![
+            serde_json::json!({ "id": "ghs-ok", "decision": "approved", "formulationId": "f1", "versionId": "v1" }),
+            serde_json::json!({ "id": "ghs-old", "decision": "approved", "formulationId": "f1", "versionId": "v0" }),
+            serde_json::json!({ "id": "ghs-no", "decision": "rejected", "formulationId": "f1", "versionId": "v1" }),
+        ];
+        let ok = stamp_sds_review(review("Written.", "ghs-ok"), &actor, "t", &ghs).unwrap();
+        assert_eq!(ok["reviewerName"], "usr_reviewer");
+        assert_eq!(ok["documentDigest"].as_str().unwrap().len(), 64);
+        assert!(stamp_sds_review(review(" ", "ghs-ok"), &actor, "t", &ghs).is_err());
+        assert!(stamp_sds_review(review("Written.", "ghs-old"), &actor, "t", &ghs).is_err());
+        assert!(stamp_sds_review(review("Written.", "ghs-no"), &actor, "t", &ghs).is_err());
+        let mut rejected = review(" ", "");
+        rejected["decision"] = serde_json::json!("rejected");
+        assert!(stamp_sds_review(rejected, &actor, "t", &ghs).is_ok());
+    }
+
+    #[test]
+    fn ghs_review_is_stamped_by_the_backend_and_incomplete_drafts_cannot_be_approved() {
+        let actor = authz::TrustedActor { user_id: "usr_reviewer".into(), role: "regulatory".into(), display_name: "R".into() };
+        let stamped = stamp_ghs_classification_review(ghs_review("approved", true), &actor, "2026-11-30T00:00:00Z").unwrap();
+        assert_eq!(stamped["reviewerName"], "usr_reviewer");
+        assert_eq!(stamped["reviewerRole"], "regulatory");
+        assert_eq!(stamped["reviewedAt"], "2026-11-30T00:00:00Z");
+        assert_eq!(stamped["classificationDigest"].as_str().unwrap().len(), 64);
+        assert!(stamp_ghs_classification_review(ghs_review("approved", false), &actor, "t").is_err());
+        assert!(stamp_ghs_classification_review(ghs_review("rejected", false), &actor, "t").is_ok());
+        assert!(stamp_ghs_classification_review(ghs_review("maybe", true), &actor, "t").is_err());
+        let mut extra = ghs_review("approved", true);
+        extra["aiVerified"] = serde_json::json!(true);
+        assert!(stamp_ghs_classification_review(extra, &actor, "t").is_err());
+    }
 
     #[test]
     fn appending_keeps_earlier_records_and_an_interrupted_append_is_undone() {
@@ -3591,7 +3808,7 @@ mod tests {
         // Regression guard for the array-length/entry-count mismatch this
         // session repaired: COLLECTIONS must declare exactly as many slots
         // as it has entries.
-        assert_eq!(COLLECTIONS.len(), 108);
+        assert_eq!(COLLECTIONS.len(), 111);
     }
 
     #[test]

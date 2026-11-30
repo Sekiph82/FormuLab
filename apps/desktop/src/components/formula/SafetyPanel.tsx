@@ -22,6 +22,9 @@ import {
 } from "@formulab/shared";
 import { listRecords, listRecordsSeeded, upsertRecords } from "@/lib/masterdata";
 import { RuleManager } from "./RuleManager";
+import { GhsClassificationCard } from "./GhsClassificationCard";
+import { SdsDraftCard } from "./SdsDraftCard";
+import { FragranceComplianceCard } from "./FragranceComplianceCard";
 import { cn } from "@/lib/cn";
 import { useTrustedActor } from "@/lib/currentActor";
 
@@ -39,11 +42,14 @@ export function SafetyPanel({
   versionId,
   lines,
   onFocusLine,
+  unsavedChanges = false,
 }: {
   formulation: Formulation;
   versionId?: string;
   lines: FormulationLine[];
   onFocusLine: (lineId: string) => void;
+  /** ECO-01.011: a GHS review is recorded against the saved version, so not while edits are unsaved. */
+  unsavedChanges?: boolean;
 }) {
   const { t } = useTranslation(["session", "common"]);
   const actor = useTrustedActor();
@@ -169,6 +175,10 @@ export function SafetyPanel({
           <p className="mt-1 text-[11px] text-ok">{t("safety.humanReviewAcknowledged")}</p>
         )}
       </section>
+
+      <GhsClassificationCard formulationId={formulation.id} versionId={versionId} lines={lines} materials={materials} unsavedChanges={unsavedChanges} />
+      <SdsDraftCard formulationId={formulation.id} productName={formulation.name} versionId={versionId} lines={lines} materials={materials} unsavedChanges={unsavedChanges} />
+      <FragranceComplianceCard lines={lines} materials={materials} />
 
       <div className="print-hide mb-4 flex flex-wrap items-end gap-3">
         <label className="block">

@@ -1255,7 +1255,22 @@
     "phMax": "pH maximum",
     "templateXlsx": "Template (Excel)",
     "exportXlsx": "Export (Excel)",
-    "fileUnreadable": "This file could not be read. It may be corrupted, password-protected, or not a valid CSV/.xlsx file."
+    "fileUnreadable": "This file could not be read. It may be corrupted, password-protected, or not a valid CSV/.xlsx file.",
+    "fragrance": {
+      "title": "香料アレルゲンとIFRA証明書",
+      "hint": "香料供給元のアレルゲン申告書とIFRA適合証明書の数値を入力してください。検証権限を持つ担当者が文書と照合して確認するまで、処方チェックには使われません。",
+      "summary": "IFRAカテゴリー {{categories}} 件、アレルゲン {{allergens}} 件",
+      "verified": "{{by}} が検証済み",
+      "unverified": "未検証",
+      "verify": "文書と照合して検証",
+      "document": "文書参照",
+      "issuedAt": "発行日",
+      "amendment": "IFRA改訂版",
+      "levels": "IFRA使用上限（カテゴリー=%）",
+      "allergens": "アレルゲン（名称; CAS; 香料中の%）",
+      "add": "申告を追加",
+      "badLine": "この行を読み取れませんでした: {{line}}"
+    }
   },
   "compatibility": {
     "needVersion": "Save a version first to attach a compatibility snapshot to it.",
@@ -1336,7 +1351,47 @@
     "resolutionKindAccepted": "Accepted risk — proceeding as-is",
     "resolutionKindChanged": "Formula changed to remove the issue",
     "resolutionKindDisputed": "Rule disputed — needs review",
-    "confirmResolve": "Confirm resolution"
+    "confirmResolve": "Confirm resolution",
+    "ghs": {
+      "title": "GHS分類（計算法）",
+      "draftNotice": "成分の危険有害性記録から計算した草案です。資格のある担当者が承認するまで分類ではありません。",
+      "none": "記録された成分データからは、健康・環境に関する分類は生じません。",
+      "label": "表示: {{signalWord}}、絵表示 {{pictograms}}",
+      "supplemental": "補足情報",
+      "gaps": "不足している入力",
+      "assumptions": "前提",
+      "unverified": "使用した未検証の危険有害性記録",
+      "notAssessed": "この方法では評価していない項目",
+      "justification": "判断の理由",
+      "approve": "分類を承認",
+      "reject": "却下",
+      "incomplete": "この草案を承認するには、不足している入力を解消してください。",
+      "needVersion": "先に処方バージョンを保存してください。判断は保存済みバージョンに対して記録されます。",
+      "unsaved": "先に編集内容をバージョンとして保存してください。判断は保存済みバージョンと一致する必要があります。",
+      "roleRequired": "この草案を判断できるのは、規制業務の承認権限を持つロールだけです。",
+      "decided": "{{decision}}（バージョン {{version}}、{{reviewer}}（{{role}}）、{{at}}）"
+    },
+    "sds": {
+      "title": "SDS草案（16項目）",
+      "draftNotice": "FormuLabは製品識別、分類、濃度範囲による組成、改訂情報を記入します。その他の項目は資格のある担当者が記入し、承認します。",
+      "guidance": "記載すべき内容: {{guidance}}",
+      "empty": "資格のある担当者が記入します。",
+      "incomplete": "未記入の項目: {{sections}}。",
+      "needGhs": "SDSを承認する前に、このバージョンの承認済みGHS分類が必要です。",
+      "approve": "SDSを承認",
+      "export": "エクスポート"
+    },
+    "fragrance": {
+      "title": "香料アレルゲンとIFRA使用量",
+      "productType": "製品タイプ",
+      "rinseOff": "洗い流す製品",
+      "leaveOn": "洗い流さない製品",
+      "ifraCategory": "IFRAカテゴリー",
+      "labelRequired": "表示が必要",
+      "belowThreshold": "しきい値未満",
+      "threshold": "表示しきい値 {{percent}}%（{{source}}）",
+      "rights": "検証済みの供給元申告のみを使用します。FormuLabはIFRA基準データやアレルゲン一覧を同梱していません。"
+    }
   },
   "ruleManager": {
     "newRuleName": "New rule",

@@ -1255,7 +1255,22 @@
     "commit": "İçe aktar",
     "importResult": "{{inserted}} oluşturuldu, {{updated}} güncellendi.",
     "phMin": "pH minimum",
-    "phMax": "pH maksimum"
+    "phMax": "pH maksimum",
+    "fragrance": {
+      "title": "Parfüm alerjenleri ve IFRA sertifikası",
+      "hint": "Parfüm tedarikçisinin alerjen beyanındaki ve IFRA Uygunluk Sertifikasındaki değerleri girin. Doğrulama yetkisi olan bir kişi bunları belgeyle karşılaştırıp onaylamadan formül kontrolleri bunları kullanmaz.",
+      "summary": "{{categories}} IFRA kategorisi, {{allergens}} alerjen",
+      "verified": "{{by}} tarafından doğrulandı",
+      "unverified": "Doğrulanmadı",
+      "verify": "Belgeyle karşılaştırıp doğrula",
+      "document": "Belge referansı",
+      "issuedAt": "Düzenlenme tarihi",
+      "amendment": "IFRA değişikliği",
+      "levels": "IFRA kullanım düzeyleri (kategori=%)",
+      "allergens": "Alerjenler (ad; CAS; parfümdeki %)",
+      "add": "Beyan ekle",
+      "badLine": "Bu satır okunamadı: {{line}}"
+    }
   },
   "compatibility": {
     "needVersion": "Bir uyumluluk anlık görüntüsünü buna eklemek için önce bir sürüm kaydedin.",
@@ -1336,7 +1351,47 @@
     "resolutionKindAccepted": "Kabul edilen risk — olduğu gibi devam ediliyor",
     "resolutionKindChanged": "Sorunu gidermek için formül değiştirildi",
     "resolutionKindDisputed": "Kural itiraz edildi — inceleme gerekiyor",
-    "confirmResolve": "Çözümü onayla"
+    "confirmResolve": "Çözümü onayla",
+    "ghs": {
+      "title": "GHS sınıflandırması (hesaplama yöntemi)",
+      "draftNotice": "Bileşen tehlike kayıtlarından hesaplanan taslak. Yetkin bir kişi onaylayana kadar sınıflandırma değildir.",
+      "none": "Kayıtlı bileşen verilerinden sağlık veya çevre sınıflandırması çıkmıyor.",
+      "label": "Etiket: {{signalWord}}; piktogramlar {{pictograms}}",
+      "supplemental": "Ek bilgiler",
+      "gaps": "Eksik girdiler",
+      "assumptions": "Varsayımlar",
+      "unverified": "Kullanılan doğrulanmamış tehlike kayıtları",
+      "notAssessed": "Bu yöntemle değerlendirilmeyenler",
+      "justification": "Kararınızın gerekçesi",
+      "approve": "Sınıflandırmayı onayla",
+      "reject": "Reddet",
+      "incomplete": "Bu taslağın onaylanabilmesi için eksik girdilerin giderilmesi gerekir.",
+      "needVersion": "Önce bir formül sürümü kaydedin; karar kaydedilmiş bir sürüm için tutulur.",
+      "unsaved": "Önce düzenlemelerinizi sürüm olarak kaydedin; karar kaydedilmiş bir sürümle eşleşmelidir.",
+      "roleRequired": "Bu taslak hakkında yalnızca düzenleyici işleri onaylama yetkisi olan bir rol karar verebilir.",
+      "decided": "{{decision}}: sürüm {{version}}, {{reviewer}} ({{role}}), {{at}}"
+    },
+    "sds": {
+      "title": "Güvenlik Bilgi Formu taslağı (16 bölüm)",
+      "draftNotice": "FormuLab tanımlama, sınıflandırma, aralıklarla bileşim ve revizyon bilgilerini doldurur. Diğer bölümleri yetkin bir kişi yazar ve formu onaylar.",
+      "guidance": "Kapsanacaklar: {{guidance}}",
+      "empty": "Yetkin kişi tarafından yazılacak.",
+      "incomplete": "Hâlâ boş bölümler: {{sections}}.",
+      "needGhs": "GBF onaylanmadan önce bu sürümün onaylanmış bir GHS sınıflandırması gerekir.",
+      "approve": "GBF'yi onayla",
+      "export": "Dışa aktar"
+    },
+    "fragrance": {
+      "title": "Parfüm alerjenleri ve IFRA düzeyleri",
+      "productType": "Ürün tipi",
+      "rinseOff": "Durulanan",
+      "leaveOn": "Durulanmayan",
+      "ifraCategory": "IFRA kategorisi",
+      "labelRequired": "Etikette belirtilmeli",
+      "belowThreshold": "Eşiğin altında",
+      "threshold": "Etiketleme eşiği %{{percent}} ({{source}})",
+      "rights": "Yalnızca doğrulanmış tedarikçi beyanlarını kullanır; FormuLab IFRA Standartları verisi veya alerjen listesi içermez."
+    }
   },
   "ruleManager": {
     "newRuleName": "Yeni kural",

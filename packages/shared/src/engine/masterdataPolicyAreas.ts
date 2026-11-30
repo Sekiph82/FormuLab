@@ -44,6 +44,9 @@ export const MASTERDATA_COLLECTIONS = [
   "safety_rules",
   "safety_snapshots",
   "safety_resolutions",
+  "ghs_classification_reviews",
+  "sds_reviews",
+  "fragrance_declarations",
   "material_hazard_records",
   "optimization_profiles",
   "optimization_runs",
@@ -183,6 +186,9 @@ export const MASTERDATA_COLLECTION_POLICY_AREAS: Record<MasterdataCollection, Po
   compatibility_snapshots: "formulation",
   safety_snapshots: "formulation",
   safety_resolutions: "formulation",
+  ghs_classification_reviews: "regulatory",
+  sds_reviews: "regulatory",
+  fragrance_declarations: "rawMaterials",
 
   // Laboratory.
   laboratory_trials: "laboratory",

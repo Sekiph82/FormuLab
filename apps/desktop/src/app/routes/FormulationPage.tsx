@@ -178,7 +178,7 @@ export function FormulationPage() {
         )}
 
         {tab === "safety" && draft.value && (
-          <SafetyPanel formulation={active} versionId={ws.baseVersion?.id} lines={draft.value.lines} onFocusLine={focusLine} />
+          <SafetyPanel formulation={active} versionId={ws.baseVersion?.id} lines={draft.value.lines} onFocusLine={focusLine} unsavedChanges={ws.dirty} />
         )}
 
         {tab === "cost" && draft.value && (
