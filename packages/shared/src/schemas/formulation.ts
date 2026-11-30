@@ -170,6 +170,15 @@ export const generatedFormulaSourceSchema = z.object({
 });
 export type GeneratedFormulaSource = z.infer<typeof generatedFormulaSourceSchema>;
 
+/** ECO-01.005: sha256 over the canonical formula content (`engine/versionContentHash.ts`). */
+export const versionContentHashSchema = z.object({
+  algorithm: z.literal("sha256"),
+  canonicalization: z.literal("formulab-canonical-json-v1"),
+  scope: z.literal("formulab.version-content.v1"),
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export type VersionContentHash = z.infer<typeof versionContentHashSchema>;
+
 export const formulationVersionSchema = z.object({
   schemaVersion: z.literal("1.0"),
   id: z.string().min(1),
@@ -213,6 +222,9 @@ export const formulationVersionSchema = z.object({
   appliedSubstitutionRunCode: z.string().optional(),
   /** Exact immutable provenance for a promoted Phase-14 generation card. */
   generatedSource: generatedFormulaSourceSchema.optional(),
+  /** Digest of formulation, basis and lines as saved (ECO-01.005). Absent on versions saved
+   *  before digests existed; required for an approved status. */
+  contentHash: versionContentHashSchema.optional(),
   /** Markdown rendering, for humans and export only. Never parsed back. */
   markdown: z.string().optional(),
 });

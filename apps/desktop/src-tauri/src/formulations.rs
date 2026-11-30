@@ -175,6 +175,8 @@ pub async fn save_formulation_version(
         }
     }
 
+    require_content_hash_for_approval(status, &version)?;
+
     let dir = formulation_dir(&app, formulation_id)?.join("versions");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(format!("{}.json", safe_id(version_id)?));
@@ -189,6 +191,25 @@ pub async fn save_formulation_version(
     )
     .map_err(|e| e.to_string())?;
     Ok(version)
+}
+
+/// ECO-01.005: an approved version must carry the sha256 digest of its content, so the approval
+/// (and any release built from it) names exact content. The digest itself is computed and checked
+/// by the shared TypeScript code on save and read; here its presence and shape are enforced.
+fn require_content_hash_for_approval(status: &str, version: &serde_json::Value) -> Result<(), String> {
+    if !HUMAN_ONLY_STATUSES.contains(&status) {
+        return Ok(());
+    }
+    let digest = version
+        .get("contentHash")
+        .and_then(|hash| hash.get("digest"))
+        .and_then(|d| d.as_str())
+        .unwrap_or("");
+    if digest.len() == 64 && digest.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        Ok(())
+    } else {
+        Err(format!("\"{status}\" needs the version's content hash so the approval names exact content."))
+    }
 }
 
 // ------------------------------------------------------------------ drafts ---
@@ -525,6 +546,15 @@ mod tests {
     }
 
     // ------------------------------------------------- approval_area_for ---
+
+    #[test]
+    fn an_approved_version_needs_a_content_hash() {
+        let digest = "a".repeat(64);
+        assert!(require_content_hash_for_approval("production_approved", &serde_json::json!({})).is_err());
+        assert!(require_content_hash_for_approval("pilot_approved", &serde_json::json!({ "contentHash": { "digest": "xyz" } })).is_err());
+        assert!(require_content_hash_for_approval("production_approved", &serde_json::json!({ "contentHash": { "digest": digest } })).is_ok());
+        assert!(require_content_hash_for_approval("concept", &serde_json::json!({})).is_ok());
+    }
 
     #[test]
     fn approval_area_for_maps_the_two_real_gates_and_denies_everything_else() {

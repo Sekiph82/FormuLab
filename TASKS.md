@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-01
 - Current Sprint: ECO-01-S01
-- Current Task: ECO-01.005 — Immutable published content hash for every formulation version (distinct from the generated-candidate fingerprint), verified on read
+- Current Task: ECO-01.006 — Approval provenance: approval records bind user, role, time, reason and the version content hash
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-01.006 — Approval provenance: approval records bind user, role, time, reason and the version content hash
+- Next Task: ECO-01.007 — Approval re-authentication and optional TOTP MFA for approver and administrator roles; internal signature evidence (not a legal e-signature claim)
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 223
-- Remaining Tasks: 38
-- Completion: 85.4%
+- Completed Tasks: 224
+- Remaining Tasks: 37
+- Completion: 85.8%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -421,8 +421,8 @@ Owner mandate (2026-11-30): `docs/ecosystem/POVU_CLAUDE_EXECUTION_HANDOFF.md` (F
 - [x] ECO-01.002 — Run the previously skipped Rust suite (`cargo test --release`): 421 passed at `5f5ce35` (signed-in screen checks moved to ECO-01.021: a QA identity needs an administrator, not the owner's password)
 - [x] ECO-01.003 — Blank stays blank: no import or cost path turns a missing decimal into zero
 - [x] ECO-01.004 — Units of measure and currency codes: one validated vocabulary and explicit conversion, no silent mismatch
-- [~] ECO-01.005 — Immutable published content hash for every formulation version (distinct from the generated-candidate fingerprint), verified on read
-- [ ] ECO-01.006 — Approval provenance: approval records bind user, role, time, reason and the version content hash
+- [x] ECO-01.005 — Immutable published content hash for every formulation version (distinct from the generated-candidate fingerprint), verified on read
+- [~] ECO-01.006 — Approval provenance: approval records bind user, role, time, reason and the version content hash
 - [ ] ECO-01.007 — Approval re-authentication and optional TOTP MFA for approver and administrator roles; internal signature evidence (not a legal e-signature claim)
 - [ ] ECO-01.008 — Historical price, FX and cost snapshots stay immutable and reproducible after later price changes
 - [ ] ECO-01.009 — Freeze duplicate commercial collections (suppliers, purchase prices, inventory, FX, factory profiles, packaging BOM, artwork) as pending ERP ownership; crosswalk mapping and import conflict handling verified

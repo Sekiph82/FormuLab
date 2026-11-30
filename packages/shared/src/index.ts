@@ -674,6 +674,7 @@ export * from "./engine/formulaVersionTargetExtractor";
 export * from "./schemas/datasetManifest";
 export * from "./engine/datasetManifestBuilder";
 export type { FormulaVersionBundleInput } from "./engine/datasetManifestBuilder";
+export * from "./engine/versionContentHash";
 export * from "./schemas/datasetPartition";
 export * from "./engine/datasetPartitioner";
 export * from "./schemas/predictiveModel";

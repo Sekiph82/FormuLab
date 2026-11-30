@@ -16,7 +16,7 @@ import type {
   FormulationVersion,
   MaterialFunction,
 } from "@formulab/shared";
-import { newId } from "@formulab/shared";
+import { computeVersionContentHash, newId, verifyVersionContentHash } from "@formulab/shared";
 import { isTauri } from "./tauri";
 import { currentSessionToken } from "./sessionToken";
 
@@ -45,7 +45,15 @@ export async function listFormulations(): Promise<Formulation[]> {
 }
 
 export async function readFormulation(id: string): Promise<FormulationWithVersions> {
-  return call<FormulationWithVersions>("read_formulation", { id });
+  const result = await call<FormulationWithVersions>("read_formulation", { id });
+  // ECO-01.005: a version whose stored content no longer matches its digest is never shown as if
+  // it were the recorded version.
+  for (const version of result.versions ?? []) {
+    if ((await verifyVersionContentHash(version)) === "mismatch") {
+      throw new Error(`Version ${version.versionLabel ?? version.versionNumber} of this formulation does not match its recorded content hash; it may have been altered outside FormuLab.`);
+    }
+  }
+  return result;
 }
 
 export async function saveFormulation(formulation: Formulation): Promise<Formulation> {
@@ -56,7 +64,13 @@ export async function saveFormulation(formulation: Formulation): Promise<Formula
 export async function saveFormulationVersion(
   version: FormulationVersion,
 ): Promise<FormulationVersion> {
-  return call<FormulationVersion>("save_formulation_version", { version });
+  // ECO-01.005: every saved version records the digest of its content. A caller-supplied digest
+  // that does not match the content is refused rather than overwritten.
+  if (version.contentHash && (await verifyVersionContentHash(version)) === "mismatch") {
+    throw new Error("The version's content hash does not match its lines; it was not saved.");
+  }
+  const withHash = version.contentHash ? version : { ...version, contentHash: await computeVersionContentHash(version) };
+  return call<FormulationVersion>("save_formulation_version", { version: withHash });
 }
 
 export async function deleteFormulation(id: string): Promise<void> {
