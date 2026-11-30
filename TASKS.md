@@ -6,23 +6,23 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 ## Project Status
 
-- Current Milestone: REF-01
-- Current Sprint: REF-01-S01
-- Current Task: None
-- Current Task Status: COMPLETE
-- Next Task: None
+- Current Milestone: ECO-01
+- Current Sprint: ECO-01-S01
+- Current Task: ECO-01.001 — Reconcile the mandate and audit backlog with this ledger; reproduce each claimed defect against current source and record which are confirmed, already fixed or unconfirmed
+- Current Task Status: IN_PROGRESS
+- Next Task: ECO-01.002 — Run the previously skipped Rust suite (`cargo test --release`) and verify signed-in screens with a safe test identity
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
 - Canonical Tasks URL: https://github.com/Sekiph82/FormuLab/blob/main/TASKS.md
-- Blockers/Waits: none
+- Blockers/Waits: ECO-01.020 (no licensed full-text entitlement); ECO-03.001 (ERP contract v1 not yet published)
 
 ## Progress
 
-- Total Tasks: 219
+- Total Tasks: 261
 - Completed Tasks: 219
-- Remaining Tasks: 0
-- Completion: 100%
+- Remaining Tasks: 42
+- Completion: 83.9%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -414,6 +414,57 @@ Owner request (2026-11-15, extended same day to all raw-material documents and e
 - [x] REF-01.019 — Open Reference Formulas in seconds (memoized source validation, one corpus load, paged list), append-only formula/normalization writes with crash journal, printed material names cleaned and one material per printed product, legacy workspace merged and data-location warning cleared, Python caches kept out of installers
 - [x] REF-01.020 — Scanned formula cards read column by column (trade name / INCI / function split, card title rows dropped, MinerU v10, 109 PDFs re-imported); SYN-TEST and older test records removed with backup
 - [x] REF-01.011 — REF-01 closure: regression, release EXE rebuild and push
+
+## Sprint ECO-01-S01 — Stabilization and specialist gaps (FL-FIX)
+Owner mandate (2026-11-30): `docs/ecosystem/POVU_CLAUDE_EXECUTION_HANDOFF.md` (FormuLab) and the ERP lead mandate in fmcg-erp-system. Audit inputs: `docs/audits/FORMULAB_PROPOSED_BACKLOG.md`, `docs/audits/FORMULAB_ERP_INTEGRATION_AUDIT.md` (commit `570da47`). Stabilize and close local specialist gaps before any live integration. Live acceptance that needs ERP data, equipment, paid standards, entitlements or a qualified reviewer stays external and is recorded per task.
+- [~] ECO-01.001 — Reconcile the mandate and audit backlog with this ledger; reproduce each claimed defect against current source and record which are confirmed, already fixed or unconfirmed
+- [ ] ECO-01.002 — Run the previously skipped Rust suite (`cargo test --release`) and verify signed-in screens with a safe test identity
+- [ ] ECO-01.003 — Blank stays blank: no import or cost path turns a missing decimal into zero
+- [ ] ECO-01.004 — Units of measure and currency codes: one validated vocabulary and explicit conversion, no silent mismatch
+- [ ] ECO-01.005 — Immutable published content hash for every formulation version (distinct from the generated-candidate fingerprint), verified on read
+- [ ] ECO-01.006 — Approval provenance: approval records bind user, role, time, reason and the version content hash
+- [ ] ECO-01.007 — Approval re-authentication and optional TOTP MFA for approver and administrator roles; internal signature evidence (not a legal e-signature claim)
+- [ ] ECO-01.008 — Historical price, FX and cost snapshots stay immutable and reproducible after later price changes
+- [ ] ECO-01.009 — Freeze duplicate commercial collections (suppliers, purchase prices, inventory, FX, factory profiles, packaging BOM, artwork) as pending ERP ownership; crosswalk mapping and import conflict handling verified
+- [ ] ECO-01.010 — Chemical identifier validation (CAS and EC check digits, INCI/CAS consistency) with optional read-only public lookups
+- [ ] ECO-01.011 — GHS mixture classification assistant from supplier SDS data with qualified human approval
+- [ ] ECO-01.012 — Finished-product 16-section SDS draft from a formulation version, draft-only until a qualified human approves
+- [ ] ECO-01.013 — Fragrance allergen and IFRA limit rules in the regulatory rule engine behind a rights and standards gate
+- [ ] ECO-01.014 — Patent search through a legitimate public API or an account-gated adapter, feeding the evidence matrix without legal conclusions
+- [ ] ECO-01.015 — Laboratory sample register: receipt, location, chain of custody and disposal
+- [ ] ECO-01.016 — Electronic lab notebook entries with lock and named reviewer
+- [ ] ECO-01.017 — Efficacy and preservative challenge test templates linked to claims
+- [ ] ECO-01.018 — Engineering scale-up checks against explicit equipment constraints (fixtures until ERP equipment data exists)
+- [ ] ECO-01.019 — Regulatory change records that flag affected rules and formulation versions for re-verification
+- [!] ECO-01.020 — Licensed full-text (Elsevier/ScienceDirect) adapter — BLOCKED: no institutional entitlement exists; open-access research stays available
+- [ ] ECO-01.021 — ECO-01 closure: regression, real UI checks, release build and push
+
+## Sprint ECO-02-S01 — FormuLab Server and multi-user operation (FL-SERVER)
+Company-hosted specialist service and central store reusing the existing headless engines (Python `run_cli.py`, PuLP optimizer, UI-independent `packages/shared` engines). No shared writable folders, no duplicate engines, no runtime dependency installs.
+- [ ] ECO-02.001 — Server architecture, logical data ownership and pinned dependencies (no runtime pip installs; reproducible build)
+- [ ] ECO-02.002 — Headless job runner around the existing engines: queue, progress, cancellation, versioned results, runs with every desktop off
+- [ ] ECO-02.003 — Central database for formulations, versions, laboratory, samples, ELN, stability and regulatory records with migrations
+- [ ] ECO-02.004 — Secure server API: bearer authentication, server-enforced roles, company scope, access log
+- [ ] ECO-02.005 — Shared validation used by both desktop and server (extract only what the server needs)
+- [ ] ECO-02.006 — Desktop client mode: device and user identity, protected local cache, durable command queue, safe reconnection
+- [ ] ECO-02.007 — Multi-user collaboration: immutable revisions, conflict branches, draft permissions
+- [ ] ECO-02.008 — Non-destructive migration of existing local records into the central store with validation and rollback
+- [ ] ECO-02.009 — Portable container deployment, backup/restore and GitHub-blocked install of the server
+- [ ] ECO-02.010 — ECO-02 acceptance: two workstations (laboratory and production) plus server jobs with every desktop off
+
+## Sprint ECO-03-S01 — ERP integration (FL-INTEGRATION)
+Consumes the ERP lead's pinned contract v1 (fmcg-erp-system `contracts/`, `docs/ecosystem/`). FormuLab never edits the ERP repository; discrepancies and dependency status go to the ERP lead through `docs/ecosystem/FORMULAB_HANDOFF_STATUS.md`.
+- [!] ECO-03.001 — Pin and review ERP contract v1 (version and hash) against FormuLab schemas — BLOCKED: ERP contract v1 not yet published
+- [ ] ECO-03.002 — Corporate identity: desktop PKCE sign-in against the company IdP, service account for the server
+- [ ] ECO-03.003 — ERP master-data read projections (UUID, SKU, material, supplier, price, stock, FX, BOM) from the change feed and snapshot into the local cache
+- [ ] ECO-03.004 — Authorized commands to ERP (supplier, price and BOM changes; stock adjustments as ledger movements) with idempotency, expected version and re-authorization
+- [ ] ECO-03.005 — Publish FormuLab-owned chemical data and approval events
+- [ ] ECO-03.006 — ERP-callable specialist services with service tokens: discovery, search, optimization, compatibility, safety, substitution, research, laboratory, stability, regulatory
+- [ ] ECO-03.007 — Formulation release package: stable IDs, canonical content hash, evidence, named human approval, revocation and supersession
+- [ ] ECO-03.008 — ERP pilot feedback and PackLab approved packaging revisions (via ERP) with impact flags on stability and claims
+- [ ] ECO-03.009 — Deprecate duplicate commercial editing after verified synchronized replacements
+- [ ] ECO-03.010 — Enterprise installer and update, private deployment and GitHub-blocked tests
+- [ ] ECO-03.011 — ECO-03 acceptance: ERP plus two FormuLab clients, both directions, GUI evidence
 
 ## Historical Detail & Evidence
 
