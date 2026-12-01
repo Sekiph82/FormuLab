@@ -9,7 +9,7 @@ Owner: FormuLab agent (Claude). Audience: ERP lead (fmcg-erp-system). FormuLab n
 | FormuLab stabilization (ECO-01) | In progress | Confirmed defects and gaps: `docs/ecosystem/FORMULAB_ECO01_VERIFICATION.md` |
 | FormuLab Server (ECO-02) | Not started | Independent of ERP; starts after ECO-01 closure |
 | Commercial collections | Frozen pending ERP ownership (ECO-01.009) | suppliers, material_prices, inventory, exchange_rates, factory_profiles, packaging_components, packaging_boms and label_artworks (`packages/shared/src/engine/commercialOwnership.ts`). No new FormuLab features on them; local entries are labelled provisional; local editing stays until a verified ERP sync replaces it. ERP rows will arrive through Data Exchange with external-id crosswalks; an ERP change to a locally edited row surfaces as `CANONICAL_LOCAL_CONFLICT` for a person to resolve. |
-| ERP contract v1 | **Pinned (ECO-03.001)** | `povu-ecosystem` 1.2.0, `content_sha256` `e031a588e6ec0ffa5c11a3a072502b736c49c2ea55693c1ce6219b9fe478efc3`, released in fmcg-erp-system `7977e97` (2026-11-30); previously 1.1.0 / `ad60eaa5…863c` (`8cdab7f`) and 1.0.0 / `9ad4385e…dad6` (`b77a43f`). Each hash reproduced independently with the `contracts/release.py` rule. |
+| ERP contract v1 | **Pinned (ECO-03.001)** | `povu-ecosystem` 1.2.1, `content_sha256` `f43902fe5a61a8e2d93251eacbaf2ef2b3fe155091614d4261d1dbab406bc3bc`, released in fmcg-erp-system `7ab5d8b7`; previously 1.2.0 / `e031a588…efc3` (`7977e97`), 1.1.0 / `ad60eaa5…863c` (`8cdab7f`) and 1.0.0 / `9ad4385e…dad6` (`b77a43f`). Each hash reproduced independently with the `contracts/release.py` rule. |
 
 ## What FormuLab needs from the ERP contract (input for ERP-CONTRACT)
 
@@ -26,17 +26,31 @@ Owner: FormuLab agent (Claude). Audience: ERP lead (fmcg-erp-system). FormuLab n
 | Field | Value |
 |---|---|
 | Contract | `povu-ecosystem` |
-| Version | `1.2.0` (current pin) |
-| content_sha256 | `e031a588e6ec0ffa5c11a3a072502b736c49c2ea55693c1ce6219b9fe478efc3` |
-| Source | `Sekiph82/fmcg-erp-system` `contracts/RELEASE.json` at `7977e9784249b6b5d48b91a01d5ec992539daeee` |
-| Verification | Recomputed by FormuLab (read-only, GitHub API): SHA-256 over every file under `contracts/v1/` in sorted path order, each as `<path>\n<sha256 of LF-normalised bytes>\n`; 27 files; result equals the pin. |
-| Change from 1.1.0 | `formula_release` unchanged. Shared units gain `g/m2`, `kN/m`, `N` (not used by FormuLab formulas); `actor.user_id` stated as the IdP subject UUID (discrepancy 1); PackLab packaging messages; `artifact_upload_request` → `artifact_upload_grant`, available to FormuLab for evidence files. |
+| Version | `1.2.1` (current pin) |
+| content_sha256 | `f43902fe5a61a8e2d93251eacbaf2ef2b3fe155091614d4261d1dbab406bc3bc` |
+| Source | `Sekiph82/fmcg-erp-system` `contracts/RELEASE.json` at `7ab5d8b7d202b4dca9622fe546e314f32cd26cdc` |
+| Verification | Recomputed by FormuLab (read-only, GitHub API): SHA-256 over every file under `contracts/v1/` in sorted path order, each as `<path>\n<sha256 of LF-normalised bytes>\n`; 28 files; result equals the pin. |
+| Change in 1.2.1 | Packaging releases without artifacts only; `formula_release` unchanged. |
+| 1.2.0 pin | `e031a588e6ec0ffa5c11a3a072502b736c49c2ea55693c1ce6219b9fe478efc3` at `7977e97` (27 files, reproduced). |
+| Change in 1.2.0 | `formula_release` unchanged. Shared units gain `g/m2`, `kN/m`, `N` (not used by FormuLab formulas); `actor.user_id` stated as the IdP subject UUID (discrepancy 1); PackLab packaging messages; `artifact_upload_request` → `artifact_upload_grant`, available to FormuLab for evidence files. |
 | 1.1.0 pin | `ad60eaa560a46a402b4176dcfe2f3d5f2eec3b6e26ec1769c651a189b6ef863c` at `8cdab7f` (20 files, reproduced); still valid. |
 | Change in 1.1.0 | Optional `formula_release.source.version_content_sha256` (FormuLab request). When sent it is inside `source`, so it is part of the canonical `{product, source, basis, lines}` digest the ERP recomputes. FormuLab will send it on every release. |
 | Previous pin | 1.0.0 / `9ad4385e56a0bfb5c493df0d4faa6b1be1aa299f1abe89e66662ebd54942dad6` at `b77a43f` (19 files, reproduced); still valid. |
 | Compatibility rule | 1.x adds optional fields or `$defs` only; anything breaking is 2.0.0. FormuLab accepts 1.x and refuses 2.x until re-pinned. |
 
 The requests in the list above are covered by v1 (identifiers and crosswalk, change feed and snapshot, commands with idempotency key and `expected_version`, stock as ledger movements, append-only supplier prices, shared units, `formula_release`), except service access (item 7).
+
+## ERP endpoints reported available (2026-12-01, ERP lead)
+
+Tested by the ERP against contract fixtures and a mock IdP only. Real acceptance needs the FormuLab server (ECO-02) and a real company IdP.
+
+| Endpoint | Scope | ERP commit | Behaviour relevant to FormuLab |
+|---|---|---|---|
+| `POST /api/v1/ecosystem/formula-releases` | `formula_release.import` | `f2060c3f` | Validates against the contract; recomputes `content_sha256` over canonical `{product, source, basis, lines}` and answers 409 on mismatch; approver must be an IdP subject linked to an ERP user; product and materials matched only by UUID + code; idempotent by `release_id`; creates a DRAFT recipe `FL<version>` with its own independent ERP approval (the FormuLab approver is refused, step-up required); composition is field-level secret. |
+| `POST /api/v1/ecosystem/artifacts/upload-requests` | `artifacts.write` | `9a11f587` | Returns `artifact_upload_grant`; the file is then PUT to the signed single-use URL. |
+| Authentication | — | `3ab40b75` | FormuLab server: IdP client-credentials token, `azp` = registered ERP service account, audience `povu-erp-api`. Desktops: authorization code + PKCE, audience `povu-erp-api`, `X-Device-Id` on every request (device registered through `POST /api/v1/identity/devices`). |
+
+Not yet available: the commit-ordered change feed and snapshot (ERP M57.S03.T001), which FormuLab master-data sync (ECO-03.003) depends on.
 
 ## Contract discrepancies and FormuLab adapter rules
 
