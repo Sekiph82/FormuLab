@@ -50,7 +50,16 @@ Tested by the ERP against contract fixtures and a mock IdP only. Real acceptance
 | `POST /api/v1/ecosystem/artifacts/upload-requests` | `artifacts.write` | `9a11f587` | Returns `artifact_upload_grant`; the file is then PUT to the signed single-use URL. |
 | Authentication | — | `3ab40b75` | FormuLab server: IdP client-credentials token, `azp` = registered ERP service account, audience `povu-erp-api`. Desktops: authorization code + PKCE, audience `povu-erp-api`, `X-Device-Id` on every request (device registered through `POST /api/v1/identity/devices`). |
 
-Not yet available: the commit-ordered change feed and snapshot (ERP M57.S03.T001), which FormuLab master-data sync (ECO-03.003) depends on.
+Added 2026-12-01 (ERP `d9dbc926`, contract still 1.2.1; mock IdP and fixtures only):
+
+| Endpoint | Scope | ERP commit | Behaviour relevant to FormuLab |
+|---|---|---|---|
+| `GET /api/v1/sync/feed?cursor=&limit=` → `change_feed_page`; `POST /api/v1/sync/snapshots` → `snapshot_manifest`; `GET /api/v1/sync/snapshots/{snapshot_id}/{entity}?page=` → `change_event` upserts (500 per page) | `feed.read` | `2056e8ab` | Entities: product, material, packaging_item, supplier, supplier_price, warehouse, fx_rate, crosswalk. First load from a snapshot, then follow `resume_cursor`. `410 cursor_expired` → take a new snapshot (superseded events pruned after 30 days; snapshots valid 60 minutes). Per-company sequence gapless in commit order; every record has `version`; tombstones on deactivation or delete. |
+| `POST /api/v1/sync/commands` | `commands.write` | `21cafe64` | Same idempotency key + same command → stored result replayed; different command → `409 idempotency_conflict`; stale `expected_version` → `409 version_conflict` with the current version; re-authorised on receipt against the issuing person's linked ERP user. Price, BOM and crosswalk proposals → `pending_approval` until a different ERP person decides; unexpected errors → `rejected`, retryable. |
+| `crosswalk.link` command | `commands.write` | `d9dbc926` | Payload is the contract `crosswalk`; the link appears in the feed only after an ERP staff decision; never name matching. |
+| Token scopes | — | `b04b047c` | A token gets only the scopes it asks for (scope/scp ∪ roles ∩ account scopes); with Entra, send them as `roles`. |
+
+FormuLab order is unchanged: ECO-01 closure, then the server (ECO-02), then company identity (ECO-03.002) and master-data sync (ECO-03.003), which can now be built against these endpoints.
 
 ## Contract discrepancies and FormuLab adapter rules
 
