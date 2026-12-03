@@ -23,6 +23,9 @@ describe("chemical data with a formula release", () => {
     expect(selectReleasableSds("v3", [sds({ ghsReviewId: "nope" })], [ghs]).ok).toBe(false);
     expect(selectReleasableSds("v3", [sds()], [{ ...ghs, decision: "rejected" }]).ok).toBe(false);
     expect(selectReleasableSds("v3", [sds({ documentDigest: undefined })], [ghs]).ok).toBe(false);
+    // ECO-03.011: a digest that is not a SHA-256 (for example an unresolved promise stored as {}) is no digest.
+    expect(selectReleasableSds("v3", [sds({ documentDigest: {} as never })], [ghs]).ok).toBe(false);
+    expect(selectReleasableSds("v3", [sds()], [{ ...ghs, classificationDigest: {} as never }]).ok).toBe(false);
   });
 
   it("summarizes hazards from the approved texts only", () => {

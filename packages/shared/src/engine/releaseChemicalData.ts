@@ -31,15 +31,18 @@ export type SdsSelection = { ok: true; sds: SdsReviewRecord; ghs: GhsReviewRecor
 
 const latest = <T extends ReviewRecord>(rows: T[]) => [...rows].sort((a, b) => (b.reviewedAt ?? "").localeCompare(a.reviewedAt ?? ""))[0];
 
+const SHA256 = /^[0-9a-f]{64}$/;
+
 export function selectReleasableSds(versionId: string, sdsReviews: SdsReviewRecord[], ghsReviews: GhsReviewRecord[]): SdsSelection {
   const forVersion = sdsReviews.filter((s) => s.versionId === versionId);
   if (!forVersion.length) return { ok: false, reason: "This version has no reviewed SDS." };
   // The latest decision counts: a later rejection withdraws an earlier approval.
   const sds = latest(forVersion);
   if (sds.decision !== "approved") return { ok: false, reason: "The latest SDS review of this version is not an approval." };
-  if (!sds.documentDigest) return { ok: false, reason: "The approved SDS has no document digest." };
+  // Records reach the server as stored JSON; a digest must be a real SHA-256, not merely present.
+  if (!SHA256.test(String(sds.documentDigest ?? ""))) return { ok: false, reason: "The approved SDS has no document digest." };
   const ghs = ghsReviews.find((g) => g.id === sds.ghsReviewId);
-  if (!ghs || ghs.versionId !== versionId || ghs.decision !== "approved") {
+  if (!ghs || ghs.versionId !== versionId || ghs.decision !== "approved" || (ghs.classificationDigest !== undefined && !SHA256.test(String(ghs.classificationDigest)))) {
     return { ok: false, reason: "The SDS is not linked to an approved GHS classification review of this version." };
   }
   return { ok: true, sds, ghs };
