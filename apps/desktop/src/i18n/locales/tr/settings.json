@@ -499,11 +499,12 @@
     "state": {
       "pending": "bekliyor",
       "sent": "gönderildi",
-      "rejected": "sunucu reddetti"
+      "rejected": "sunucu reddetti",
+      "conflict": "düzenleme çakışması — inceleme için saklandı"
     },
     "attempts_one": "{{count}} deneme",
     "attempts_other": "{{count}} deneme",
-    "flushResult": "Gönderilen {{sent}}, reddedilen {{rejected}}, yeniden denenecek {{retrying}}."
+    "flushResult": "Gönderilen {{sent}}, reddedilen {{rejected}}, çakışma {{conflicts}}, yeniden denenecek {{retrying}}."
   },
   "twoStep": {
     "title": "İki adımlı doğrulama",

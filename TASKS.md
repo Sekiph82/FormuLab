@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-02
 - Current Sprint: ECO-02-S01
-- Current Task: ECO-02.007 — Multi-user collaboration: immutable revisions, conflict branches, draft permissions
+- Current Task: ECO-02.008 — Non-destructive migration of existing local records into the central store with validation and rollback
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-02.008 — Non-destructive migration of existing local records into the central store with validation and rollback
+- Next Task: ECO-02.009 — Portable container deployment, backup/restore and GitHub-blocked install of the server
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 246
-- Remaining Tasks: 15
-- Completion: 94.3%
+- Completed Tasks: 247
+- Remaining Tasks: 14
+- Completion: 94.6%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -447,8 +447,8 @@ Company-hosted specialist service and central store reusing the existing headles
 - [x] ECO-02.004 — Secure server API: bearer authentication, server-enforced roles, company scope, access log
 - [x] ECO-02.005 — Shared validation used by both desktop and server (extract only what the server needs)
 - [x] ECO-02.006 — Desktop client mode: device and user identity, protected local cache, durable command queue, safe reconnection
-- [~] ECO-02.007 — Multi-user collaboration: immutable revisions, conflict branches, draft permissions
-- [ ] ECO-02.008 — Non-destructive migration of existing local records into the central store with validation and rollback
+- [x] ECO-02.007 — Multi-user collaboration: immutable revisions, conflict branches, draft permissions
+- [~] ECO-02.008 — Non-destructive migration of existing local records into the central store with validation and rollback
 - [ ] ECO-02.009 — Portable container deployment, backup/restore and GitHub-blocked install of the server
 - [ ] ECO-02.010 — ECO-02 acceptance: two workstations (laboratory and production) plus server jobs with every desktop off
 

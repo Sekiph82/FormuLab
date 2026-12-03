@@ -51,11 +51,18 @@ export class JobRunner {
       const timeout = setTimeout(() => controller.abort(new Error("timed out")), executor.timeoutMs);
       started.push(
         (async () => {
+          // Progress lines are written one after another, in the order the engine reported them.
+          let progress: Promise<void> = Promise.resolve();
+          const report = (m: string) => {
+            progress = progress.then(() => this.store.addProgress(job.id, m)).catch(() => {});
+          };
           try {
-            const output = await executor.run(job.input, { signal: controller.signal, progress: (m) => void this.store.addProgress(job.id, m) });
+            const output = await executor.run(job.input, { signal: controller.signal, progress: report });
+            await progress;
             if (controller.signal.aborted) throw controller.signal.reason ?? new Error("cancelled");
             await this.store.finish(job.id, { state: "succeeded", result: { output, outputSha256: sha256Json(output), engine: executor.identity() } });
           } catch (e) {
+            await progress;
             const current = await this.store.get(job.id);
             const reason = controller.signal.reason;
             if (current?.state === "cancelling") await this.store.finish(job.id, { state: "cancelled" });

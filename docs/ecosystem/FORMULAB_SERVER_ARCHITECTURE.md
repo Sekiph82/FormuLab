@@ -132,10 +132,36 @@ Implemented in ECO-02.004 (`apps/server/src/auth/`, migration `002_auth.sql`):
   round and backs the item off (5 s doubling to 15 min); 401 keeps everything queued; any other 4xx
   marks the item `rejected` with the server's reason, kept and shown, never silently dropped. Items
   queued under one server user are never sent under another user's sign-in.
-- Scope now: job submissions and record reads. Record writes join the outbox with revisions and
-  conflict branches (ECO-02.007) and the migration of local records (ECO-02.008).
+- Scope: job submissions, record reads and record writes (`record.put`, ECO-02.007). A record write
+  that meets someone else's newer revision ends as `conflict` in the outbox (kept, with the server's
+  current version) and never blocks the items after it. Migration of local records: ECO-02.008.
 - Joint check: `cargo test joint -- --ignored` with `FORMULAB_JOINT_URL`/`FORMULAB_JOINT_TOKEN` runs
   the outbox against a real server (accepted, refused with reason, replay returns the same job).
+
+## 4b. Collaboration (ECO-02.007)
+
+- Immutable revisions: every record write is a new revision in `record_revisions`; every draft write a
+  new row in `formulation_draft_revisions`. Both tables refuse UPDATE and DELETE.
+- Optimistic concurrency: `PUT /v1/records/:collection/:key` and `PUT /v1/formulations/:id/drafts/mine`
+  require `baseRevision` (the revision the person edited, 0 for new). A write against an older
+  revision is not applied over the newer one and is not lost: it is stored in `record_conflicts` and
+  answered with 409 `edit_conflict` (conflict id, the current revision and its body).
+- Conflict branches: `GET …/conflicts` lists open branches; `POST …/conflicts/:id/resolve` with
+  `applied` (written as the next revision, against the revision the resolver has seen; a stale base
+  is refused) or `discarded`. Branches and decisions (`record_conflict_resolutions`) are append-only.
+  History: `GET /v1/records/:collection/:key/history`.
+- Which collections the server writes: all except those the desktop writes only through a dedicated,
+  validating command (immutable supplier evidence, backend-stamped reviews/samples/notebook/fragrance
+  declarations, verify-gated safety and compatibility rules). `SERVER_REFUSED_GENERIC_WRITES` in
+  `@formulab/shared` lists them, parity-tested against `masterdata.rs`; the server answers 403
+  `dedicated_command_required`. Writes need the collection area's `create` or `edit` capability.
+- Draft permissions: each person has their own draft per formulation. Only the author writes it (there
+  is no route to another person's draft, and conflict resolution of a draft checks the author too).
+  A draft is private until its author shares it; shared drafts are visible read-only to people who can
+  view formulations. Drafts are validated with the shared `formulationDraftSchema`. Saved versions
+  stay write-once (ECO-02.003).
+- Job progress lines are now written strictly in the order the engine reports them (a race between
+  concurrent progress writes was found by the PostgreSQL queue test and fixed in the runner).
 
 ## 5. Dependency and build policy
 

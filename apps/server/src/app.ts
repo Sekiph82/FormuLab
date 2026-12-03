@@ -9,11 +9,11 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can, validateJobInput } from "@formulab/shared";
+import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can, formulationDraftSchema, serverGenericWriteAllowed, validateJobInput } from "@formulab/shared";
 import { IdempotencyConflict, type JobStore } from "./jobs/store";
 import type { JobRunner } from "./jobs/runner";
 import { AuthError, type AuthService, type ServerUser } from "./auth/service";
-import type { RecordStore } from "./db/stores";
+import { DRAFTS, StoreError, type DraftStore, type RecordStore } from "./db/stores";
 
 export const SERVER_VERSION = "0.1.0";
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
@@ -25,6 +25,9 @@ export const JOB_PERMISSIONS: Record<string, { area: string; capability: string 
   "check.scale_up": { area: "productionEngineering", capability: "view" },
   "check.ghs": { area: "formulation", capability: "view" },
 };
+const STORE_ERROR_STATUS: Record<string, number> = {
+  append_only: 409, already_resolved: 409, stale_base: 409, unknown_conflict: 404, unknown_collection: 404, not_your_draft: 403,
+};
 /** A registered job kind with no mapped permission is administrator-only, never open. */
 const ADMIN_ONLY = { area: "systemAdministration", capability: "administer" };
 
@@ -35,6 +38,7 @@ export interface ServerConfig {
   /** `storeFor(companyId)`; companyId is undefined only without auth (development). */
   jobs?: { storeFor: (companyId?: string) => JobStore; runner: JobRunner };
   records?: (companyId: string) => RecordStore;
+  drafts?: (companyId: string) => DraftStore;
 }
 
 /** SHA-256 of the pinned Python lock, so a running server states exactly which dependency set it uses. */
@@ -166,19 +170,83 @@ export function createApp(config: ServerConfig = {}): Server {
         }
       }
 
-      const rec = url.pathname.match(/^\/v1\/records\/([a-z0-9_]+)(?:\/([^/]+))?$/);
-      if (config.records && user && rec && req.method === "GET") {
-        const area = (MASTERDATA_COLLECTION_POLICY_AREAS as Record<string, string>)[rec[1]];
+      const rec = url.pathname.match(/^\/v1\/records\/([a-z0-9_]+)(?:\/([^/]+)(?:\/(history|conflicts)(?:\/([0-9a-f-]{36})\/resolve)?)?)?$/);
+      if (config.records && user && rec) {
+        const [, collection, rawKey, sub, conflictId] = rec;
+        const area = (MASTERDATA_COLLECTION_POLICY_AREAS as Record<string, string>)[collection];
         if (!area) return deny(404, "not_found", "No such collection.");
-        if (!allowed(area, "view")) return deny(403, "forbidden", "Your role cannot read this collection.");
         const store = config.records(user.companyId);
-        if (!rec[2]) return send(200, await store.list(rec[1]));
-        const found = await store.get(rec[1], decodeURIComponent(rec[2]));
-        return found ? send(200, found) : deny(404, "not_found", "No such record.");
+        const key = rawKey === undefined ? undefined : decodeURIComponent(rawKey);
+        if (req.method === "GET") {
+          if (!allowed(area, "view")) return deny(403, "forbidden", "Your role cannot read this collection.");
+          if (key === undefined) return send(200, await store.list(collection));
+          if (sub === "history" && !conflictId) return send(200, await store.history(collection, key));
+          if (sub === "conflicts" && !conflictId) return send(200, await store.openConflicts(collection, key));
+          if (sub) return deny(404, "not_found", "No such route.");
+          const found = await store.get(collection, key);
+          return found ? send(200, found) : deny(404, "not_found", "No such record.");
+        }
+        if (key !== undefined && (req.method === "PUT" && !sub || req.method === "POST" && conflictId)) {
+          if (!serverGenericWriteAllowed(collection)) {
+            return deny(403, "dedicated_command_required", "This collection is written only through its own validated command.");
+          }
+          if (!allowed(area, "create") && !allowed(area, "edit")) return deny(403, "forbidden", "Your role cannot change this collection.");
+          const body = (await readJson(req)) as { body?: unknown; baseRevision?: unknown; resolution?: unknown };
+          if (!Number.isInteger(body?.baseRevision) || (body.baseRevision as number) < 0) {
+            throw new HttpError(400, "base_revision_required", "Send baseRevision: the revision you edited (0 for a new record).");
+          }
+          const base = body.baseRevision as number;
+          if (req.method === "PUT") {
+            if (body.body === undefined || body.body === null || typeof body.body !== "object") throw new HttpError(400, "invalid_body", "Send the record as body.");
+            const out = await store.put(collection, key, body.body, user.id, base);
+            return "conflict" in out ? send(409, { error: { code: "edit_conflict", message: "Someone changed this record since you read it; your version was kept as a conflict branch.", ...out.conflict } }) : send(200, out);
+          }
+          if (body.resolution !== "applied" && body.resolution !== "discarded") throw new HttpError(400, "invalid_resolution", "resolution must be applied or discarded.");
+          return send(200, await store.resolveConflict(collection, key, conflictId, body.resolution, user.id, base));
+        }
+      }
+
+      const draft = url.pathname.match(/^\/v1\/formulations\/([^/]+)\/drafts(\/mine)?(\/conflicts)?(?:\/([0-9a-f-]{36})\/resolve)?$/);
+      if (config.drafts && config.records && user && draft && (!draft[3] || draft[2])) {
+        const formulationId = decodeURIComponent(draft[1]);
+        const drafts = config.drafts(user.companyId);
+        if (draft[3]) {
+          // Conflict branches of the caller's own draft (e.g. edited on two devices).
+          const conflicts = config.records(user.companyId);
+          const key = `${formulationId}/${user.id}`;
+          if (req.method === "GET" && !draft[4]) return send(200, await conflicts.openConflicts(DRAFTS, key));
+          if (req.method === "POST" && draft[4]) {
+            const body = (await readJson(req)) as { baseRevision?: unknown; resolution?: unknown };
+            if (!Number.isInteger(body?.baseRevision) || (body.baseRevision as number) < 0) throw new HttpError(400, "base_revision_required", "Send baseRevision.");
+            if (body.resolution !== "applied" && body.resolution !== "discarded") throw new HttpError(400, "invalid_resolution", "resolution must be applied or discarded.");
+            return send(200, await conflicts.resolveConflict(DRAFTS, key, draft[4], body.resolution, user.id, body.baseRevision as number));
+          }
+          return deny(404, "not_found", "No such route.");
+        }
+        if (req.method === "GET" && !draft[2]) {
+          if (!allowed("formulation", "view")) return deny(403, "forbidden", "Your role cannot read formulations.");
+          return send(200, await drafts.visible(formulationId, user.id));
+        }
+        if (req.method === "PUT" && draft[2]) {
+          if (!allowed("formulation", "create") && !allowed("formulation", "edit")) return deny(403, "forbidden", "Your role cannot edit formulation drafts.");
+          const body = (await readJson(req)) as { body?: unknown; baseRevision?: unknown; shared?: unknown };
+          if (!Number.isInteger(body?.baseRevision) || (body.baseRevision as number) < 0) {
+            throw new HttpError(400, "base_revision_required", "Send baseRevision: the revision you edited (0 for a new draft).");
+          }
+          const parsed = formulationDraftSchema.safeParse(body.body);
+          if (!parsed.success || parsed.data.formulationId !== formulationId) {
+            throw new HttpError(400, "invalid_draft", "The draft does not match the formulation draft contract for this formulation.");
+          }
+          if (body.shared !== undefined && typeof body.shared !== "boolean") throw new HttpError(400, "invalid_shared", "shared must be true or false.");
+          // The caller's input is stored as sent (validated, not rewritten with defaults).
+          const out = await drafts.putMine(formulationId, user.id, body.body, body.baseRevision as number, body.shared as boolean | undefined);
+          return "conflict" in out ? send(409, { error: { code: "edit_conflict", message: "This draft changed on another device; your version was kept as a conflict branch.", ...out.conflict } }) : send(200, out);
+        }
       }
       deny(404, "not_found", "No such route.");
     } catch (e) {
       if (e instanceof HttpError) return deny(e.status, e.code, e.message);
+      if (e instanceof StoreError) return deny(STORE_ERROR_STATUS[e.code] ?? 400, e.code, e.message);
       deny(500, "internal", "Unexpected server error.");
     } finally {
       if (config.auth && url.pathname.startsWith("/v1/")) {

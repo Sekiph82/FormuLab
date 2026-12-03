@@ -6,7 +6,7 @@ import { MemoryJobStore } from "./jobs/store";
 import { JobRunner } from "./jobs/runner";
 import { defaultExecutors } from "./jobs/executors";
 import { migrate } from "./db/migrate";
-import { PgJobStore, RecordStore } from "./db/stores";
+import { DraftStore, PgJobStore, RecordStore } from "./db/stores";
 import { AuthService } from "./auth/service";
 
 const env = process.env;
@@ -74,6 +74,7 @@ async function main() {
     auth: new AuthService(pool),
     jobs: { storeFor: (companyId) => new PgJobStore(pool, companyId), runner },
     records: (companyId) => new RecordStore(pool, companyId),
+    drafts: (companyId) => new DraftStore(pool, companyId),
   }).listen(port, host, () => console.log(`formulab-server listening on http://${host}:${port}`));
 }
 

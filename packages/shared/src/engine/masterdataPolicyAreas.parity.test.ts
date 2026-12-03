@@ -10,6 +10,7 @@
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { SERVER_REFUSED_GENERIC_WRITES } from "./serverWritePolicy";
 import { describe, expect, it } from "vitest";
 import { POLICY_AREAS } from "./rolePolicy";
 import {
@@ -75,5 +76,21 @@ describe("append-only flags — Rust/TypeScript parity (ECO-02.003)", () => {
     // Same members; the two lists are ordered differently.
     expect(pairs.map((m) => m[1]).sort()).toEqual([...MASTERDATA_COLLECTIONS].sort());
     expect(pairs.filter((m) => m[2] === "true").map((m) => m[1]).sort()).toEqual([...MASTERDATA_APPEND_ONLY_COLLECTIONS].sort());
+  });
+});
+
+describe("server generic-write refusals — Rust/TypeScript parity (ECO-02.007)", () => {
+  it("SERVER_REFUSED_GENERIC_WRITES lists exactly the collections masterdata.rs writes through a dedicated path", () => {
+    const rs = readFileSync(fileURLToPath(new URL("../../../../apps/desktop/src-tauri/src/masterdata.rs", import.meta.url)), "utf-8");
+    const between = (from: string, to: string) => {
+      const start = rs.indexOf(from);
+      expect(start, from).toBeGreaterThan(-1);
+      return rs.slice(start, rs.indexOf(to, start));
+    };
+    const quoted = (s: string) => [...s.matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1]);
+    const evidence = quoted(between("fn ensure_generic_collection_write_allowed", "return Err"));
+    const stamped = [...between("pub async fn upsert_master_records", "apply_upsert(").matchAll(/name == "([a-z0-9_]+)"/g)].map((m) => m[1]);
+    const verified = quoted(between("fn validate_verified_rule_writes", "return Ok"));
+    expect([...new Set([...evidence, ...stamped, ...verified])].sort()).toEqual([...SERVER_REFUSED_GENERIC_WRITES].sort());
   });
 });

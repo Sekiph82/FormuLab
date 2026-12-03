@@ -18,7 +18,7 @@ export interface OutboxItem {
   idempotencyKey: string;
   owner: string;
   kind: string;
-  state: "pending" | "sent" | "rejected";
+  state: "pending" | "sent" | "rejected" | "conflict";
   attempts: number;
   nextAttemptAt: number;
   lastError: string | null;
@@ -39,6 +39,7 @@ export interface FlushReport {
   sent: number;
   rejected: number;
   retrying: number;
+  conflicts: number;
   signInRequired: boolean;
 }
 
@@ -61,3 +62,8 @@ export function serverClientSubmitJob(kind: string, input: unknown) {
   validateJobInputOrThrow(kind, input);
   return call<ServerClientStatus>("server_client_submit_job", { kind, input });
 }
+
+/** Queue a record write against the revision you edited (0 = new). If someone changed the record first,
+ *  the server keeps your version as a conflict branch and the item ends as `conflict`. */
+export const serverClientQueueRecord = (collection: string, key: string, body: unknown, baseRevision: number) =>
+  call<ServerClientStatus>("server_client_queue_record", { collection, key, body, baseRevision });

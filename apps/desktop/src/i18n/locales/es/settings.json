@@ -499,11 +499,12 @@
     "state": {
       "pending": "en espera",
       "sent": "enviado",
-      "rejected": "rechazado por el servidor"
+      "rejected": "rechazado por el servidor",
+      "conflict": "conflicto de edición — guardado para revisión"
     },
     "attempts_one": "{{count}} intento",
     "attempts_other": "{{count}} intentos",
-    "flushResult": "Enviados {{sent}}, rechazados {{rejected}}, se reintentarán {{retrying}}."
+    "flushResult": "Enviados {{sent}}, rechazados {{rejected}}, conflictos {{conflicts}}, se reintentarán {{retrying}}."
   },
   "twoStep": {
     "title": "Verificación en dos pasos",

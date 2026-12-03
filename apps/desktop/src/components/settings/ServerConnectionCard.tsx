@@ -112,7 +112,7 @@ export function ServerConnectionCard() {
                 <li key={item.id} className="rounded-input border border-border px-2 py-1">
                   <span className="font-mono">{item.kind}</span> · {t(`serverClient.state.${item.state}`)}
                   {item.attempts > 0 && item.state === "pending" && <> · {t("serverClient.attempts", { count: item.attempts })}</>}
-                  {item.lastError && <p className={item.state === "rejected" ? "text-danger" : "text-muted"}>{item.lastError}</p>}
+                  {item.lastError && <p className={item.state === "rejected" ? "text-danger" : item.state === "conflict" ? "text-warning" : "text-muted"}>{item.lastError}</p>}
                 </li>
               ))}
             </ul>

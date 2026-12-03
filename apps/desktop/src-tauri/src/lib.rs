@@ -104,6 +104,7 @@ pub fn run() {
             server_client::server_client_sign_in,
             server_client::server_client_sign_out,
             server_client::server_client_submit_job,
+            server_client::server_client_queue_record,
             server_client::server_client_flush,
             server_client::server_client_read_collection,
             patents::europepmc_patent_search,

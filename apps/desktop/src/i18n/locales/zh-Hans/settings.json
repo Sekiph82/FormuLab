@@ -499,10 +499,11 @@
     "state": {
       "pending": "等待中",
       "sent": "已发送",
-      "rejected": "服务器已拒绝"
+      "rejected": "服务器已拒绝",
+      "conflict": "编辑冲突 — 已保留待审阅"
     },
     "attempts_other": "{{count}} 次尝试",
-    "flushResult": "已发送 {{sent}}，已拒绝 {{rejected}}，将重试 {{retrying}}。"
+    "flushResult": "已发送 {{sent}}，已拒绝 {{rejected}}，冲突 {{conflicts}}，将重试 {{retrying}}。"
   },
   "twoStep": {
     "title": "两步验证",

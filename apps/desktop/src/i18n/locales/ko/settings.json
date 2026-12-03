@@ -499,10 +499,11 @@
     "state": {
       "pending": "대기 중",
       "sent": "전송됨",
-      "rejected": "서버가 거부함"
+      "rejected": "서버가 거부함",
+      "conflict": "편집 충돌 — 검토용으로 보관"
     },
     "attempts_other": "{{count}}회 시도",
-    "flushResult": "전송 {{sent}}, 거부 {{rejected}}, 재시도 예정 {{retrying}}."
+    "flushResult": "전송 {{sent}}, 거부 {{rejected}}, 충돌 {{conflicts}}, 재시도 예정 {{retrying}}."
   },
   "twoStep": {
     "title": "2단계 인증",

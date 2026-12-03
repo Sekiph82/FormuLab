@@ -499,11 +499,12 @@
     "state": {
       "pending": "wartend",
       "sent": "gesendet",
-      "rejected": "vom Server abgelehnt"
+      "rejected": "vom Server abgelehnt",
+      "conflict": "Bearbeitungskonflikt — zur Prüfung aufbewahrt"
     },
     "attempts_one": "{{count}} Versuch",
     "attempts_other": "{{count}} Versuche",
-    "flushResult": "Gesendet {{sent}}, abgelehnt {{rejected}}, erneuter Versuch {{retrying}}."
+    "flushResult": "Gesendet {{sent}}, abgelehnt {{rejected}}, Konflikte {{conflicts}}, erneuter Versuch {{retrying}}."
   },
   "twoStep": {
     "title": "Bestätigung in zwei Schritten",

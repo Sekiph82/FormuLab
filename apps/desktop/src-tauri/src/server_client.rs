@@ -50,8 +50,10 @@ pub(crate) fn open_client_db(path: &Path) -> Result<Connection, String> {
            idempotency_key TEXT NOT NULL UNIQUE,
            owner TEXT NOT NULL,
            kind TEXT NOT NULL,
+           method TEXT NOT NULL CHECK (method IN ('POST', 'PUT')),
+           path TEXT NOT NULL,
            body TEXT NOT NULL,
-           state TEXT NOT NULL CHECK (state IN ('pending', 'sent', 'rejected')),
+           state TEXT NOT NULL CHECK (state IN ('pending', 'sent', 'rejected', 'conflict')),
            attempts INTEGER NOT NULL DEFAULT 0,
            next_attempt_at INTEGER NOT NULL,
            last_error TEXT,
@@ -170,15 +172,38 @@ pub struct OutboxItem {
     pub created_at: i64,
 }
 
-pub(crate) fn enqueue_job(conn: &Connection, owner: &str, kind: &str, input: &Value, at: i64) -> Result<OutboxItem, String> {
+fn enqueue(conn: &Connection, owner: &str, kind: &str, method: &str, path: &str, body: &Value, at: i64) -> Result<OutboxItem, String> {
     let key = format!("ob_{}", random_hex(16)?);
-    let body = serde_json::json!({ "kind": kind, "input": input }).to_string();
     conn.execute(
-        "INSERT INTO outbox (idempotency_key, owner, kind, body, state, next_attempt_at, created_at) VALUES (?1, ?2, ?3, ?4, 'pending', ?5, ?5)",
-        params![key, owner, kind, body, at],
+        "INSERT INTO outbox (idempotency_key, owner, kind, method, path, body, state, next_attempt_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?7)",
+        params![key, owner, kind, method, path, body.to_string(), at],
     )
     .map_err(|e| e.to_string())?;
     Ok(list_outbox(conn)?.into_iter().find(|i| i.idempotency_key == key).expect("just inserted"))
+}
+
+pub(crate) fn enqueue_job(conn: &Connection, owner: &str, kind: &str, input: &Value, at: i64) -> Result<OutboxItem, String> {
+    enqueue(conn, owner, kind, "POST", "/v1/jobs", &serde_json::json!({ "kind": kind, "input": input }), at)
+}
+
+/// Percent-encode one path segment (record keys may contain anything).
+fn segment(s: &str) -> String {
+    s.bytes()
+        .map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+        .collect()
+}
+
+/// A record write made against `base_revision` (0 = new). If someone changed the record meanwhile the
+/// server keeps this write as a conflict branch and the item ends as `conflict`, never overwriting.
+pub(crate) fn enqueue_record(conn: &Connection, owner: &str, collection: &str, key: &str, body: &Value, base_revision: i64, at: i64) -> Result<OutboxItem, String> {
+    if collection.is_empty() || !collection.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') || key.trim().is_empty() {
+        return Err("Unknown collection or empty record key.".into());
+    }
+    if base_revision < 0 {
+        return Err("baseRevision cannot be negative.".into());
+    }
+    let path = format!("/v1/records/{collection}/{}", segment(key));
+    enqueue(conn, owner, "record.put", "PUT", &path, &serde_json::json!({ "body": body, "baseRevision": base_revision }), at)
 }
 
 pub(crate) fn list_outbox(conn: &Connection) -> Result<Vec<OutboxItem>, String> {
@@ -217,6 +242,8 @@ pub(crate) enum Outcome {
     Retry(String),
     /// 401: the server sign-in has expired or was revoked.
     SignInRequired,
+    /// 409 edit_conflict: someone changed the record first; the server kept this write as a branch.
+    Conflict(Value),
     /// Any other 4xx: the server will never accept this item as it is.
     Rejected(String),
 }
@@ -233,6 +260,7 @@ pub(crate) fn classify(status: u16, body: &str) -> Outcome {
     match status {
         200..=299 => Outcome::Accepted(parsed),
         401 => Outcome::SignInRequired,
+        409 if parsed["error"]["code"] == "edit_conflict" => Outcome::Conflict(parsed["error"].clone()),
         408 | 429 | 500..=599 => Outcome::Retry(format!("server answered {status}")),
         _ => Outcome::Rejected(message()),
     }
@@ -292,6 +320,7 @@ pub struct FlushReport {
     pub sent: usize,
     pub rejected: usize,
     pub retrying: usize,
+    pub conflicts: usize,
     pub sign_in_required: bool,
 }
 
@@ -299,15 +328,16 @@ pub struct FlushReport {
 /// their order and an unreachable server is not hammered.
 pub(crate) fn flush(conn: &Connection, s: &Session, owner: &str, now: i64) -> Result<FlushReport, String> {
     let mut report = FlushReport::default();
-    let due: Vec<(i64, String, String, i64)> = {
+    let due: Vec<(i64, String, String, String, String, i64)> = {
         let mut st = conn
-            .prepare("SELECT id, idempotency_key, body, attempts FROM outbox WHERE state='pending' AND owner=?1 AND next_attempt_at <= ?2 ORDER BY id")
+            .prepare("SELECT id, idempotency_key, method, path, body, attempts FROM outbox WHERE state='pending' AND owner=?1 AND next_attempt_at <= ?2 ORDER BY id")
             .map_err(|e| e.to_string())?;
-        let rows = st.query_map(params![owner, now], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(|e| e.to_string())?;
+        let rows = st.query_map(params![owner, now], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))).map_err(|e| e.to_string())?;
         rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
     };
-    for (id, key, body, attempts) in due {
-        match send(s, reqwest::Method::POST, "/v1/jobs", Some(&body), Some(&key)) {
+    for (id, key, method, path, body, attempts) in due {
+        let method = if method == "PUT" { reqwest::Method::PUT } else { reqwest::Method::POST };
+        match send(s, method, &path, Some(&body), Some(&key)) {
             Outcome::Accepted(job) => {
                 conn.execute("UPDATE outbox SET state='sent', response=?2, last_error=NULL WHERE id=?1", params![id, job.to_string()]).map_err(|e| e.to_string())?;
                 report.sent += 1;
@@ -315,6 +345,11 @@ pub(crate) fn flush(conn: &Connection, s: &Session, owner: &str, now: i64) -> Re
             Outcome::Rejected(why) => {
                 conn.execute("UPDATE outbox SET state='rejected', last_error=?2 WHERE id=?1", params![id, why]).map_err(|e| e.to_string())?;
                 report.rejected += 1;
+            }
+            Outcome::Conflict(detail) => {
+                let why = detail["message"].as_str().unwrap_or("Someone changed this record first.").to_string();
+                conn.execute("UPDATE outbox SET state='conflict', response=?2, last_error=?3 WHERE id=?1", params![id, detail.to_string(), why]).map_err(|e| e.to_string())?;
+                report.conflicts += 1;
             }
             Outcome::SignInRequired => {
                 report.sign_in_required = true;
@@ -482,6 +517,7 @@ pub async fn server_client_sign_in(app: AppHandle, token: String, username: Stri
             Outcome::SignInRequired => Err("Invalid username or password.".into()),
             Outcome::Retry(why) => Err(format!("Sign-in failed: {why}.")),
             Outcome::Rejected(why) => Err(why),
+            Outcome::Conflict(_) => Err("The server reported an unexpected edit conflict.".into()),
         }
     })
     .await
@@ -513,6 +549,21 @@ pub async fn server_client_submit_job(app: AppHandle, token: String, kind: Strin
         let url = get_cfg(&conn, "server_url")?.ok_or("Set the server address first.")?;
         let user = current_user(&conn)?.ok_or("Sign in to the server first.")?;
         enqueue_job(&conn, &owner_of(&url, &user), &kind, &input, now_secs())?;
+        flush_now(&conn, &app, false)?;
+        status_of(&conn, &app)
+    })
+    .await
+}
+
+/// Queue a record write against the revision the user edited and try to send it at once.
+#[tauri::command]
+pub async fn server_client_queue_record(app: AppHandle, token: String, collection: String, key: String, body: Value, base_revision: i64) -> Result<ClientStatus, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    blocking(move || {
+        let conn = db(&app)?;
+        let url = get_cfg(&conn, "server_url")?.ok_or("Set the server address first.")?;
+        let user = current_user(&conn)?.ok_or("Sign in to the server first.")?;
+        enqueue_record(&conn, &owner_of(&url, &user), &collection, &key, &body, base_revision, now_secs())?;
         flush_now(&conn, &app, false)?;
         status_of(&conn, &app)
     })
@@ -570,6 +621,7 @@ pub async fn server_client_read_collection(app: AppHandle, token: String, collec
                 Err("The server sign-in has expired. Sign in again.".into())
             }
             Outcome::Rejected(why) => Err(why),
+            Outcome::Conflict(_) => Err("The server reported an unexpected edit conflict.".into()),
         }
     })
     .await
@@ -654,6 +706,38 @@ mod tests {
         assert_eq!(flush(&conn, &s, "o", 2).unwrap().sent, 1);
         let replayed = list_outbox(&conn).unwrap().into_iter().find(|i| i.id == sent.id).unwrap();
         assert_eq!(replayed.response.unwrap()["id"], sent.response.unwrap()["id"], "one submission, one job");
+
+        // Two devices edit the same record from revision 0: the second is kept as a conflict branch.
+        let first = enqueue_record(&conn, "o", "materials", "M-J", &serde_json::json!({ "code": "M-J", "name": "first" }), 0, 3).unwrap();
+        let second = enqueue_record(&conn, "o", "materials", "M-J", &serde_json::json!({ "code": "M-J", "name": "second" }), 0, 3).unwrap();
+        assert_eq!(flush(&conn, &s, "o", 4).unwrap(), FlushReport { sent: 1, conflicts: 1, ..Default::default() });
+        let items = list_outbox(&conn).unwrap();
+        assert_eq!(items.iter().find(|i| i.id == first.id).unwrap().response.as_ref().unwrap()["revision"], 1);
+        let branch = items.iter().find(|i| i.id == second.id).unwrap();
+        assert_eq!(branch.state, "conflict");
+        assert_eq!(branch.response.as_ref().unwrap()["current"]["name"], "first");
+    }
+
+    #[test]
+    fn a_stale_record_write_ends_as_a_conflict_and_does_not_block_the_queue() {
+        let (_dir, conn) = temp_db();
+        let item = enqueue_record(&conn, "o", "materials", "M 1/x", &serde_json::json!({ "code": "M 1/x" }), 1, 0).unwrap();
+        enqueue_job(&conn, "o", "optimize.advanced", &serde_json::json!({}), 0).unwrap();
+        assert!(enqueue_record(&conn, "o", "Materials", "k", &serde_json::json!({}), 0, 0).is_err());
+        let (url, seen) = mock(vec![
+            (409, r#"{"error":{"code":"edit_conflict","message":"Someone changed this record since you read it.","conflictId":"c-1","currentRevision":2}}"#),
+            (202, r#"{"id":"j"}"#),
+        ]);
+        let r = flush(&conn, &session(&url), "o", 1).unwrap();
+        assert_eq!((r.conflicts, r.sent), (1, 1));
+        let head = seen.lock().unwrap()[0].clone();
+        assert!(head.starts_with("PUT /v1/records/materials/M%201%2Fx HTTP/1.1"), "{head}");
+        assert!(head.contains(r#""baseRevision":1"#));
+        let saved = list_outbox(&conn).unwrap().into_iter().find(|i| i.id == item.id).unwrap();
+        assert_eq!(saved.state, "conflict");
+        assert_eq!(saved.response.unwrap()["conflictId"], "c-1");
+        // A job 409 (idempotency reuse) is a refusal, not an edit conflict.
+        assert!(matches!(classify(409, r#"{"error":{"code":"idempotency_conflict","message":"x"}}"#), Outcome::Rejected(_)));
     }
 
     #[test]

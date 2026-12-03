@@ -33,26 +33,57 @@ async function tx<T>(pool: Pool, fn: (c: PoolClient) => Promise<T>): Promise<T> 
   }
 }
 
+export interface EditConflict {
+  conflictId: string;
+  baseRevision: number;
+  currentRevision: number;
+  current: unknown;
+}
+export type PutResult = { revision: number } | { conflict: EditConflict };
+
+/** Shared by records and drafts: keep a write made against an older revision as a conflict branch. */
+async function keepConflict(c: PoolClient, companyId: string, collection: string, key: string, base: number, current: number, body: unknown, currentBody: unknown, actor: string): Promise<{ conflict: EditConflict }> {
+  const id = randomUUID();
+  await c.query(
+    "INSERT INTO record_conflicts (id, company_id, collection, record_key, base_revision, current_revision, body, written_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+    [id, companyId, collection, key, base, current, JSON.stringify(body), actor],
+  );
+  return { conflict: { conflictId: id, baseRevision: base, currentRevision: current, current: currentBody } };
+}
+
+/** Collection name under which draft conflicts are kept; key is `<formulationId>/<ownerId>`. */
+export const DRAFTS = "formulation_drafts";
+
 export class RecordStore {
   constructor(private readonly pool: Pool, private readonly companyId: string) {}
 
-  /** Insert or revise one record; append-only collections refuse a second write of the same key. */
-  async put(collection: string, key: string, body: unknown, actor: string): Promise<{ revision: number }> {
+  /** Insert or revise one record. With `baseRevision` (0 = new record) a write against an older
+   *  revision is not applied: it is kept as a conflict branch and returned. Append-only collections
+   *  refuse a second write of the same key. */
+  async put(collection: string, key: string, body: unknown, actor: string, baseRevision?: number): Promise<PutResult> {
     if (!KNOWN.has(collection)) throw new StoreError("unknown_collection", `${collection} is not a FormuLab collection`);
     if (!key.trim()) throw new StoreError("missing_key", "record key is required");
-    return tx(this.pool, async (c) => {
-      const cur = await c.query("SELECT revision FROM records WHERE company_id=$1 AND collection=$2 AND record_key=$3 FOR UPDATE", [this.companyId, collection, key]);
-      const revision = cur.rowCount ? (cur.rows[0].revision as number) + 1 : 1;
-      if (cur.rowCount) {
-        const appendOnly = await c.query("SELECT 1 FROM append_only_collections WHERE collection=$1", [collection]);
-        if (appendOnly.rowCount) throw new StoreError("append_only", `${collection} record ${key} already exists; add a new record instead`);
-        await c.query("UPDATE records SET revision=$4, body=$5, updated_by=$6, updated_at=now() WHERE company_id=$1 AND collection=$2 AND record_key=$3", [this.companyId, collection, key, revision, JSON.stringify(body), actor]);
-      } else {
-        await c.query("INSERT INTO records (company_id, collection, record_key, revision, body, updated_by) VALUES ($1,$2,$3,$4,$5,$6)", [this.companyId, collection, key, revision, JSON.stringify(body), actor]);
-      }
-      await c.query("INSERT INTO record_revisions (company_id, collection, record_key, revision, body, written_by) VALUES ($1,$2,$3,$4,$5,$6)", [this.companyId, collection, key, revision, JSON.stringify(body), actor]);
-      return { revision };
-    });
+    return tx(this.pool, (c) => this.write(c, collection, key, body, actor, baseRevision));
+  }
+
+  private async write(c: PoolClient, collection: string, key: string, body: unknown, actor: string, baseRevision?: number): Promise<PutResult> {
+    const cur = await c.query("SELECT revision, body FROM records WHERE company_id=$1 AND collection=$2 AND record_key=$3 FOR UPDATE", [this.companyId, collection, key]);
+    const current = cur.rowCount ? (cur.rows[0].revision as number) : 0;
+    if (cur.rowCount) {
+      const appendOnly = await c.query("SELECT 1 FROM append_only_collections WHERE collection=$1", [collection]);
+      if (appendOnly.rowCount) throw new StoreError("append_only", `${collection} record ${key} already exists; add a new record instead`);
+    }
+    if (baseRevision !== undefined && baseRevision !== current) {
+      return keepConflict(c, this.companyId, collection, key, baseRevision, current, body, cur.rows[0]?.body ?? null, actor);
+    }
+    const revision = current + 1;
+    if (cur.rowCount) {
+      await c.query("UPDATE records SET revision=$4, body=$5, updated_by=$6, updated_at=now() WHERE company_id=$1 AND collection=$2 AND record_key=$3", [this.companyId, collection, key, revision, JSON.stringify(body), actor]);
+    } else {
+      await c.query("INSERT INTO records (company_id, collection, record_key, revision, body, updated_by) VALUES ($1,$2,$3,$4,$5,$6)", [this.companyId, collection, key, revision, JSON.stringify(body), actor]);
+    }
+    await c.query("INSERT INTO record_revisions (company_id, collection, record_key, revision, body, written_by) VALUES ($1,$2,$3,$4,$5,$6)", [this.companyId, collection, key, revision, JSON.stringify(body), actor]);
+    return { revision };
   }
 
   async get(collection: string, key: string): Promise<{ body: unknown; revision: number } | undefined> {
@@ -68,6 +99,76 @@ export class RecordStore {
   async history(collection: string, key: string): Promise<Array<{ revision: number; body: unknown; written_by: string }>> {
     const r = await this.pool.query("SELECT revision, body, written_by FROM record_revisions WHERE company_id=$1 AND collection=$2 AND record_key=$3 ORDER BY revision", [this.companyId, collection, key]);
     return r.rows;
+  }
+
+  /** Conflict branches of one record (or draft) that nobody has applied or discarded yet. */
+  async openConflicts(collection: string, key: string) {
+    const r = await this.pool.query(
+      `SELECT c.id, c.base_revision, c.current_revision, c.body, c.written_by, c.written_at FROM record_conflicts c
+        LEFT JOIN record_conflict_resolutions r ON r.conflict_id = c.id
+        WHERE c.company_id=$1 AND c.collection=$2 AND c.record_key=$3 AND r.conflict_id IS NULL ORDER BY c.written_at`,
+      [this.companyId, collection, key],
+    );
+    return r.rows.map((x) => ({ conflictId: x.id, baseRevision: x.base_revision, currentRevision: x.current_revision, body: x.body, writtenBy: x.written_by, writtenAt: (x.written_at as Date).toISOString() }));
+  }
+
+  /** Apply a record conflict branch as the next revision (against the revision the resolver has seen)
+   *  or discard it. Either way the branch and the decision stay on record. */
+  async resolveConflict(collection: string, key: string, conflictId: string, resolution: "applied" | "discarded", actor: string, baseRevision: number): Promise<PutResult | { discarded: true }> {
+    return tx(this.pool, async (c) => {
+      const row = await c.query(
+        "SELECT body FROM record_conflicts WHERE id=$1 AND company_id=$2 AND collection=$3 AND record_key=$4",
+        [conflictId, this.companyId, collection, key],
+      );
+      if (!row.rowCount) throw new StoreError("unknown_conflict", "No such conflict for this record.");
+      const done = await c.query("SELECT 1 FROM record_conflict_resolutions WHERE conflict_id=$1 FOR UPDATE", [conflictId]);
+      if (done.rowCount) throw new StoreError("already_resolved", "This conflict has already been resolved.");
+      if (resolution === "discarded") {
+        await c.query("INSERT INTO record_conflict_resolutions (conflict_id, company_id, resolution, resolved_by) VALUES ($1,$2,'discarded',$3)", [conflictId, this.companyId, actor]);
+        return { discarded: true as const };
+      }
+      const written = collection === DRAFTS ? await writeDraft(c, this.companyId, key, row.rows[0].body, actor, baseRevision) : await this.write(c, collection, key, row.rows[0].body, actor, baseRevision);
+      if ("conflict" in written) throw new StoreError("stale_base", "The record changed again; read it and resolve against the latest revision.");
+      await c.query("INSERT INTO record_conflict_resolutions (conflict_id, company_id, resolution, revision, resolved_by) VALUES ($1,$2,'applied',$3,$4)", [conflictId, this.companyId, written.revision, actor]);
+      return written;
+    });
+  }
+}
+
+/** Draft key `<formulationId>/<ownerId>`; only the owner may write it. */
+async function writeDraft(c: PoolClient, companyId: string, key: string, body: unknown, actor: string, baseRevision: number, shared?: boolean): Promise<PutResult> {
+  const slash = key.lastIndexOf("/");
+  const [formulationId, ownerId] = [key.slice(0, slash), key.slice(slash + 1)];
+  if (ownerId !== actor) throw new StoreError("not_your_draft", "Only the author of a draft can change it.");
+  const cur = await c.query("SELECT revision, shared, body FROM formulation_drafts WHERE company_id=$1 AND formulation_id=$2 AND owner_id=$3 FOR UPDATE", [companyId, formulationId, ownerId]);
+  const current = cur.rowCount ? (cur.rows[0].revision as number) : 0;
+  if (baseRevision !== current) return keepConflict(c, companyId, DRAFTS, key, baseRevision, current, body, cur.rows[0]?.body ?? null, actor);
+  const isShared = shared ?? (cur.rows[0]?.shared as boolean | undefined) ?? false;
+  const revision = current + 1;
+  await c.query(
+    `INSERT INTO formulation_drafts (company_id, formulation_id, owner_id, revision, shared, body) VALUES ($1,$2,$3,$4,$5,$6)
+     ON CONFLICT (company_id, formulation_id, owner_id) DO UPDATE SET revision=EXCLUDED.revision, shared=EXCLUDED.shared, body=EXCLUDED.body, updated_at=clock_timestamp()`,
+    [companyId, formulationId, ownerId, revision, isShared, JSON.stringify(body)],
+  );
+  await c.query("INSERT INTO formulation_draft_revisions (company_id, formulation_id, owner_id, revision, shared, body) VALUES ($1,$2,$3,$4,$5,$6)", [companyId, formulationId, ownerId, revision, isShared, JSON.stringify(body)]);
+  return { revision };
+}
+
+/** ECO-02.007 — per-person formulation drafts. */
+export class DraftStore {
+  constructor(private readonly pool: Pool, private readonly companyId: string) {}
+
+  /** The caller's own draft and the drafts others have shared; never another person's private draft. */
+  async visible(formulationId: string, userId: string) {
+    const r = await this.pool.query(
+      "SELECT owner_id, revision, shared, body, updated_at FROM formulation_drafts WHERE company_id=$1 AND formulation_id=$2 AND (owner_id=$3 OR shared) ORDER BY owner_id",
+      [this.companyId, formulationId, userId],
+    );
+    return r.rows.map((x) => ({ ownerId: x.owner_id, revision: x.revision, shared: x.shared, body: x.body, updatedAt: (x.updated_at as Date).toISOString(), mine: x.owner_id === userId }));
+  }
+
+  async putMine(formulationId: string, userId: string, body: unknown, baseRevision: number, shared?: boolean): Promise<PutResult> {
+    return tx(this.pool, (c) => writeDraft(c, this.companyId, `${formulationId}/${userId}`, body, userId, baseRevision, shared));
   }
 }
 

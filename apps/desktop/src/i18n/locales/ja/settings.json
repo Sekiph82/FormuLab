@@ -499,10 +499,11 @@
     "state": {
       "pending": "待機中",
       "sent": "送信済み",
-      "rejected": "サーバーが拒否"
+      "rejected": "サーバーが拒否",
+      "conflict": "編集の競合 — 確認のため保持"
     },
     "attempts_other": "{{count}} 回試行",
-    "flushResult": "送信 {{sent}}、拒否 {{rejected}}、再試行予定 {{retrying}}。"
+    "flushResult": "送信 {{sent}}、拒否 {{rejected}}、競合 {{conflicts}}、再試行予定 {{retrying}}。"
   },
   "twoStep": {
     "title": "2段階認証",

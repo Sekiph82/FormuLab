@@ -499,11 +499,12 @@
     "state": {
       "pending": "waiting",
       "sent": "sent",
-      "rejected": "refused by the server"
+      "rejected": "refused by the server",
+      "conflict": "edit conflict — kept for review"
     },
     "attempts_one": "{{count}} attempt",
     "attempts_other": "{{count}} attempts",
-    "flushResult": "Sent {{sent}}, refused {{rejected}}, will retry {{retrying}}."
+    "flushResult": "Sent {{sent}}, refused {{rejected}}, conflicts {{conflicts}}, will retry {{retrying}}."
   },
   "twoStep": {
     "title": "Two-step verification",
