@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { CheckCircle2, FileText, FlaskConical, GitCompare, Package, Scale, ShieldAlert, TestTube2, Wallet } from "lucide-react";
+import { CheckCircle2, ClipboardList, FileText, FlaskConical, GitCompare, Package, Scale, ShieldAlert, TestTube2, Wallet } from "lucide-react";
 import { effectiveStatus, STAGE_ADVANCE_NEXT, type AuditEvent, type CostSnapshot, type Formulation, type FormulationVersion, type PackagingBom, type StageAdvanceStatus } from "@formulab/shared";
 import { FormulaBuilder } from "@/components/formula/FormulaBuilder";
 import { VersionCompare } from "@/components/formula/VersionCompare";
 import { CostPanel } from "@/components/formula/CostPanel";
 import { CompatibilityPanel } from "@/components/formula/CompatibilityPanel";
 import { SafetyPanel } from "@/components/formula/SafetyPanel";
+import { ProcessParametersPanel } from "@/components/formula/ProcessParametersPanel";
+import { ScaleUpCheckCard } from "@/components/formula/ScaleUpCheckCard";
 import { SubstitutionDialog } from "@/components/formula/SubstitutionPanel";
 import { ExportMenu } from "@/components/formula/ExportMenu";
 import { SaveVersionDialog } from "@/components/formula/SaveVersionDialog";
@@ -16,13 +18,14 @@ import { useProjectParam } from "@/hooks/useProjectParam";
 import { ProjectPicker } from "@/components/workspace/ProjectContextBar";
 import { cn } from "@/lib/cn";
 
-type Tab = "builder" | "versions" | "cost" | "compatibility" | "safety" | "packaging";
+type Tab = "builder" | "versions" | "cost" | "compatibility" | "safety" | "process" | "packaging";
 const TAB_LABEL_KEY = {
   builder: "builder.tabBuilder",
   versions: "builder.tabVersions",
   cost: "builder.tabCost",
   compatibility: "builder.tabCompatibility",
   safety: "builder.tabSafety",
+  process: "builder.tabProcess",
   packaging: "builder.tabPackaging",
 } as const satisfies Record<Tab, string>;
 const TABS: { key: Tab; icon: React.ReactNode }[] = [
@@ -31,6 +34,7 @@ const TABS: { key: Tab; icon: React.ReactNode }[] = [
   { key: "cost", icon: <Wallet size={13} /> },
   { key: "compatibility", icon: <FlaskConical size={13} /> },
   { key: "safety", icon: <ShieldAlert size={13} /> },
+  { key: "process", icon: <ClipboardList size={13} /> },
   { key: "packaging", icon: <Package size={13} /> },
 ];
 
@@ -185,6 +189,12 @@ export function FormulationPage() {
           <CostPanel formulation={active} versionId={ws.baseVersion?.id} lines={draft.value.lines} batchKg={draft.value.basisBatchKg} unsavedChanges={ws.dirty} />
         )}
 
+        {tab === "process" && (
+          <div className="h-full overflow-auto">
+            <ScaleUpCheckCard formulaCode={active.code} formulaVersion={ws.baseVersion?.versionNumber} />
+            <ProcessParametersPanel formulaCode={active.code} formulaVersion={ws.baseVersion?.versionNumber} />
+          </div>
+        )}
         {tab === "packaging" && <PackagingSummaryTab targetSkuCodes={active.targetSkuCodes} packagingBoms={ws.packagingBoms} />}
       </div>
 

@@ -6,11 +6,11 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 ## Project Status
 
-- Current Milestone: ECO-01
-- Current Sprint: ECO-01-S01
-- Current Task: ECO-01.021 — ECO-01 closure: regression, real UI checks of signed-in screens with an administrator-created QA identity, release build and push
+- Current Milestone: ECO-02
+- Current Sprint: ECO-02-S01
+- Current Task: ECO-02.001 — Server architecture, logical data ownership and pinned dependencies (no runtime pip installs; reproducible build)
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-02.001 — Server architecture, logical data ownership and pinned dependencies (no runtime pip installs; reproducible build)
+- Next Task: ECO-02.002 — Headless job runner around the existing engines: queue, progress, cancellation, versioned results, runs with every desktop off
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 239
-- Remaining Tasks: 22
-- Completion: 91.6%
+- Completed Tasks: 240
+- Remaining Tasks: 21
+- Completion: 92.0%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -437,11 +437,11 @@ Owner mandate (2026-11-30): `docs/ecosystem/POVU_CLAUDE_EXECUTION_HANDOFF.md` (F
 - [x] ECO-01.018 — Engineering scale-up checks against explicit equipment constraints (fixtures until ERP equipment data exists)
 - [x] ECO-01.019 — Regulatory change records that flag affected rules and formulation versions for re-verification
 - [!] ECO-01.020 — Licensed full-text (Elsevier/ScienceDirect) adapter — BLOCKED: no institutional entitlement exists; open-access research stays available
-- [~] ECO-01.021 — ECO-01 closure: regression, real UI checks of signed-in screens with an administrator-created QA identity, release build and push
+- [x] ECO-01.021 — ECO-01 closure: regression, real UI checks of signed-in screens with an administrator-created QA identity, release build and push
 
 ## Sprint ECO-02-S01 — FormuLab Server and multi-user operation (FL-SERVER)
 Company-hosted specialist service and central store reusing the existing headless engines (Python `run_cli.py`, PuLP optimizer, UI-independent `packages/shared` engines). No shared writable folders, no duplicate engines, no runtime dependency installs.
-- [ ] ECO-02.001 — Server architecture, logical data ownership and pinned dependencies (no runtime pip installs; reproducible build)
+- [~] ECO-02.001 — Server architecture, logical data ownership and pinned dependencies (no runtime pip installs; reproducible build)
 - [ ] ECO-02.002 — Headless job runner around the existing engines: queue, progress, cancellation, versioned results, runs with every desktop off
 - [ ] ECO-02.003 — Central database for formulations, versions, laboratory, samples, ELN, stability and regulatory records with migrations
 - [ ] ECO-02.004 — Secure server API: bearer authentication, server-enforced roles, company scope, access log

@@ -26,7 +26,7 @@ export function ScaleUpCheckCard({ formulaCode, formulaVersion }: { formulaCode:
   const tone = { blocking: "text-error", warning: "text-warn", gap: "text-muted" } as const;
 
   return (
-    <section className="mx-4 mb-4 rounded-card border border-border px-3 py-2.5" data-testid="scale-up-check">
+    <section className="mx-4 mt-3 rounded-card border border-border px-3 py-2.5" data-testid="scale-up-check">
       <h3 className="text-[12px] font-medium text-text">{t("scaleUp.title")}</h3>
       <p className="text-[11px] text-warn">{t("scaleUp.fixtureNotice")}</p>
       <div className="mt-2 flex flex-wrap items-end gap-3 text-[11px] text-muted">

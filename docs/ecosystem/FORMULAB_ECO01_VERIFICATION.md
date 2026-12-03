@@ -30,3 +30,18 @@ Specialist gaps (GHS, SDS, IFRA, patents, samples, ELN, efficacy, scale-up, regu
 | ECO-01.017 Efficacy and challenge templates | Absent before. `engine/efficacyTemplates.ts` defines eight templates (preservative challenge, bactericidal, fungicidal/yeasticidal, virucidal, stain removal, odour control, HRIPT, ready biodegradability) linked to the claim categories they can substantiate. Templates name the method standard only and ship no acceptance criteria; a definition created from one (Laboratory → Tests → Add from template) starts unverified with an attachment required. The claim detail shows suggested substantiation tests. Accredited execution stays external. |
 | ECO-01.018 Scale-up checks | Absent before (scale-up was linear batch scaling only). `engine/scaleUpCheck.ts` checks a version's recorded process steps (`process_parameters`) and batch volume against a production line's equipment limits: vessel working volume, temperature and mixing-speed ranges, required equipment types. Missing density or limits are gaps, never assumed. Equipment is ERP master data and the contract has no equipment message yet, so the check runs on labelled fixture lines (Formula → Process); **live acceptance depends on ERP equipment data.** |
 | ECO-01.019 Regulatory change tracking | Absent before (rules had revision history but no record of external changes or their impact). Regulatory → Regulatory changes records a change with its required source, affected rules and CAS numbers (`regulatory_changes`). `engine/regulatoryChange.ts` flags each affected rule and each version that was approved against an affected rule (from the frozen approval snapshot) or contains an affected substance. A flag stays open until someone with regulatory `verify` records an outcome (`regulatory_reverifications`, backend-stamped, must name a recorded change). FormuLab does not interpret legal text. |
+
+## ECO-01 closure (ECO-01.021, 2026-12-03)
+
+| Check | Result |
+|---|---|
+| Shared tests (`packages/shared`) | 196 files, 2780 tests passed |
+| Desktop tests (`apps/desktop`) | 216 files, 1996 tests passed (after the Process-tab fix; the later card-order fix passed its 7 affected tests) |
+| Rust (`cargo test --release --lib`) | 440 passed. One `connector_sqlite` test failed once and passed on rerun alone and in the full rerun — flaky, noted for follow-up |
+| Python pipeline (`runtime/pipeline`, pytest) | 422 passed, 17 skipped |
+| Release build | `pnpm tauri build`: MSI and NSIS installers produced (FormuLab 0.4.0) |
+| Real UI, owner's own sign-in, view only (nothing saved) | Settings → Privacy two-step card; Laboratory → Samples, Lab notebook, Tests (efficacy templates); Regulatory → Regulatory changes; Formula → Safety (GHS card, 16-section SDS draft); Formula → Process (scale-up check reports missing density and steps, never guesses) |
+| Defect found by the UI check and fixed | The ECO-01.018 scale-up card and the process parameters only existed on the legacy `/formulas/legacy` route; the main Formulation page had no Process tab. Added the Process tab and placed the card above the process panel. |
+
+Screen capture note: computer-use screenshots return a dark frame on this machine; the window was captured with a PrintWindow script limited to the FormuLab window.
+Not covered by the UI check: Materials (CAS checks, ERP-owned notice) and Dossier patent search, which are covered by component tests only.

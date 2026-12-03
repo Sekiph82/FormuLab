@@ -525,8 +525,8 @@ export function FormulasPage() {
 
         {tab === "process" && (
           <div className="h-full overflow-auto">
-            <ProcessParametersPanel formulaCode={active.code} formulaVersion={baseVersion?.versionNumber} />
             <ScaleUpCheckCard formulaCode={active.code} formulaVersion={baseVersion?.versionNumber} />
+            <ProcessParametersPanel formulaCode={active.code} formulaVersion={baseVersion?.versionNumber} />
           </div>
         )}
 
