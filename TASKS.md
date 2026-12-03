@@ -9,13 +9,13 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 - Current Milestone: ECO-03
 - Current Sprint: ECO-03-S01
 - Current Task: ECO-03.011 — ECO-03 acceptance: ERP plus two FormuLab clients, both directions, GUI evidence
-- Current Task Status: IN_PROGRESS
+- Current Task Status: BLOCKED
 - Next Task: None
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
 - Canonical Tasks URL: https://github.com/Sekiph82/FormuLab/blob/main/TASKS.md
-- Blockers/Waits: ECO-01.020 (no licensed full-text entitlement); acceptance against the real company IdP waits on the owner providing it (ERP gate E3 is done on the ERP side; FormuLab builds against a mock IdP); stock and BOM are not in ERP contract v1
+- Blockers/Waits: ECO-03.011 waits on the ERP lead's joint-test environment (dev ERP URL, mock IdP, FormuLab service account, two linked synthetic users, synthetic crosswalks; requested 2026-12-03, Q-ECO-03.011-1); FormuLab side complete up to d473a1f; ECO-01.020 (no licensed full-text entitlement); acceptance against the real company IdP waits on the owner providing it (ERP gate E3 is done on the ERP side; FormuLab builds against a mock IdP); stock and BOM are not in ERP contract v1
 
 ## Progress
 
@@ -63,6 +63,7 @@ H!veAI derives metrics from the checkbox rows below. These summary numbers are h
 ## Questions for Şekip
 
 <!-- Add one line per genuine owner decision: Q-<task-id>-<sequence> | <question> | TASK: <task-id>. The dashboard answer panel reads these entries. -->
+- Q-ECO-03.011-1 | ECO-03 joint acceptance needs the ERP dev environment reachable from this computer plus, entered by you (not in chat): the mock IdP token URL and a FormuLab service account (feed.read, commands.write, artifacts.write, formula_release.import) and two synthetic ERP users linked to IdP subjects. The ERP lead will say when the gate stack is up. | TASK: ECO-03.011
 
 
 ## Owner Decisions
@@ -464,7 +465,7 @@ Consumes the ERP lead's pinned contract v1 (fmcg-erp-system `contracts/`, `docs/
 - [x] ECO-03.008 — ERP pilot feedback and PackLab approved packaging revisions (via ERP) with impact flags on stability and claims — per the ERP lead both are outside contract v1: impact flags from ERP packaging_item versions, pilot feedback and ERP decisions recorded by hand (v2 candidates)
 - [x] ECO-03.009 — Deprecate duplicate commercial editing after verified synchronized replacements
 - [x] ECO-03.010 — Enterprise installer and update, private deployment and GitHub-blocked tests
-- [~] ECO-03.011 — ECO-03 acceptance: ERP plus two FormuLab clients, both directions, GUI evidence
+- [!] ECO-03.011 — ECO-03 acceptance: ERP plus two FormuLab clients, both directions, GUI evidence
 
 ## Historical Detail & Evidence
 
