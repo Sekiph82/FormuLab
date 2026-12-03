@@ -504,7 +504,18 @@
     },
     "attempts_one": "{{count}} intento",
     "attempts_other": "{{count}} intentos",
-    "flushResult": "Enviados {{sent}}, rechazados {{rejected}}, conflictos {{conflicts}}, se reintentarán {{retrying}}."
+    "flushResult": "Enviados {{sent}}, rechazados {{rejected}}, conflictos {{conflicts}}, se reintentarán {{retrying}}.",
+    "migrate": {
+      "title": "Mover los datos de este equipo al servidor",
+      "hint": "Copia los registros y cuentas de este equipo al servidor. Compruebe primero; en este equipo no cambia nada y el servidor conserva lo que ya tiene.",
+      "check": "Comprobar",
+      "move": "Mover al servidor",
+      "undo": "Deshacer el traslado",
+      "summary": "{{create}} registros nuevos, {{unchanged}} ya en el servidor, {{conflicts}} distintos en el servidor (se mantienen allí), {{invalid}} no válidos. Cuentas: {{usersCreate}} nuevas, {{usersExisting}} ya en el servidor.",
+      "conflicts": "Distintos en el servidor, no sobrescritos: {{list}}",
+      "done": "Trasladado (lote {{id}}). Los datos de este equipo no se modificaron.",
+      "undone": "Deshecho: {{removed}} registros quitados, {{kept}} conservados porque se cambiaron después, {{users}} cuentas desactivadas."
+    }
   },
   "twoStep": {
     "title": "Verificación en dos pasos",

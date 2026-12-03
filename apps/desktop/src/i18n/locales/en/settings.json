@@ -504,7 +504,18 @@
     },
     "attempts_one": "{{count}} attempt",
     "attempts_other": "{{count}} attempts",
-    "flushResult": "Sent {{sent}}, refused {{rejected}}, conflicts {{conflicts}}, will retry {{retrying}}."
+    "flushResult": "Sent {{sent}}, refused {{rejected}}, conflicts {{conflicts}}, will retry {{retrying}}.",
+    "migrate": {
+      "title": "Move this computer's data to the server",
+      "hint": "Copies the records and accounts on this computer to the server. Check first; nothing on this computer is changed, and the server keeps anything it already has.",
+      "check": "Check",
+      "move": "Move to server",
+      "undo": "Undo the move",
+      "summary": "{{create}} new records, {{unchanged}} already on the server, {{conflicts}} different on the server (kept as they are there), {{invalid}} invalid. Accounts: {{usersCreate}} new, {{usersExisting}} already on the server.",
+      "conflicts": "Different on the server, not overwritten: {{list}}",
+      "done": "Moved (batch {{id}}). This computer's data was not changed.",
+      "undone": "Undone: {{removed}} records removed, {{kept}} kept because someone changed them since, {{users}} accounts deactivated."
+    }
   },
   "twoStep": {
     "title": "Two-step verification",

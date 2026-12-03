@@ -18,7 +18,7 @@ export class StoreError extends Error {
 
 const KNOWN = new Set<string>(MASTERDATA_COLLECTIONS);
 
-async function tx<T>(pool: Pool, fn: (c: PoolClient) => Promise<T>): Promise<T> {
+export async function tx<T>(pool: Pool, fn: (c: PoolClient) => Promise<T>): Promise<T> {
   const c = await pool.connect();
   try {
     await c.query("BEGIN");
@@ -51,6 +51,11 @@ async function keepConflict(c: PoolClient, companyId: string, collection: string
   return { conflict: { conflictId: id, baseRevision: base, currentRevision: current, current: currentBody } };
 }
 
+export async function nextFreeRevision(c: PoolClient, companyId: string, collection: string, key: string): Promise<number> {
+  const r = await c.query("SELECT COALESCE(max(revision), 0) + 1 AS n FROM record_revisions WHERE company_id=$1 AND collection=$2 AND record_key=$3", [companyId, collection, key]);
+  return r.rows[0].n as number;
+}
+
 /** Collection name under which draft conflicts are kept; key is `<formulationId>/<ownerId>`. */
 export const DRAFTS = "formulation_drafts";
 
@@ -76,7 +81,8 @@ export class RecordStore {
     if (baseRevision !== undefined && baseRevision !== current) {
       return keepConflict(c, this.companyId, collection, key, baseRevision, current, body, cur.rows[0]?.body ?? null, actor);
     }
-    const revision = current + 1;
+    // A record removed by a migration rollback keeps its history; numbering continues after it.
+    const revision = cur.rowCount ? current + 1 : (await nextFreeRevision(c, this.companyId, collection, key));
     if (cur.rowCount) {
       await c.query("UPDATE records SET revision=$4, body=$5, updated_by=$6, updated_at=now() WHERE company_id=$1 AND collection=$2 AND record_key=$3", [this.companyId, collection, key, revision, JSON.stringify(body), actor]);
     } else {

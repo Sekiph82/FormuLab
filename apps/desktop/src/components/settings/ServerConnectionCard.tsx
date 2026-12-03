@@ -4,10 +4,13 @@ import { Server } from "lucide-react";
 import {
   serverClientConfigure,
   serverClientFlush,
+  serverClientMigrate,
+  serverClientMigrationRollback,
   serverClientSignIn,
   serverClientSignOut,
   serverClientStatus,
   type FlushReport,
+  type MigrationReport,
   type ServerClientStatus,
 } from "@/lib/serverClient";
 import { isTauri } from "@/lib/tauri";
@@ -26,6 +29,7 @@ export function ServerConnectionCard() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [report, setReport] = useState<FlushReport | null>(null);
+  const [migration, setMigration] = useState<{ report: MigrationReport; batchId?: string; undone?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,6 +120,51 @@ export function ServerConnectionCard() {
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+        {status.serverUrl && status.signedIn && (
+          <div className="space-y-2 border-t border-border pt-3">
+            <p className="font-medium text-text">{t("serverClient.migrate.title")}</p>
+            <p className="text-muted">{t("serverClient.migrate.hint")}</p>
+            <div className="flex gap-2">
+              <button type="button" className={secondaryClass} disabled={busy}
+                onClick={() => void run(async () => setMigration({ report: (await serverClientMigrate(true)).report }))}>
+                {t("serverClient.migrate.check")}
+              </button>
+              <button type="button" className={buttonClass}
+                disabled={busy || !migration || migration.batchId !== undefined || migration.report.invalid.length > 0 || migration.report.create + migration.report.users.create.length === 0}
+                onClick={() => void run(async () => {
+                  const done = await serverClientMigrate(false);
+                  setMigration({ report: done.report, batchId: done.batchId });
+                })}>
+                {t("serverClient.migrate.move")}
+              </button>
+              {migration?.batchId && !migration.undone && (
+                <button type="button" className={secondaryClass} disabled={busy}
+                  onClick={() => void run(async () => {
+                    const r = await serverClientMigrationRollback(migration.batchId!);
+                    setMigration({ ...migration, undone: t("serverClient.migrate.undone", { removed: r.removed, kept: r.keptChanged.length, users: r.deactivatedUsers }) });
+                  })}>
+                  {t("serverClient.migrate.undo")}
+                </button>
+              )}
+            </div>
+            {migration && (
+              <div className="space-y-1">
+                <p className="text-text">
+                  {t("serverClient.migrate.summary", {
+                    create: migration.report.create, unchanged: migration.report.unchanged, conflicts: migration.report.conflicts.length,
+                    invalid: migration.report.invalid.length, usersCreate: migration.report.users.create.length, usersExisting: migration.report.users.existing.length,
+                  })}
+                </p>
+                {migration.report.invalid.slice(0, 10).map((i) => <p key={`${i.kind}-${i.index}`} className="text-danger">{i.reason}</p>)}
+                {migration.report.conflicts.length > 0 && (
+                  <p className="text-warning">{t("serverClient.migrate.conflicts", { list: migration.report.conflicts.slice(0, 10).map((c) => `${c.collection}/${c.key}`).join(", ") })}</p>
+                )}
+                {migration.batchId && <p className="text-success">{t("serverClient.migrate.done", { id: migration.batchId })}</p>}
+                {migration.undone && <p className="text-muted">{migration.undone}</p>}
+              </div>
+            )}
           </div>
         )}
         {report && <p className="text-muted">{t("serverClient.flushResult", { ...report })}</p>}

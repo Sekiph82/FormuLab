@@ -504,7 +504,18 @@
     },
     "attempts_one": "{{count}} deneme",
     "attempts_other": "{{count}} deneme",
-    "flushResult": "Gönderilen {{sent}}, reddedilen {{rejected}}, çakışma {{conflicts}}, yeniden denenecek {{retrying}}."
+    "flushResult": "Gönderilen {{sent}}, reddedilen {{rejected}}, çakışma {{conflicts}}, yeniden denenecek {{retrying}}.",
+    "migrate": {
+      "title": "Bu bilgisayarın verilerini sunucuya taşı",
+      "hint": "Bu bilgisayardaki kayıtları ve hesapları sunucuya kopyalar. Önce kontrol edin; bu bilgisayarda hiçbir şey değişmez ve sunucuda zaten olanlar korunur.",
+      "check": "Kontrol et",
+      "move": "Sunucuya taşı",
+      "undo": "Taşımayı geri al",
+      "summary": "{{create}} yeni kayıt, {{unchanged}} sunucuda zaten var, {{conflicts}} sunucuda farklı (oradaki haliyle bırakıldı), {{invalid}} geçersiz. Hesaplar: {{usersCreate}} yeni, {{usersExisting}} sunucuda zaten var.",
+      "conflicts": "Sunucuda farklı, üzerine yazılmadı: {{list}}",
+      "done": "Taşındı (paket {{id}}). Bu bilgisayardaki veriler değiştirilmedi.",
+      "undone": "Geri alındı: {{removed}} kayıt kaldırıldı, {{kept}} kayıt sonradan değiştirildiği için korundu, {{users}} hesap devre dışı bırakıldı."
+    }
   },
   "twoStep": {
     "title": "İki adımlı doğrulama",

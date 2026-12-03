@@ -503,7 +503,18 @@
       "conflict": "編集の競合 — 確認のため保持"
     },
     "attempts_other": "{{count}} 回試行",
-    "flushResult": "送信 {{sent}}、拒否 {{rejected}}、競合 {{conflicts}}、再試行予定 {{retrying}}。"
+    "flushResult": "送信 {{sent}}、拒否 {{rejected}}、競合 {{conflicts}}、再試行予定 {{retrying}}。",
+    "migrate": {
+      "title": "このコンピューターのデータをサーバーへ移行",
+      "hint": "このコンピューターの記録とアカウントをサーバーにコピーします。先に確認してください。このコンピューター上は何も変わらず、サーバーに既にあるものは保持されます。",
+      "check": "確認",
+      "move": "サーバーへ移行",
+      "undo": "移行を取り消す",
+      "summary": "新規 {{create}} 件、サーバーに既存 {{unchanged}} 件、サーバー側と異なる {{conflicts}} 件（サーバー側を保持）、無効 {{invalid}} 件。アカウント: 新規 {{usersCreate}}、既存 {{usersExisting}}。",
+      "conflicts": "サーバー側と異なるため上書きしません: {{list}}",
+      "done": "移行しました（バッチ {{id}}）。このコンピューターのデータは変更されていません。",
+      "undone": "取り消しました: {{removed}} 件を削除、その後変更された {{kept}} 件は保持、{{users}} 件のアカウントを無効化。"
+    }
   },
   "twoStep": {
     "title": "2段階認証",

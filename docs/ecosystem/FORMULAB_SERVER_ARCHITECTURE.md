@@ -163,6 +163,31 @@ Implemented in ECO-02.004 (`apps/server/src/auth/`, migration `002_auth.sql`):
 - Job progress lines are now written strictly in the order the engine reports them (a race between
   concurrent progress writes was found by the PostgreSQL queue test and fixed in the runner).
 
+## 4c. Moving a workstation's data to the server (ECO-02.008)
+
+Settings → General → FormuLab Server → "Move this computer's data to the server" (administrator on
+both sides). The desktop reads every `data/master/*.json` collection and the `identity.db` accounts and
+sends them in one batch to `POST /v1/migration/import` (`apps/server/src/db/importer.ts`).
+
+- Non-destructive on the desktop: local files and accounts are only read.
+- Non-destructive on the server: a batch only adds what the server lacks. A record that is already there
+  is `unchanged` when identical and a reported `conflict` when different; it is never overwritten.
+  Existing usernames are never touched.
+- Validation first: "Check" is a dry run that reports counts per collection, conflicts and invalid items
+  (unknown collection, a record without `code`/`id` — the desktop's own key rule —, duplicate keys,
+  unknown roles, a password hash that is not argon2id PHC). A batch with any invalid item is refused as a
+  whole; a valid one is written in one transaction.
+- Accounts move with their existing argon2id hashes, so people keep their passwords (verified with a
+  hash written by the desktop's Rust code). Two-step verification seeds stay in the workstation's OS
+  credential store and are not moved; people turn it on again on the server when it supports it.
+- Every imported revision records its batch (`record_revisions.migration_batch`); batches and their
+  items are kept (`migration_batches`, append-only `migration_batch_items`).
+- Rollback (`POST /v1/migration/batches/:id/rollback`, "Undo the move"): removes the batch's records
+  from the current state only where nobody has written since (a later revision is someone's work and is
+  kept, listed as `keptChanged`), deactivates the accounts the batch created and ends their sessions.
+  History rows stay; a later import continues the revision numbering. Append-only collections allow
+  this removal only for the batch being rolled back, inside its own transaction (database trigger).
+
 ## 5. Dependency and build policy
 
 - **No runtime package installation.** The server never runs `pip`, `uv pip` or `ensurepip`. Python

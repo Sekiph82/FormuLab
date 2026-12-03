@@ -504,7 +504,18 @@
     },
     "attempts_one": "{{count}} Versuch",
     "attempts_other": "{{count}} Versuche",
-    "flushResult": "Gesendet {{sent}}, abgelehnt {{rejected}}, Konflikte {{conflicts}}, erneuter Versuch {{retrying}}."
+    "flushResult": "Gesendet {{sent}}, abgelehnt {{rejected}}, Konflikte {{conflicts}}, erneuter Versuch {{retrying}}.",
+    "migrate": {
+      "title": "Daten dieses Computers auf den Server übertragen",
+      "hint": "Kopiert die Datensätze und Konten dieses Computers auf den Server. Zuerst prüfen; auf diesem Computer ändert sich nichts, und der Server behält, was er schon hat.",
+      "check": "Prüfen",
+      "move": "Auf den Server übertragen",
+      "undo": "Übertragung rückgängig machen",
+      "summary": "{{create}} neue Datensätze, {{unchanged}} bereits auf dem Server, {{conflicts}} auf dem Server anders (dort belassen), {{invalid}} ungültig. Konten: {{usersCreate}} neu, {{usersExisting}} bereits auf dem Server.",
+      "conflicts": "Auf dem Server anders, nicht überschrieben: {{list}}",
+      "done": "Übertragen (Paket {{id}}). Die Daten dieses Computers wurden nicht geändert.",
+      "undone": "Rückgängig: {{removed}} Datensätze entfernt, {{kept}} behalten, weil sie seitdem geändert wurden, {{users}} Konten deaktiviert."
+    }
   },
   "twoStep": {
     "title": "Bestätigung in zwei Schritten",

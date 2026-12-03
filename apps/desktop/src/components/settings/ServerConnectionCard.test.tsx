@@ -8,6 +8,8 @@ const bridge = {
   configure: vi.fn<(url: string | null) => Promise<ServerClientStatus>>(),
   signIn: vi.fn<(u: string, p: string) => Promise<ServerClientStatus>>(),
   flush: vi.fn(),
+  migrate: vi.fn(),
+  rollback: vi.fn(),
 };
 
 vi.mock("@/lib/tauri", () => ({ isTauri: true }));
@@ -17,6 +19,8 @@ vi.mock("@/lib/serverClient", () => ({
   serverClientSignIn: (u: string, p: string) => bridge.signIn(u, p),
   serverClientSignOut: vi.fn(),
   serverClientFlush: () => bridge.flush(),
+  serverClientMigrate: (dryRun: boolean) => bridge.migrate(dryRun),
+  serverClientMigrationRollback: (id: string) => bridge.rollback(id),
 }));
 
 import { ServerConnectionCard } from "./ServerConnectionCard";
@@ -62,5 +66,34 @@ describe("ServerConnectionCard (ECO-02.006)", () => {
     expect(screen.getByText(/2 attempts/)).toBeInTheDocument();
     expect(screen.getByText(/sign-in has ended/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("button", { name: "Send now" })).toBeDisabled());
+  });
+
+  it("checks before moving local data, then moves and can undo (ECO-02.008)", async () => {
+    bridge.status.mockResolvedValue({ ...base, serverUrl: "https://fl.example.com", user, signedIn: true });
+    const report = { create: 2, unchanged: 1, conflicts: [{ collection: "materials", key: "M-3" }], invalid: [], byCollection: {}, users: { create: ["lab1"], existing: [] } };
+    bridge.migrate.mockImplementation(async (dryRun: boolean) => (dryRun ? { dryRun, report } : { dryRun, report, batchId: "11111111-2222-4333-8444-555555555555" }));
+    bridge.rollback.mockResolvedValue({ removed: 2, keptChanged: [], deactivatedUsers: 1 });
+    render(<ServerConnectionCard />);
+    const move = await screen.findByRole("button", { name: "Move to server" });
+    expect(move).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(bridge.migrate).toHaveBeenCalledWith(true);
+    expect(await screen.findByText(/2 new records, 1 already on the server, 1 different/)).toBeInTheDocument();
+    expect(screen.getByText(/not overwritten: materials\/M-3/)).toBeInTheDocument();
+    await userEvent.click(move);
+    expect(bridge.migrate).toHaveBeenLastCalledWith(false);
+    expect(await screen.findByText(/This computer's data was not changed/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Undo the move" }));
+    expect(bridge.rollback).toHaveBeenCalledWith("11111111-2222-4333-8444-555555555555");
+    expect(await screen.findByText(/Undone: 2 records removed, 0 kept/)).toBeInTheDocument();
+  });
+
+  it("does not offer to move a batch the server reported as invalid", async () => {
+    bridge.status.mockResolvedValue({ ...base, serverUrl: "https://fl.example.com", user, signedIn: true });
+    bridge.migrate.mockResolvedValue({ dryRun: true, report: { create: 1, unchanged: 0, conflicts: [], invalid: [{ index: 0, kind: "record", reason: "a materials record has no code or id" }], byCollection: {}, users: { create: [], existing: [] } } });
+    render(<ServerConnectionCard />);
+    await userEvent.click(await screen.findByRole("button", { name: "Check" }));
+    expect(await screen.findByText("a materials record has no code or id")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Move to server" })).toBeDisabled();
   });
 });

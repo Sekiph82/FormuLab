@@ -14,9 +14,12 @@ import { IdempotencyConflict, type JobStore } from "./jobs/store";
 import type { JobRunner } from "./jobs/runner";
 import { AuthError, type AuthService, type ServerUser } from "./auth/service";
 import { DRAFTS, StoreError, type DraftStore, type RecordStore } from "./db/stores";
+import type { Importer, ImportInput } from "./db/importer";
 
 export const SERVER_VERSION = "0.1.0";
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
+/** A desktop's whole local store arrives in one migration batch. */
+const MAX_IMPORT_BYTES = 512 * 1024 * 1024;
 
 /** Which role-matrix permission each job kind needs. */
 export const JOB_PERMISSIONS: Record<string, { area: string; capability: string }> = {
@@ -26,7 +29,7 @@ export const JOB_PERMISSIONS: Record<string, { area: string; capability: string 
   "check.ghs": { area: "formulation", capability: "view" },
 };
 const STORE_ERROR_STATUS: Record<string, number> = {
-  append_only: 409, already_resolved: 409, stale_base: 409, unknown_conflict: 404, unknown_collection: 404, not_your_draft: 403,
+  append_only: 409, already_resolved: 409, already_rolled_back: 409, unknown_batch: 404, stale_base: 409, unknown_conflict: 404, unknown_collection: 404, not_your_draft: 403,
 };
 /** A registered job kind with no mapped permission is administrator-only, never open. */
 const ADMIN_ONLY = { area: "systemAdministration", capability: "administer" };
@@ -39,6 +42,7 @@ export interface ServerConfig {
   jobs?: { storeFor: (companyId?: string) => JobStore; runner: JobRunner };
   records?: (companyId: string) => RecordStore;
   drafts?: (companyId: string) => DraftStore;
+  importer?: (companyId: string) => Importer;
 }
 
 /** SHA-256 of the pinned Python lock, so a running server states exactly which dependency set it uses. */
@@ -57,12 +61,12 @@ class HttpError extends Error {
   }
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
+async function readJson(req: IncomingMessage, maxBytes = MAX_BODY_BYTES): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, "body_too_large", "Request body is too large.");
+    if (size > maxBytes) throw new HttpError(413, "body_too_large", "Request body is too large.");
     chunks.push(chunk as Buffer);
   }
   try {
@@ -243,6 +247,23 @@ export function createApp(config: ServerConfig = {}): Server {
           return "conflict" in out ? send(409, { error: { code: "edit_conflict", message: "This draft changed on another device; your version was kept as a conflict branch.", ...out.conflict } }) : send(200, out);
         }
       }
+      const mig = url.pathname.match(/^\/v1\/migration\/(import|batches)(?:\/([0-9a-f-]{36})\/rollback)?$/);
+      if (config.importer && user && mig) {
+        // Moving a workstation's data into the central store is an administrator's job.
+        if (!allowed("systemAdministration", "administer")) return deny(403, "forbidden", "Only an administrator can migrate data.");
+        const importer = config.importer(user.companyId);
+        if (mig[1] === "batches" && !mig[2] && req.method === "GET") return send(200, await importer.batches());
+        if (mig[1] === "batches" && mig[2] && req.method === "POST") return send(200, await importer.rollback(mig[2], user.id));
+        if (mig[1] === "import" && req.method === "POST") {
+          const body = (await readJson(req, MAX_IMPORT_BYTES)) as ImportInput & { dryRun?: unknown };
+          if (!body || !Array.isArray(body.records) || (body.users !== undefined && !Array.isArray(body.users))) {
+            throw new HttpError(400, "invalid_batch", "Send records[] (and optionally users[]).");
+          }
+          if (body.dryRun !== false) return send(200, { dryRun: true, report: await importer.dryRun(body) });
+          return send(200, { dryRun: false, ...(await importer.commit(body, user.id)) });
+        }
+      }
+
       deny(404, "not_found", "No such route.");
     } catch (e) {
       if (e instanceof HttpError) return deny(e.status, e.code, e.message);

@@ -508,6 +508,11 @@ const COLLECTIONS: [(&str, bool); 117] = [
     ("connector_connections", false),
 ];
 
+/// ECO-02.008: every local collection, read-only, for moving to FormuLab Server. Nothing is changed.
+pub(crate) fn read_all_collections(app: &AppHandle) -> Result<Vec<(String, Vec<serde_json::Value>)>, String> {
+    COLLECTIONS.iter().map(|(name, _)| Ok((name.to_string(), read_array(&collection_path(app, name)?)?))).collect()
+}
+
 /// Every allow-listed collection name and whether it is append-only — the
 /// single source of truth `migration.rs`'s plan computation reads from,
 /// rather than a second, hand-copied list that could drift from this one.

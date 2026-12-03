@@ -67,3 +67,18 @@ export function serverClientSubmitJob(kind: string, input: unknown) {
  *  the server keeps your version as a conflict branch and the item ends as `conflict`. */
 export const serverClientQueueRecord = (collection: string, key: string, body: unknown, baseRevision: number) =>
   call<ServerClientStatus>("server_client_queue_record", { collection, key, body, baseRevision });
+
+export interface MigrationReport {
+  create: number;
+  unchanged: number;
+  conflicts: Array<{ collection: string; key: string }>;
+  invalid: Array<{ index: number; kind: "record" | "user"; reason: string }>;
+  byCollection: Record<string, number>;
+  users: { create: string[]; existing: string[] };
+}
+
+/** ECO-02.008: report (dryRun) or move this computer's records and accounts to the server. Local data is never changed. */
+export const serverClientMigrate = (dryRun: boolean) =>
+  call<{ dryRun: boolean; report: MigrationReport; batchId?: string }>("server_client_migrate", { dryRun });
+export const serverClientMigrationRollback = (batchId: string) =>
+  call<{ removed: number; keptChanged: Array<{ collection: string; key: string }>; deactivatedUsers: number }>("server_client_migration_rollback", { batchId });

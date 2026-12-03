@@ -274,9 +274,9 @@ pub(crate) struct Session<'a> {
     pub client_version: &'a str,
 }
 
-fn http() -> Result<reqwest::blocking::Client, String> {
+fn http(timeout: Duration) -> Result<reqwest::blocking::Client, String> {
     reqwest::blocking::Client::builder()
-        .timeout(HTTP_TIMEOUT)
+        .timeout(timeout)
         .redirect(reqwest::redirect::Policy::none())
         .user_agent("FormuLab")
         .build()
@@ -284,7 +284,11 @@ fn http() -> Result<reqwest::blocking::Client, String> {
 }
 
 fn send(s: &Session, method: reqwest::Method, path: &str, body: Option<&str>, idempotency_key: Option<&str>) -> Outcome {
-    let client = match http() {
+    send_timeout(s, method, path, body, idempotency_key, HTTP_TIMEOUT)
+}
+
+fn send_timeout(s: &Session, method: reqwest::Method, path: &str, body: Option<&str>, idempotency_key: Option<&str>, timeout: Duration) -> Outcome {
+    let client = match http(timeout) {
         Ok(c) => c,
         Err(e) => return Outcome::Retry(e),
     };
@@ -555,6 +559,72 @@ pub async fn server_client_submit_job(app: AppHandle, token: String, kind: Strin
     .await
 }
 
+/// Local accounts as the migration sends them: the argon2id hash moves, never a password.
+pub(crate) fn local_accounts(conn: &Connection) -> Result<Vec<Value>, String> {
+    let mut st = conn.prepare("SELECT username, display_name, role, password_hash, status FROM users ORDER BY username").map_err(|e| e.to_string())?;
+    let rows = st
+        .query_map([], |r| {
+            let status: String = r.get(4)?;
+            Ok(serde_json::json!({
+                "username": r.get::<_, String>(0)?, "displayName": r.get::<_, String>(1)?, "role": r.get::<_, String>(2)?,
+                "passwordHash": r.get::<_, String>(3)?, "active": status == "active",
+            }))
+        })
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+}
+
+pub(crate) fn import_body(collections: Vec<(String, Vec<Value>)>, users: Vec<Value>, device: &str, dry_run: bool) -> Value {
+    let records: Vec<Value> = collections
+        .into_iter()
+        .flat_map(|(collection, rows)| rows.into_iter().map(move |body| serde_json::json!({ "collection": collection, "body": body })))
+        .collect();
+    serde_json::json!({ "dryRun": dry_run, "sourceDevice": device, "records": records, "users": users })
+}
+
+fn admin_call(app: &AppHandle, method: reqwest::Method, path: &str, body: Option<&str>) -> Result<Value, String> {
+    let conn = db(app)?;
+    let url = get_cfg(&conn, "server_url")?.ok_or("Set the server address first.")?;
+    let t = bearer_token(&conn)?.ok_or("Sign in to the server first.")?;
+    let device = device_id(&conn)?;
+    let version = client_version(app);
+    let s = Session { base_url: &url, token: Some(&t), device_id: &device, client_version: &version };
+    match send_timeout(&s, method, path, body, None, Duration::from_secs(600)) {
+        Outcome::Accepted(v) => Ok(v),
+        Outcome::SignInRequired => {
+            forget_token(&conn)?;
+            Err("The server sign-in has expired. Sign in again.".into())
+        }
+        Outcome::Retry(why) => Err(format!("The server could not complete this: {why}.")),
+        Outcome::Rejected(why) => Err(why),
+        Outcome::Conflict(_) => Err("The server reported an unexpected edit conflict.".into()),
+    }
+}
+
+/// ECO-02.008: send this computer's records and accounts to the server. `dry_run` only reports. The
+/// local data is read, never changed; the server adds only what it does not have.
+#[tauri::command]
+pub async fn server_client_migrate(app: AppHandle, token: String, dry_run: bool) -> Result<Value, String> {
+    crate::authz::authorize_app(&app, &token, "systemAdministration", "administer")?;
+    blocking(move || {
+        let collections = crate::masterdata::read_all_collections(&app)?;
+        let users = local_accounts(&crate::identity::open_identity_db(&app)?)?;
+        let device = device_id(&db(&app)?)?;
+        let body = import_body(collections, users, &device, dry_run).to_string();
+        admin_call(&app, reqwest::Method::POST, "/v1/migration/import", Some(&body))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn server_client_migration_rollback(app: AppHandle, token: String, batch_id: String) -> Result<Value, String> {
+    crate::authz::authorize_app(&app, &token, "systemAdministration", "administer")?;
+    if batch_id.len() != 36 || !batch_id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+        return Err("Unknown migration batch.".into());
+    }
+    blocking(move || admin_call(&app, reqwest::Method::POST, &format!("/v1/migration/batches/{batch_id}/rollback"), None)).await
+}
+
 /// Queue a record write against the revision the user edited and try to send it at once.
 #[tauri::command]
 pub async fn server_client_queue_record(app: AppHandle, token: String, collection: String, key: String, body: Value, base_revision: i64) -> Result<ClientStatus, String> {
@@ -716,6 +786,22 @@ mod tests {
         let branch = items.iter().find(|i| i.id == second.id).unwrap();
         assert_eq!(branch.state, "conflict");
         assert_eq!(branch.response.as_ref().unwrap()["current"]["name"], "first");
+
+        // Migration: dry run, commit, rollback — the server keeps its own newer record.
+        let batch = import_body(
+            vec![("materials".into(), vec![serde_json::json!({ "code": "M-J", "name": "desktop" }), serde_json::json!({ "code": "M-K" })])],
+            vec![serde_json::json!({ "username": "lab-j", "displayName": "Lab J", "role": "quality", "passwordHash": "$argon2id$v=19$m=19456,t=2,p=1$lxYDms5xY6ySkkLD2pElQQ$+CTHBxvw07bSrolPnOVVqQ6owYqqQnWYhrwoGSn1r4g", "active": true })],
+            "dev_joint",
+            true,
+        );
+        let Outcome::Accepted(dry) = send(&s, reqwest::Method::POST, "/v1/migration/import", Some(&batch.to_string()), None) else { panic!("dry run") };
+        assert_eq!((dry["report"]["create"].as_i64(), dry["report"]["conflicts"][0]["key"].as_str()), (Some(1), Some("M-J")));
+        let mut commit = batch.clone();
+        commit["dryRun"] = serde_json::json!(false);
+        let Outcome::Accepted(done) = send(&s, reqwest::Method::POST, "/v1/migration/import", Some(&commit.to_string()), None) else { panic!("commit") };
+        let batch_id = done["batchId"].as_str().unwrap().to_string();
+        let Outcome::Accepted(undone) = send(&s, reqwest::Method::POST, &format!("/v1/migration/batches/{batch_id}/rollback"), None, None) else { panic!("rollback") };
+        assert_eq!(undone, serde_json::json!({ "removed": 1, "keptChanged": [], "deactivatedUsers": 1 }));
     }
 
     #[test]
@@ -738,6 +824,22 @@ mod tests {
         assert_eq!(saved.response.unwrap()["conflictId"], "c-1");
         // A job 409 (idempotency reuse) is a refusal, not an edit conflict.
         assert!(matches!(classify(409, r#"{"error":{"code":"idempotency_conflict","message":"x"}}"#), Outcome::Rejected(_)));
+    }
+
+    #[test]
+    fn migration_sends_hashes_not_passwords_and_every_collection_record() {
+        let dir = tempdir::Dir::new();
+        let id = crate::identity::open_at(&dir.0.join("identity.db")).unwrap();
+        id.execute(
+            "INSERT INTO users (id, username, normalized_username, display_name, password_hash, role, status, created_at, updated_at) VALUES ('u1','Ana','ana','Ana','$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA','researcher','disabled','t','t')",
+            [],
+        )
+        .unwrap();
+        let users = local_accounts(&id).unwrap();
+        assert_eq!(users, vec![serde_json::json!({ "username": "Ana", "displayName": "Ana", "role": "researcher", "passwordHash": "$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA", "active": false })]);
+        let body = import_body(vec![("materials".into(), vec![serde_json::json!({ "code": "M-1" })]), ("suppliers".into(), vec![])], users, "dev_1", true);
+        assert_eq!(body["records"], serde_json::json!([{ "collection": "materials", "body": { "code": "M-1" } }]));
+        assert_eq!((body["dryRun"].as_bool(), body["sourceDevice"].as_str()), (Some(true), Some("dev_1")));
     }
 
     #[test]

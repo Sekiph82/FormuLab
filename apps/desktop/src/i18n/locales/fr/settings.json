@@ -504,7 +504,18 @@
     },
     "attempts_one": "{{count}} tentative",
     "attempts_other": "{{count}} tentatives",
-    "flushResult": "Envoyés {{sent}}, refusés {{rejected}}, conflits {{conflicts}}, nouvel essai {{retrying}}."
+    "flushResult": "Envoyés {{sent}}, refusés {{rejected}}, conflits {{conflicts}}, nouvel essai {{retrying}}.",
+    "migrate": {
+      "title": "Transférer les données de cet ordinateur vers le serveur",
+      "hint": "Copie les enregistrements et comptes de cet ordinateur vers le serveur. Vérifiez d'abord ; rien ne change sur cet ordinateur et le serveur conserve ce qu'il a déjà.",
+      "check": "Vérifier",
+      "move": "Transférer vers le serveur",
+      "undo": "Annuler le transfert",
+      "summary": "{{create}} nouveaux enregistrements, {{unchanged}} déjà sur le serveur, {{conflicts}} différents sur le serveur (laissés tels quels), {{invalid}} invalides. Comptes : {{usersCreate}} nouveaux, {{usersExisting}} déjà sur le serveur.",
+      "conflicts": "Différents sur le serveur, non écrasés : {{list}}",
+      "done": "Transféré (lot {{id}}). Les données de cet ordinateur n'ont pas été modifiées.",
+      "undone": "Annulé : {{removed}} enregistrements retirés, {{kept}} conservés car modifiés depuis, {{users}} comptes désactivés."
+    }
   },
   "twoStep": {
     "title": "Validation en deux étapes",

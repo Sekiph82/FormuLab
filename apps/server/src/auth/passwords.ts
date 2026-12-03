@@ -15,6 +15,9 @@ export function hashPassword(password: string): string {
 }
 
 /** False for a wrong password and for a malformed hash alike; never says which. */
+/** An argon2id PHC string as both the desktop (Rust) and this server write it. */
+export const isArgon2idPhc = (s: unknown): s is string => typeof s === "string" && /^\$argon2id\$v=19\$m=\d+,t=\d+,p=\d+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$/.test(s);
+
 export function verifyPassword(password: string, phc: string): boolean {
   const m = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/.exec(phc);
   if (!m) return false;
