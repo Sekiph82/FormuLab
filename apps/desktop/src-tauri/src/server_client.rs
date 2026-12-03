@@ -1271,6 +1271,39 @@ mod tests {
         assert_eq!(me("not-a-token"), Outcome::SignInRequired);
     }
 
+    /// ECO-03.011 workstation against the ERP gate stack: company sign-in (PKCE, loopback redirect) as
+    /// one person, the ERP sync status, and optionally an ERP command through this workstation's outbox.
+    /// `FORMULAB_REH_URL`, `FORMULAB_REH_HINT` (the account the "browser" picks at the IdP),
+    /// `FORMULAB_REH_DEVICE`, `FORMULAB_REH_DIR`, `FORMULAB_REH_COMMAND` (optional ERP command json), then
+    /// `cargo test --lib rehearsal_workstation -- --ignored --nocapture`. Prints one `REHEARSAL {json}` line.
+    #[test]
+    #[ignore]
+    fn rehearsal_workstation() {
+        let var = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k}"));
+        let (url, hint, device, dir) = (var("FORMULAB_REH_URL"), var("FORMULAB_REH_HINT"), var("FORMULAB_REH_DEVICE"), var("FORMULAB_REH_DIR"));
+        let anon = Session { base_url: &url, token: None, device_id: &device, client_version: "formulab/rehearsal" };
+        let Outcome::Accepted(v) = send(&anon, reqwest::Method::GET, "/v1/auth/oidc", None, None) else { panic!("oidc info") };
+        let info: OidcInfo = serde_json::from_value(v).unwrap();
+        let browser = move |u: &str| {
+            let u = format!("{u}&login_hint={hint}");
+            std::thread::spawn(move || {
+                let _ = reqwest::blocking::get(u);
+            });
+            Ok(())
+        };
+        let tokens = pkce_sign_in(&info, &browser, Duration::from_secs(30)).unwrap();
+        let s = Session { base_url: &url, token: Some(&tokens.access_token), device_id: &device, client_version: "formulab/rehearsal" };
+        let Outcome::Accepted(user) = send(&s, reqwest::Method::GET, "/v1/me", None, None) else { panic!("me") };
+        let conn = open_client_db(&std::path::Path::new(&dir).join("client.db")).unwrap();
+        let erp = read_through(&conn, &s, &[7u8; 32], "/v1/erp/status", "erp:status", now_secs()).unwrap().unwrap();
+        let mut report = FlushReport::default();
+        if let Ok(cmd) = std::env::var("FORMULAB_REH_COMMAND") {
+            enqueue_erp_command(&conn, &device, &serde_json::from_str(&cmd).unwrap(), now_secs()).unwrap();
+            report = flush(&conn, &s, &device, now_secs(), true).unwrap();
+        }
+        println!("REHEARSAL {}", serde_json::json!({ "user": user, "erpStatus": erp.records, "report": report, "outbox": list_outbox(&conn).unwrap() }));
+    }
+
     #[test]
     fn only_a_fresh_server_status_changes_which_collections_the_erp_replaces() {
         let (_dir, conn) = temp_db();
