@@ -9,7 +9,14 @@ import { SECOND_FACTOR_INVALID, SECOND_FACTOR_REQUIRED } from "@/lib/auth";
  *  enterprise account model. Password recovery is administrator-mediated
  *  (a later session's Administration -> Users "reset password" action), so
  *  this screen only ever points at that, never a fake self-service flow. */
-export function LoginScreen({ onLogin }: { onLogin: (username: string, password: string, totpCode?: string) => Promise<void> }) {
+export function LoginScreen({
+  onLogin,
+  sessionEnded = false,
+}: {
+  onLogin: (username: string, password: string, totpCode?: string) => Promise<void>;
+  /** The previous session ended (idle timeout, revoked elsewhere) while the app was open. */
+  sessionEnded?: boolean;
+}) {
   const { t } = useTranslation("session");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -121,6 +128,11 @@ export function LoginScreen({ onLogin }: { onLogin: (username: string, password:
           </>
         )}
 
+        {sessionEnded && !error && (
+          <p role="status" className="mb-3 mt-2 text-[11px] text-muted">
+            {t("auth.login.sessionEnded")}
+          </p>
+        )}
         {error && (
           <p role="alert" className="mb-3 mt-2 text-[11px] text-error">
             {error}

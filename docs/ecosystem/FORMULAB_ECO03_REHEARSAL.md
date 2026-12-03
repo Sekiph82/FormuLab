@@ -69,7 +69,9 @@ The production approvals, GHS reviews and SDS reviews used here are **rehearsal 
 4. **Company sign-in sends `audience` at the token endpoint too** (the stand-in IdP reads it there).
 5. **Decisions on pending commands were never learned.** The server now replays `pending_approval` commands, each at most once per `FORMULAB_ERP_DECISION_SECONDS`, to pick up the ERP staff decision.
 6. **Replaced collections showed no ERP records (GUI run).** Once suppliers and prices were replaced, the Suppliers and Price history tabs still showed the retired local table, empty on a fresh desktop, and still offered Import. A replaced tab now shows the ERP's own records read-only: code, description, effective date and version, from the server or its offline copy. Import and templates are hidden; the storage layer already refused those writes.
-7. **Open: an idle-expired desktop session is not shown.** After an hour without activity the local session ends (`SESSION_IDLE_TIMEOUT_SECS`), but the screen still looks signed in while every call is refused. For example, the FormuLab Server card silently disappears. The person has to sign out and in again.
+7. **An idle-expired desktop session was not shown.** After an hour without activity the local session ends (`SESSION_IDLE_TIMEOUT_SECS`), but the screen still looked signed in while every call was refused. For example, the FormuLab Server card silently disappeared.
+   - The desktop now checks every minute, and when the window regains focus, through `session_alive`. That command does not refresh the idle clock, so the check never keeps a session alive.
+   - When the session has ended, the desktop returns to sign-in with a notice.
 
 **ERP (fixed by the ERP lead the same day):**
 

@@ -15,7 +15,7 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
 - Canonical Tasks URL: https://github.com/Sekiph82/FormuLab/blob/main/TASKS.md
-- Blockers/Waits: ECO-03.011 rehearsal against the ERP lead's gate stack passed in both directions on 2026-12-03 (stand-in IdP; evidence docs/ecosystem/FORMULAB_ECO03_REHEARSAL.md); the GUI leg was captured on the owner's signed-in desktop the same evening (stand-in IdP; docs/screenshots/ECO-03.011-Rehearsal/), and it found two defects: replaced collections showed no ERP records (fixed), and the UI does not detect an idle-expired session (open); closing the gate waits on the owner's real company IdP and PackLab PL-0503..0506, with the same screens captured again under the real IdP; stock and BOM are not in ERP contract v1
+- Blockers/Waits: ECO-03.011 rehearsal against the ERP lead's gate stack passed in both directions on 2026-12-03 (stand-in IdP; evidence docs/ecosystem/FORMULAB_ECO03_REHEARSAL.md); the GUI leg was captured on the owner's signed-in desktop the same evening (stand-in IdP; docs/screenshots/ECO-03.011-Rehearsal/), and it found two defects: replaced collections showed no ERP records, and the UI did not detect an idle-expired session (both fixed); closing the gate waits on the owner's real company IdP and PackLab PL-0503..0506, with the same screens captured again under the real IdP; stock and BOM are not in ERP contract v1
 
 ## Progress
 

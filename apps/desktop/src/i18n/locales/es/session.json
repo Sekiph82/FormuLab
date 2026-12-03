@@ -4063,6 +4063,7 @@
       "submit": "Iniciar sesión",
       "submitting": "Iniciando sesión…",
       "genericError": "Nombre de usuario o contraseña no válidos.",
+      "sessionEnded": "Su sesión terminó tras un periodo sin actividad. Inicie sesión de nuevo.",
       "passwordRecoveryNotice": "¿Olvidaste tu contraseña? Pide a tu administrador que la restablezca.",
       "codeLabel": "Código de autenticación",
       "codeHelp": "La verificación en dos pasos está activada. Introduzca el código de 6 dígitos de su aplicación de autenticación.",

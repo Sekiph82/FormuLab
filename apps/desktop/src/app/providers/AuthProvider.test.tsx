@@ -11,6 +11,7 @@ const authMock = {
   logout: vi.fn(),
   bootstrapCreateAdministrator: vi.fn(),
   changeOwnPassword: vi.fn(),
+  sessionAlive: vi.fn(),
 };
 vi.mock("@/lib/auth", () => ({
   bootstrapStatus: () => authMock.bootstrapStatus(),
@@ -19,6 +20,7 @@ vi.mock("@/lib/auth", () => ({
   logout: (token: string) => authMock.logout(token),
   bootstrapCreateAdministrator: (input: unknown) => authMock.bootstrapCreateAdministrator(input),
   changeOwnPassword: (input: unknown) => authMock.changeOwnPassword(input),
+  sessionAlive: (token: string) => authMock.sessionAlive(token),
   SECOND_FACTOR_REQUIRED: "MFA_REQUIRED",
   SECOND_FACTOR_INVALID: "MFA_INVALID",
 }));
@@ -49,6 +51,8 @@ beforeEach(() => {
   authMock.logout.mockReset();
   authMock.bootstrapCreateAdministrator.mockReset();
   authMock.changeOwnPassword.mockReset();
+  authMock.sessionAlive.mockReset();
+  authMock.sessionAlive.mockResolvedValue(true);
 });
 
 describe("AuthProvider — administrator-set password", () => {
@@ -345,5 +349,33 @@ describe("AuthProvider — logout", () => {
 
     await waitFor(() => expect(screen.getByRole("heading", { name: /Sign in/i })).toBeInTheDocument());
     expect(window.localStorage.getItem("formulab.auth.token")).toBeNull();
+  });
+});
+
+describe("AuthProvider — session ended while the app is open", () => {
+  it("returns to sign-in with a notice once the backend says the session is no longer live", async () => {
+    window.localStorage.setItem("formulab.auth.token", "tok_live");
+    authMock.bootstrapStatus.mockResolvedValue({ bootstrapRequired: false });
+    authMock.currentSession.mockResolvedValue(ADMIN_USER);
+    render(
+      <AuthProvider>
+        <ProtectedProbe />
+      </AuthProvider>,
+    );
+    expect(await screen.findByTestId("protected-content")).toBeInTheDocument();
+
+    // A check that still finds the session live changes nothing; a failed check changes nothing either.
+    window.dispatchEvent(new Event("focus"));
+    authMock.sessionAlive.mockRejectedValueOnce(new Error("bridge down"));
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => expect(authMock.sessionAlive).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId("protected-content")).toBeInTheDocument();
+
+    authMock.sessionAlive.mockResolvedValue(false);
+    window.dispatchEvent(new Event("focus"));
+    expect(await screen.findByText(/session ended after a period without activity/i)).toBeInTheDocument();
+    expect(screen.queryByTestId("protected-content")).not.toBeInTheDocument();
+    expect(window.localStorage.getItem("formulab.auth.token")).toBeNull();
+    expect(authMock.sessionAlive).toHaveBeenCalledWith("tok_live");
   });
 });

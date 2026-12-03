@@ -872,6 +872,21 @@ pub(crate) fn validate_session(
     presented_token: &str,
     idle_timeout_secs: i64,
 ) -> Result<Option<User>, String> {
+    check_session(conn, presented_token, idle_timeout_secs, true)
+}
+
+/// Whether a session is still live, WITHOUT counting this check as activity: the screen polls it to
+/// notice an idle-expired session, and that poll must never keep the session alive.
+pub(crate) fn session_is_live(conn: &Connection, presented_token: &str, idle_timeout_secs: i64) -> Result<bool, String> {
+    Ok(check_session(conn, presented_token, idle_timeout_secs, false)?.is_some())
+}
+
+fn check_session(
+    conn: &Connection,
+    presented_token: &str,
+    idle_timeout_secs: i64,
+    touch: bool,
+) -> Result<Option<User>, String> {
     let token_hash = hash_session_token(presented_token);
     let now: i64 = now_iso().parse().unwrap_or(0);
     let row: Option<(String, String, String, i64)> = conn
@@ -899,6 +914,9 @@ pub(crate) fn validate_session(
     };
     if user.status != "active" {
         return Ok(None);
+    }
+    if !touch {
+        return Ok(Some(user));
     }
     conn.execute(
         "UPDATE authenticated_sessions SET last_seen_at = ?1 WHERE id = ?2",
@@ -1250,6 +1268,20 @@ mod tests {
         assert!(validate_session(&conn, &session.token, 0).unwrap().is_none());
         let refreshed = find_user_by_id(&conn, &user.id).unwrap().unwrap();
         assert_eq!(refreshed.status, "disabled");
+    }
+
+    #[test]
+    fn session_is_live_does_not_count_as_activity() {
+        let (_p, conn) = tmp_db("live-check");
+        let user = seeded_user(&conn, "idle.check", Role::Researcher);
+        let session = create_session(&conn, &user.id, 3600).unwrap();
+        let old = (now_iso().parse::<i64>().unwrap() - 120).to_string();
+        conn.execute("UPDATE authenticated_sessions SET last_seen_at = ?1", params![old]).unwrap();
+        assert!(session_is_live(&conn, &session.token, 600).unwrap());
+        let seen: String = conn.query_row("SELECT last_seen_at FROM authenticated_sessions", [], |r| r.get(0)).unwrap();
+        assert_eq!(seen, old, "a liveness check must not refresh the idle clock");
+        assert!(!session_is_live(&conn, &session.token, 60).unwrap(), "idle past the timeout is not live");
+        assert!(!session_is_live(&conn, "not-a-token", 600).unwrap());
     }
 
     #[test]

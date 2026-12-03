@@ -422,6 +422,14 @@ pub async fn current_session(app: AppHandle, token: String) -> Result<Option<Saf
     current_session_logic(&conn, &token)
 }
 
+/// Whether the local session is still live, without refreshing its idle clock (see
+/// `identity::session_is_live`). The screen asks this to return to sign-in once the session has ended.
+#[tauri::command(async)]
+pub async fn session_alive(app: AppHandle, token: String) -> Result<bool, String> {
+    let conn = identity::open_identity_db(&app)?;
+    identity::session_is_live(&conn, &token, SESSION_IDLE_TIMEOUT_SECS)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

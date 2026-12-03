@@ -4023,6 +4023,7 @@
       "submit": "Sign in",
       "submitting": "Signing in…",
       "genericError": "Invalid username or password.",
+      "sessionEnded": "Your session ended after a period without activity. Sign in again.",
       "passwordRecoveryNotice": "Forgotten your password? Ask your administrator to reset it.",
       "codeLabel": "Authenticator code",
       "codeHelp": "Two-step verification is on. Enter the 6-digit code from your authenticator app.",

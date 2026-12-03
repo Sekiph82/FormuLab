@@ -109,3 +109,12 @@ export async function currentSession(token: string): Promise<SafeUser | null> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<SafeUser | null>("current_session", { token });
 }
+
+/** Whether the session is still live, WITHOUT counting as activity (the idle clock is not refreshed),
+ *  so the screen can poll it and return to sign-in once an idle session has ended. Outside the desktop
+ *  there is no local session to end: always live. */
+export async function sessionAlive(token: string): Promise<boolean> {
+  if (!isTauri) return true;
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<boolean>("session_alive", { token });
+}

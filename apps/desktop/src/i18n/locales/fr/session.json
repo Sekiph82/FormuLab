@@ -4063,6 +4063,7 @@
       "submit": "Se connecter",
       "submitting": "Connexion…",
       "genericError": "Nom d'utilisateur ou mot de passe invalide.",
+      "sessionEnded": "Votre session a pris fin après une période d'inactivité. Reconnectez-vous.",
       "passwordRecoveryNotice": "Mot de passe oublié ? Demandez à votre administrateur de le réinitialiser.",
       "codeLabel": "Code d’authentification",
       "codeHelp": "La validation en deux étapes est activée. Saisissez le code à 6 chiffres de votre application d’authentification.",

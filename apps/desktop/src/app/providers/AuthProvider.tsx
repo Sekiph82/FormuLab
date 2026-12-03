@@ -6,6 +6,7 @@ import {
   currentSession,
   login as loginRequest,
   logout as logoutRequest,
+  sessionAlive,
   type AuthSession,
   type SafeUser,
 } from "@/lib/auth";
@@ -25,6 +26,10 @@ import { ChangePasswordScreen } from "@/components/auth/ChangePasswordScreen";
  *  key this provider persists to, rather than a second hardcoded string
  *  that could silently drift from it. */
 export const SESSION_TOKEN_KEY = "formulab.auth.token";
+
+/** How often the open app checks that its local session is still live (the backend ends it after
+ *  `SESSION_IDLE_TIMEOUT_SECS` without activity). The check itself does not count as activity. */
+export const SESSION_CHECK_MS = 60_000;
 
 type AuthPhase = "resolving" | "bootstrapRequired" | "loginRequired" | "passwordChangeRequired" | "authenticated";
 
@@ -88,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<AuthPhase>("resolving");
   const [user, setUser] = useState<SafeUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [sessionEnded, setSessionEnded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,7 +126,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // An idle-expired (or elsewhere revoked) session used to leave the app looking signed in while every
+  // call was refused. Check periodically and when the window regains focus; on a definite "not live",
+  // return to sign-in. A failed check (bridge error) changes nothing.
+  useEffect(() => {
+    if (phase !== "authenticated" || !token) return;
+    let cancelled = false;
+    const check = () =>
+      void sessionAlive(token)
+        .then((alive) => {
+          if (cancelled || alive) return;
+          persistToken(null);
+          setToken(null);
+          setUser(null);
+          setSessionEnded(true);
+          setPhase("loginRequired");
+        })
+        .catch(() => {});
+    const timer = window.setInterval(check, SESSION_CHECK_MS);
+    window.addEventListener("focus", check);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, [phase, token]);
+
   const enterSession = useCallback((session: AuthSession) => {
+    setSessionEnded(false);
     persistToken(session.token);
     setToken(session.token);
     setUser(session.user);
@@ -185,7 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return <BootstrapScreen onComplete={completeBootstrap} />;
   }
   if (phase === "loginRequired") {
-    return <LoginScreen onLogin={login} />;
+    return <LoginScreen onLogin={login} sessionEnded={sessionEnded} />;
   }
   if (phase === "passwordChangeRequired") {
     return <ChangePasswordScreen displayName={user?.displayName ?? ""} onSubmit={changePassword} onLogout={logout} />;

@@ -4063,6 +4063,7 @@
       "submit": "로그인",
       "submitting": "로그인 중…",
       "genericError": "사용자 이름 또는 비밀번호가 올바르지 않습니다.",
+      "sessionEnded": "일정 시간 활동이 없어 세션이 종료되었습니다. 다시 로그인하세요.",
       "passwordRecoveryNotice": "비밀번호를 잊으셨나요? 관리자에게 재설정을 요청하세요.",
       "codeLabel": "인증 코드",
       "codeHelp": "2단계 인증이 켜져 있습니다. 인증 앱의 6자리 코드를 입력하세요.",

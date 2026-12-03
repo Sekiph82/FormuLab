@@ -4063,6 +4063,7 @@
       "submit": "Oturum aç",
       "submitting": "Oturum açılıyor…",
       "genericError": "Geçersiz kullanıcı adı veya parola.",
+      "sessionEnded": "Bir süre işlem yapılmadığı için oturumunuz sona erdi. Yeniden giriş yapın.",
       "passwordRecoveryNotice": "Parolanızı mı unuttunuz? Sıfırlaması için yöneticinize başvurun.",
       "codeLabel": "Doğrulama kodu",
       "codeHelp": "İki adımlı doğrulama açık. Doğrulama uygulamanızdaki 6 haneli kodu girin.",

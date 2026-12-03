@@ -4063,6 +4063,7 @@
       "submit": "Anmelden",
       "submitting": "Anmeldung läuft…",
       "genericError": "Ungültiger Benutzername oder ungültiges Passwort.",
+      "sessionEnded": "Ihre Sitzung wurde nach einer Zeit ohne Aktivität beendet. Melden Sie sich erneut an.",
       "passwordRecoveryNotice": "Passwort vergessen? Bitten Sie Ihren Administrator, es zurückzusetzen.",
       "codeLabel": "Authentifizierungscode",
       "codeHelp": "Die Bestätigung in zwei Schritten ist aktiv. Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein.",

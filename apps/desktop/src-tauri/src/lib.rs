@@ -119,6 +119,7 @@ pub fn run() {
             patents::europepmc_patent_search,
             auth::logout,
             auth::current_session,
+            auth::session_alive,
             auth::change_own_password,
             workspace::workspace_path,
             workspace::workspace_base,
