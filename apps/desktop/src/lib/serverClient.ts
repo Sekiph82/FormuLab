@@ -82,3 +82,14 @@ export const serverClientMigrate = (dryRun: boolean) =>
   call<{ dryRun: boolean; report: MigrationReport; batchId?: string }>("server_client_migrate", { dryRun });
 export const serverClientMigrationRollback = (batchId: string) =>
   call<{ removed: number; keptChanged: Array<{ collection: string; key: string }>; deactivatedUsers: number }>("server_client_migration_rollback", { batchId });
+
+export interface ErpSyncStatus {
+  configured: boolean;
+  state?: { erp_company_id: string | null; last_sequence: string | number; last_success_at: string | null; last_error: string | null; last_error_at: string | null } | null;
+  entities?: Array<{ entity: string; active: number; tombstoned: number }>;
+}
+
+/** ECO-03.003: ERP master data the server follows from the ERP change feed (read-only), or the offline copy.
+ *  `"status"` returns the sync state and counts per entity. */
+export const serverClientReadErp = <T = unknown>(entity: string) =>
+  call<{ records: T; source: "server" | "cache"; fetchedAt: number }>("server_client_read_erp", { entity });

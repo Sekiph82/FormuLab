@@ -9,7 +9,7 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can, formulationDraftSchema, serverGenericWriteAllowed, validateJobInput } from "@formulab/shared";
+import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can, ERP_ENTITY_AREAS, formulationDraftSchema, isErpFeedEntity, serverGenericWriteAllowed, validateJobInput } from "@formulab/shared";
 import { IdempotencyConflict, type JobStore } from "./jobs/store";
 import type { JobRunner } from "./jobs/runner";
 import { AuthError, type AuthService, type ServerUser } from "./auth/service";
@@ -43,6 +43,8 @@ export interface ServerConfig {
   records?: (companyId: string) => RecordStore;
   drafts?: (companyId: string) => DraftStore;
   importer?: (companyId: string) => Importer;
+  /** ECO-03.003: read side of the ERP master-data projections. */
+  erp?: (companyId: string) => { status(): Promise<unknown>; list(entity: string, includeTombstoned: boolean): Promise<unknown[]> };
 }
 
 /** SHA-256 of the pinned Python lock, so a running server states exactly which dependency set it uses. */
@@ -247,6 +249,15 @@ export function createApp(config: ServerConfig = {}): Server {
           return "conflict" in out ? send(409, { error: { code: "edit_conflict", message: "This draft changed on another device; your version was kept as a conflict branch.", ...out.conflict } }) : send(200, out);
         }
       }
+      const erp = url.pathname.match(/^\/v1\/erp\/([a-z_]+)$/);
+      if (config.erp && user && erp && req.method === "GET") {
+        const reader = config.erp(user.companyId);
+        if (erp[1] === "status") return send(200, await reader.status());
+        if (!isErpFeedEntity(erp[1])) return deny(404, "not_found", "No such ERP entity.");
+        if (!allowed(ERP_ENTITY_AREAS[erp[1]], "view")) return deny(403, "forbidden", "Your role cannot read this ERP data.");
+        return send(200, await reader.list(erp[1], url.searchParams.get("includeTombstoned") === "1"));
+      }
+
       const mig = url.pathname.match(/^\/v1\/migration\/(import|batches)(?:\/([0-9a-f-]{36})\/rollback)?$/);
       if (config.importer && user && mig) {
         // Moving a workstation's data into the central store is an administrator's job.

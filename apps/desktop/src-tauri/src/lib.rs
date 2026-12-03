@@ -105,6 +105,7 @@ pub fn run() {
             server_client::server_client_sign_out,
             server_client::server_client_submit_job,
             server_client::server_client_queue_record,
+            server_client::server_client_read_erp,
             server_client::server_client_migrate,
             server_client::server_client_migration_rollback,
             server_client::server_client_flush,

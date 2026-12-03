@@ -505,6 +505,14 @@
     "attempts_one": "{{count}} tentative",
     "attempts_other": "{{count}} tentatives",
     "flushResult": "Envoyés {{sent}}, refusés {{rejected}}, conflits {{conflicts}}, nouvel essai {{retrying}}.",
+    "erp": {
+      "title": "Données ERP (lecture seule)",
+      "notConfigured": "Ce serveur ne suit pas encore d'ERP.",
+      "never": "Pas encore synchronisé avec l'ERP.",
+      "lastSync": "Dernière synchronisation ERP : {{at}}",
+      "error": "Dernière erreur de synchronisation ERP : {{error}}",
+      "offline": "Copie hors ligne du {{at}}."
+    },
     "migrate": {
       "title": "Transférer les données de cet ordinateur vers le serveur",
       "hint": "Copie les enregistrements et comptes de cet ordinateur vers le serveur. Vérifiez d'abord ; rien ne change sur cet ordinateur et le serveur conserve ce qu'il a déjà.",

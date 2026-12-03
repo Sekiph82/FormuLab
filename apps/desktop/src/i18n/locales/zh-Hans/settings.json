@@ -504,6 +504,14 @@
     },
     "attempts_other": "{{count}} 次尝试",
     "flushResult": "已发送 {{sent}}，已拒绝 {{rejected}}，冲突 {{conflicts}}，将重试 {{retrying}}。",
+    "erp": {
+      "title": "ERP 数据（只读）",
+      "notConfigured": "此服务器尚未跟随 ERP。",
+      "never": "尚未与 ERP 同步。",
+      "lastSync": "上次 ERP 同步：{{at}}",
+      "error": "上次 ERP 同步错误：{{error}}",
+      "offline": "{{at}} 的离线副本。"
+    },
     "migrate": {
       "title": "将此计算机的数据迁移到服务器",
       "hint": "将此计算机上的记录和账户复制到服务器。请先检查；此计算机上的内容不会改变，服务器已有的内容会保留。",

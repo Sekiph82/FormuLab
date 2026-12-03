@@ -6,11 +6,13 @@ import {
   serverClientFlush,
   serverClientMigrate,
   serverClientMigrationRollback,
+  serverClientReadErp,
   serverClientSignIn,
   serverClientSignOut,
   serverClientStatus,
   type FlushReport,
   type MigrationReport,
+  type ErpSyncStatus,
   type ServerClientStatus,
 } from "@/lib/serverClient";
 import { isTauri } from "@/lib/tauri";
@@ -29,6 +31,7 @@ export function ServerConnectionCard() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [report, setReport] = useState<FlushReport | null>(null);
+  const [erp, setErp] = useState<{ status: ErpSyncStatus; source: "server" | "cache"; fetchedAt: number } | null>(null);
   const [migration, setMigration] = useState<{ report: MigrationReport; batchId?: string; undone?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +56,14 @@ export function ServerConnectionCard() {
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!status?.signedIn) return;
+    void Promise.resolve()
+      .then(() => serverClientReadErp<ErpSyncStatus>("status"))
+      .then((r) => setErp({ status: r.records, source: r.source, fetchedAt: r.fetchedAt }))
+      .catch(() => setErp(null));
+  }, [status?.signedIn]);
 
   if (!isTauri || !status) return null;
   const pending = status.outbox.filter((i) => i.state === "pending").length;
@@ -122,6 +133,27 @@ export function ServerConnectionCard() {
             </ul>
           </div>
         )}
+        {status.signedIn && erp && (
+          <div className="space-y-1 border-t border-border pt-3">
+            <p className="font-medium text-text">{t("serverClient.erp.title")}</p>
+            {!erp.status.configured && <p className="text-muted">{t("serverClient.erp.notConfigured")}</p>}
+            {erp.status.configured && (
+              <>
+                <p className="text-muted">
+                  {erp.status.state?.last_success_at
+                    ? t("serverClient.erp.lastSync", { at: new Date(erp.status.state.last_success_at).toLocaleString() })
+                    : t("serverClient.erp.never")}
+                </p>
+                {(erp.status.entities ?? []).length > 0 && (
+                  <p className="text-text">{(erp.status.entities ?? []).map((e) => `${e.entity}: ${e.active}`).join(" · ")}</p>
+                )}
+                {erp.status.state?.last_error && <p className="text-danger">{t("serverClient.erp.error", { error: erp.status.state.last_error })}</p>}
+              </>
+            )}
+            {erp.source === "cache" && <p className="text-warning">{t("serverClient.erp.offline", { at: new Date(erp.fetchedAt * 1000).toLocaleString() })}</p>}
+          </div>
+        )}
+
         {status.serverUrl && status.signedIn && (
           <div className="space-y-2 border-t border-border pt-3">
             <p className="font-medium text-text">{t("serverClient.migrate.title")}</p>

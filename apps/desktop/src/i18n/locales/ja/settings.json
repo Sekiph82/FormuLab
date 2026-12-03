@@ -504,6 +504,14 @@
     },
     "attempts_other": "{{count}} 回試行",
     "flushResult": "送信 {{sent}}、拒否 {{rejected}}、競合 {{conflicts}}、再試行予定 {{retrying}}。",
+    "erp": {
+      "title": "ERP データ（読み取り専用）",
+      "notConfigured": "このサーバーはまだ ERP に接続していません。",
+      "never": "まだ ERP と同期していません。",
+      "lastSync": "最終 ERP 同期: {{at}}",
+      "error": "最後の ERP 同期エラー: {{error}}",
+      "offline": "{{at}} 時点のオフラインコピー。"
+    },
     "migrate": {
       "title": "このコンピューターのデータをサーバーへ移行",
       "hint": "このコンピューターの記録とアカウントをサーバーにコピーします。先に確認してください。このコンピューター上は何も変わらず、サーバーに既にあるものは保持されます。",

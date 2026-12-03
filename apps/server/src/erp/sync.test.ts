@@ -1,0 +1,166 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { startTempPostgres, type TempPostgres } from "../db/testPostgres";
+import { migrate } from "../db/migrate";
+import { AuthService } from "../auth/service";
+import { createApp } from "../app";
+import { ErpClient } from "./client";
+import { ErpSync, readProjections, type ChangeEvent } from "./sync";
+
+// ECO-03.003 — ERP change feed and snapshot into FormuLab projections (mock ERP shaped like contract v1).
+const ERP_CO = "0b5c2f4e-7a1d-4e6b-9c3a-2f8e1d4c6a01";
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+/** A small ERP: an event log, snapshots of the latest upserts, cursor expiry and request capture on demand. */
+class MockErp {
+  events: ChangeEvent[] = [];
+  expireCursorOnce = false;
+  rejectTokenOnce = false;
+  company = ERP_CO;
+  seen: Array<{ path: string; auth?: string; version?: string }> = [];
+  tokens = 0;
+  tokenForms: string[] = [];
+  server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", "http://x");
+    this.seen.push({ path: url.pathname + url.search, auth: req.headers.authorization, version: req.headers["x-client-version"] as string });
+    const send = (status: number, body: unknown) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+    if (url.pathname === "/token") {
+      let form = "";
+      for await (const c of req) form += c;
+      this.tokenForms.push(form);
+      this.tokens += 1;
+      return send(200, { access_token: `tok-${this.tokens}`, expires_in: 3600 });
+    }
+    if (req.headers.authorization !== `Bearer tok-${this.tokens}`) return send(401, { code: "unauthorized" });
+    if (this.rejectTokenOnce) {
+      this.rejectTokenOnce = false;
+      return send(401, { code: "token_expired" });
+    }
+    if (url.pathname === "/api/v1/sync/feed") {
+      if (this.expireCursorOnce) {
+        this.expireCursorOnce = false;
+        return send(410, { code: "cursor_expired" });
+      }
+      const after = Number((url.searchParams.get("cursor") ?? "c1.0").split(".")[1]);
+      const limit = Number(url.searchParams.get("limit"));
+      const page = this.events.filter((e) => e.sequence > after).slice(0, limit);
+      const last = page.length ? page[page.length - 1].sequence : after;
+      return send(200, { company_id: this.company, events: page, next_cursor: `c1.${last}`, has_more: this.events.some((e) => e.sequence > last), high_watermark: this.high() });
+    }
+    if (url.pathname === "/api/v1/sync/snapshots" && req.method === "POST") {
+      const latest = this.latest();
+      const entities = [...new Set(latest.map((e) => e.entity))].map((entity) => ({ entity, count: latest.filter((e) => e.entity === entity).length, pages: 1 }));
+      return send(201, { company_id: this.company, snapshot_id: id(801), as_of_sequence: this.high(), entities, resume_cursor: `c1.${this.high()}`, expires_at: "2099-01-01T00:00:00Z" });
+    }
+    const snap = url.pathname.match(/^\/api\/v1\/sync\/snapshots\/[^/]+\/([a-z_]+)$/);
+    if (snap) return send(200, { snapshot_id: id(801), as_of_sequence: this.high(), entity: snap[1], page: 1, events: this.latest().filter((e) => e.entity === snap[1]) });
+    send(404, { code: "not_found" });
+  });
+  high() {
+    return this.events.length ? this.events[this.events.length - 1].sequence : 0;
+  }
+  latest() {
+    const byRecord = new Map<string, ChangeEvent>();
+    for (const e of this.events) byRecord.set(e.record_id, e);
+    return [...byRecord.values()].filter((e) => e.op === "upsert");
+  }
+  push(entity: string, record: number, op: "upsert" | "tombstone", version: number, data?: Record<string, unknown>) {
+    const sequence = this.high() + 1;
+    this.events.push({ sequence, event_id: id(9000 + sequence), company_id: ERP_CO, entity, record_id: id(record), op, version, committed_at: "2026-12-03T09:00:00Z", ...(data ? { data } : {}) });
+  }
+}
+
+let pg: TempPostgres | undefined;
+const erp = new MockErp();
+let erpUrl = "";
+let sync: ErpSync;
+
+beforeAll(async () => {
+  pg = await startTempPostgres();
+  if (!pg) return;
+  await migrate(pg.pool);
+  await new Promise<void>((r) => erp.server.listen(0, "127.0.0.1", r));
+  erpUrl = `http://127.0.0.1:${(erp.server.address() as AddressInfo).port}`;
+  sync = new ErpSync(pg.pool, "co", new ErpClient({ baseUrl: erpUrl, tokenUrl: `${erpUrl}/token`, clientId: "formulab-server", clientSecret: "s3cret", scope: "feed.read", audience: "povu-erp-api", clientVersion: "formulab/0.1.0" }));
+}, 120_000);
+afterAll(async () => {
+  erp.server.close();
+  await pg?.stop();
+}, 60_000);
+
+const material = (n: number) => readProjections(pg!.pool, "co", "material", true).then((rows) => rows.find((r) => r.recordId === id(n)));
+
+describe("ERP change feed into projections", () => {
+  it("loads from a snapshot first, then follows the feed with the service account", async () => {
+    if (!pg) throw new Error("PostgreSQL binaries not found (set FORMULAB_PG_BIN).");
+    erp.push("material", 1, "upsert", 1, { id: id(1), code: "RM-SLES-70", name: "SLES 70%", uom: "kg", is_active: true });
+    erp.push("material", 2, "upsert", 1, { id: id(2), code: "RM-WATER", name: "Water", uom: "kg", is_active: true });
+    erp.push("supplier_price", 3, "upsert", 1, { id: id(3), material_id: id(1), unit_price: "185.50", currency: "KES", valid_from: "2026-12-01" });
+    const first = await sync.run();
+    expect(first).toMatchObject({ snapshot: true, snapshotReason: "first load", applied: 3, lastSequence: 3 });
+    expect(erp.tokenForms[0]).toContain("grant_type=client_credentials");
+    expect(erp.tokenForms[0]).toContain("scope=feed.read");
+    expect(erp.tokenForms[0]).toContain("audience=povu-erp-api");
+    expect(erp.seen.every((s) => s.version === "formulab/0.1.0")).toBe(true);
+
+    // Feed: a new version, a tombstone, a price change as a new effective-dated record.
+    erp.push("material", 1, "upsert", 2, { id: id(1), code: "RM-SLES-70", name: "SLES 70% (Galaxy)", uom: "kg", is_active: true });
+    erp.push("material", 2, "tombstone", 2);
+    erp.push("supplier_price", 4, "upsert", 1, { id: id(4), material_id: id(1), unit_price: "190.00", currency: "KES", valid_from: "2027-01-01" });
+    erp.push("hr_employee", 5, "upsert", 1, { id: id(5) });
+    const second = await sync.run();
+    expect(second).toMatchObject({ snapshot: false, applied: 3, ignoredEntities: 1, lastSequence: 7 });
+    expect((await material(1))!.data).toMatchObject({ name: "SLES 70% (Galaxy)" });
+    expect(await material(2)).toMatchObject({ op: "tombstone", data: null });
+    expect((await readProjections(pg.pool, "co", "supplier_price", false)).map((p) => (p.data as { unit_price: string }).unit_price)).toEqual(["185.50", "190.00"]);
+    const history = await pg.pool.query("SELECT version, data->>'name' AS name FROM erp_projection_history WHERE record_id=$1 ORDER BY version", [id(1)]);
+    expect(history.rows).toEqual([{ version: 1, name: "SLES 70%" }, { version: 2, name: "SLES 70% (Galaxy)" }]);
+    await expect(pg.pool.query("UPDATE erp_projection_history SET data=NULL")).rejects.toThrow(/immutable/);
+    // Nothing new: nothing applied.
+    expect(await sync.run()).toMatchObject({ applied: 0, snapshot: false });
+  });
+
+  it("re-snapshots after cursor expiry, marks records the ERP no longer has, and refreshes the token once on 401", async () => {
+    // While FormuLab's cursor is expired, the price record 3 was deleted and its events pruned.
+    erp.events = erp.events.filter((e) => e.record_id !== id(3));
+    erp.push("material", 1, "upsert", 3, { id: id(1), code: "RM-SLES-70", name: "SLES 70% v3", uom: "kg", is_active: true });
+    erp.expireCursorOnce = true;
+    erp.rejectTokenOnce = true;
+    const tokensBefore = erp.tokens;
+    const r = await sync.run();
+    expect(r).toMatchObject({ snapshot: true, snapshotReason: "cursor expired", tombstonedByAbsence: 1 });
+    expect(erp.tokens).toBe(tokensBefore + 1);
+    expect((await readProjections(pg!.pool, "co", "supplier_price", true)).find((p) => p.recordId === id(3))).toMatchObject({ op: "tombstone", data: null });
+    expect((await material(1))!.data).toMatchObject({ name: "SLES 70% v3" });
+  });
+
+  it("refuses data for another ERP company and records the error", async () => {
+    erp.company = "11111111-1111-4111-8111-111111111111";
+    erp.push("material", 6, "upsert", 1, { id: id(6), code: "X" });
+    await expect(sync.run()).rejects.toThrow(/bound to 0b5c2f4e/);
+    expect(await material(6)).toBeUndefined();
+    const st = await pg!.pool.query("SELECT last_error FROM erp_sync_state WHERE company_id='co'");
+    expect(st.rows[0].last_error).toMatch(/another|bound to/);
+    erp.company = ERP_CO;
+    await sync.run();
+    expect(await material(6)).toBeDefined();
+  });
+
+  it("serves projections to signed-in users by the entity's policy area", async () => {
+    const auth = new AuthService(pg!.pool);
+    await auth.createUser({ companyId: "co", username: "res", displayName: "Res", role: "researcher", password: "res-password-123" });
+    const app = createApp({ auth, erp: (c) => ({ status: async () => ({ configured: true, ...(await sync.status()) }), list: (e, t) => readProjections(pg!.pool, c, e, t) }) });
+    await new Promise<void>((r) => app.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
+    const { token } = (await (await fetch(`${base}/v1/auth/login`, { method: "POST", body: JSON.stringify({ username: "res", password: "res-password-123" }) })).json()) as { token: string };
+    const get = (p: string) => fetch(`${base}${p}`, { headers: { authorization: `Bearer ${token}` } });
+    const materials = (await (await get("/v1/erp/material")).json()) as Array<{ data: { code: string } }>;
+    expect(materials.map((m) => m.data.code).sort()).toEqual(["RM-SLES-70", "X"]);
+    expect(((await (await get("/v1/erp/material?includeTombstoned=1")).json()) as unknown[]).length).toBe(3);
+    expect((await get("/v1/erp/hr_employee")).status).toBe(404);
+    const status = (await (await get("/v1/erp/status")).json()) as { entities: Array<{ entity: string; active: number }> };
+    expect(status.entities.find((e) => e.entity === "material")).toMatchObject({ active: 2 });
+    (app as Server).close();
+  });
+});

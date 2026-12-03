@@ -398,7 +398,7 @@ pub struct ClientStatus {
     pub outbox: Vec<OutboxItem>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct CollectionRead {
     pub records: Value,
@@ -662,40 +662,64 @@ pub async fn server_client_flush(app: AppHandle, token: String) -> Result<FlushR
     blocking(move || flush_now(&db(&app)?, &app, true)).await
 }
 
-/// Fresh records from the server, or the encrypted local copy when the server cannot be reached.
+/// Fresh data from the server, or the encrypted local copy (labelled as such) when it cannot be reached.
+/// `Ok(None)` means the server sign-in has ended.
+pub(crate) fn read_through(conn: &Connection, s: &Session, key: &[u8; 32], path: &str, cache_name: &str, now: i64) -> Result<Option<CollectionRead>, String> {
+    match send(s, reqwest::Method::GET, path, None, None) {
+        Outcome::Accepted(records) => {
+            cache_put(conn, key, cache_name, &records, now)?;
+            Ok(Some(CollectionRead { records, source: "server".into(), fetched_at: now }))
+        }
+        Outcome::Retry(why) => match cache_get(conn, key, cache_name)? {
+            Some((records, at)) => Ok(Some(CollectionRead { records, source: "cache".into(), fetched_at: at })),
+            None => Err(format!("Offline ({why}) and nothing cached for this yet.")),
+        },
+        Outcome::SignInRequired => Ok(None),
+        Outcome::Rejected(why) => Err(why),
+        Outcome::Conflict(_) => Err("The server reported an unexpected edit conflict.".into()),
+    }
+}
+
+fn read_command(app: &AppHandle, path: &str, cache_name: &str) -> Result<CollectionRead, String> {
+    let conn = db(app)?;
+    let url = get_cfg(&conn, "server_url")?.ok_or("Set the server address first.")?;
+    let t = bearer_token(&conn)?.ok_or("Sign in to the server first.")?;
+    let key = cache_key(&conn)?;
+    let device = device_id(&conn)?;
+    let version = client_version(app);
+    let s = Session { base_url: &url, token: Some(&t), device_id: &device, client_version: &version };
+    match read_through(&conn, &s, &key, path, cache_name, now_secs())? {
+        Some(read) => Ok(read),
+        None => {
+            forget_token(&conn)?;
+            Err("The server sign-in has expired. Sign in again.".into())
+        }
+    }
+}
+
+fn plain_name(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// Server records of one collection (fresh, or the offline copy).
 #[tauri::command]
 pub async fn server_client_read_collection(app: AppHandle, token: String, collection: String) -> Result<CollectionRead, String> {
     crate::authz::current_actor_app(&app, &token)?;
-    if !collection.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') || collection.is_empty() {
+    if !plain_name(&collection) {
         return Err("Unknown collection.".into());
     }
-    blocking(move || {
-        let conn = db(&app)?;
-        let url = get_cfg(&conn, "server_url")?.ok_or("Set the server address first.")?;
-        let t = bearer_token(&conn)?.ok_or("Sign in to the server first.")?;
-        let key = cache_key(&conn)?;
-        let device = device_id(&conn)?;
-        let version = client_version(&app);
-        let s = Session { base_url: &url, token: Some(&t), device_id: &device, client_version: &version };
-        match send(&s, reqwest::Method::GET, &format!("/v1/records/{collection}"), None, None) {
-            Outcome::Accepted(records) => {
-                let at = now_secs();
-                cache_put(&conn, &key, &collection, &records, at)?;
-                Ok(CollectionRead { records, source: "server".into(), fetched_at: at })
-            }
-            Outcome::Retry(why) => match cache_get(&conn, &key, &collection)? {
-                Some((records, at)) => Ok(CollectionRead { records, source: "cache".into(), fetched_at: at }),
-                None => Err(format!("Offline ({why}) and nothing cached for this collection yet.")),
-            },
-            Outcome::SignInRequired => {
-                forget_token(&conn)?;
-                Err("The server sign-in has expired. Sign in again.".into())
-            }
-            Outcome::Rejected(why) => Err(why),
-            Outcome::Conflict(_) => Err("The server reported an unexpected edit conflict.".into()),
-        }
-    })
-    .await
+    blocking(move || read_command(&app, &format!("/v1/records/{collection}"), &collection)).await
+}
+
+/// ECO-03.003: ERP master data (read-only projections the server keeps from the ERP change feed), or
+/// the offline copy. `status` returns the sync state and counts instead of records.
+#[tauri::command]
+pub async fn server_client_read_erp(app: AppHandle, token: String, entity: String) -> Result<CollectionRead, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    if !plain_name(&entity) {
+        return Err("Unknown ERP entity.".into());
+    }
+    blocking(move || read_command(&app, &format!("/v1/erp/{entity}"), &format!("erp:{entity}"))).await
 }
 
 #[cfg(test)]
@@ -867,6 +891,23 @@ mod tests {
         }
         let report = if phase == "status" { FlushReport::default() } else { flush(&conn, &s, owner, now_secs(), true).unwrap() };
         println!("ACCEPT {}", serde_json::json!({ "report": report, "outbox": list_outbox(&conn).unwrap() }));
+    }
+
+    #[test]
+    fn erp_data_is_read_through_the_encrypted_cache_when_offline() {
+        let (_dir, conn) = temp_db();
+        let key = [9u8; 32];
+        let (url, seen) = mock(vec![(200, r#"[{"recordId":"r1","data":{"code":"RM-SLES-70"}}]"#)]);
+        let fresh = read_through(&conn, &session(&url), &key, "/v1/erp/material", "erp:material", 50).unwrap().unwrap();
+        assert_eq!((fresh.source.as_str(), fresh.records[0]["data"]["code"].as_str()), ("server", Some("RM-SLES-70")));
+        assert!(seen.lock().unwrap()[0].starts_with("GET /v1/erp/material "));
+        // Server unreachable: the copy from time 50, labelled as cached.
+        let offline = Session { base_url: "http://127.0.0.1:9", ..session("") };
+        let cached = read_through(&conn, &offline, &key, "/v1/erp/material", "erp:material", 99).unwrap().unwrap();
+        assert_eq!((cached.source.as_str(), cached.fetched_at), ("cache", 50));
+        assert!(read_through(&conn, &offline, &key, "/v1/erp/supplier", "erp:supplier", 99).unwrap_err().contains("nothing cached"));
+        let (url, _) = mock(vec![(401, "")]);
+        assert!(read_through(&conn, &session(&url), &key, "/v1/erp/material", "erp:material", 99).unwrap().is_none());
     }
 
     #[test]

@@ -10,6 +10,8 @@ import { migrate } from "./db/migrate";
 import { DraftStore, PgJobStore, RecordStore } from "./db/stores";
 import { AuthService } from "./auth/service";
 import { Importer } from "./db/importer";
+import { ErpClient } from "./erp/client";
+import { ErpSync, readProjections } from "./erp/sync";
 
 const env = process.env;
 const repoRoot = resolve(env.FORMULAB_REPO_ROOT ?? process.cwd());
@@ -87,6 +89,29 @@ async function main() {
     await pool.end();
     return;
   }
+  // ECO-03.003: one FormuLab company follows the ERP change feed with the server's service account.
+  const erpCompany = env.FORMULAB_ERP_COMPANY;
+  let erpSync: ErpSync | undefined;
+  if (env.FORMULAB_ERP_URL && erpCompany) {
+    const need = (k: string) => env[k] ?? (() => { throw new Error(`${k} is required with FORMULAB_ERP_URL`); })();
+    erpSync = new ErpSync(pool, erpCompany, new ErpClient({
+      baseUrl: env.FORMULAB_ERP_URL,
+      tokenUrl: need("FORMULAB_ERP_TOKEN_URL"),
+      clientId: need("FORMULAB_ERP_CLIENT_ID"),
+      clientSecret: need("FORMULAB_ERP_CLIENT_SECRET"),
+      scope: env.FORMULAB_ERP_SCOPE ?? "feed.read",
+      audience: env.FORMULAB_ERP_AUDIENCE ?? "povu-erp-api",
+      clientVersion: `formulab/${SERVER_VERSION}`,
+    }));
+    let busy = false;
+    const tick = () => {
+      if (busy) return;
+      busy = true;
+      erpSync!.run().then((r) => r.applied && console.log(`erp sync: ${JSON.stringify(r)}`), (e) => console.error(`erp sync: ${e instanceof Error ? e.message : e}`)).finally(() => { busy = false; });
+    };
+    tick();
+    setInterval(tick, Number(env.FORMULAB_ERP_SYNC_SECONDS ?? 60) * 1000);
+  }
   const runner = new JobRunner(new PgJobStore(pool), executors(), concurrency);
   runner.start();
   // TLS is terminated by the reverse proxy in front of the server (ECO-02.009).
@@ -98,6 +123,10 @@ async function main() {
     records: (companyId) => new RecordStore(pool, companyId),
     drafts: (companyId) => new DraftStore(pool, companyId),
     importer: (companyId) => new Importer(pool, companyId),
+    erp: (companyId) => ({
+      status: async () => (erpSync && companyId === erpCompany ? { configured: true, ...(await erpSync.status()) } : { configured: false }),
+      list: (entity, includeTombstoned) => readProjections(pool, companyId, entity, includeTombstoned),
+    }),
   }).listen(port, host, () => console.log(`formulab-server listening on http://${host}:${port}`));
 }
 

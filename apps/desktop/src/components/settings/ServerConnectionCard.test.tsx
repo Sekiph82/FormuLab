@@ -10,6 +10,7 @@ const bridge = {
   flush: vi.fn(),
   migrate: vi.fn(),
   rollback: vi.fn(),
+  erp: vi.fn(),
 };
 
 vi.mock("@/lib/tauri", () => ({ isTauri: true }));
@@ -21,6 +22,7 @@ vi.mock("@/lib/serverClient", () => ({
   serverClientFlush: () => bridge.flush(),
   serverClientMigrate: (dryRun: boolean) => bridge.migrate(dryRun),
   serverClientMigrationRollback: (id: string) => bridge.rollback(id),
+  serverClientReadErp: (entity: string) => bridge.erp(entity),
 }));
 
 import { ServerConnectionCard } from "./ServerConnectionCard";
@@ -95,5 +97,18 @@ describe("ServerConnectionCard (ECO-02.006)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Check" }));
     expect(await screen.findByText("a materials record has no code or id")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Move to server" })).toBeDisabled();
+  });
+
+  it("shows the ERP synchronization state and labels an offline copy (ECO-03.003)", async () => {
+    bridge.status.mockResolvedValue({ ...base, serverUrl: "https://fl.example.com", user, signedIn: true });
+    bridge.erp.mockResolvedValue({
+      source: "cache", fetchedAt: 1_700_000_000,
+      records: { configured: true, state: { erp_company_id: "x", last_sequence: 7, last_success_at: "2026-12-03T09:00:00Z", last_error: "change feed: ERP answered 503", last_error_at: null }, entities: [{ entity: "material", active: 2, tombstoned: 1 }, { entity: "supplier_price", active: 1, tombstoned: 0 }] },
+    });
+    render(<ServerConnectionCard />);
+    expect(await screen.findByText("material: 2 · supplier_price: 1")).toBeInTheDocument();
+    expect(bridge.erp).toHaveBeenCalledWith("status");
+    expect(screen.getByText(/Last ERP synchronization error: change feed: ERP answered 503/)).toBeInTheDocument();
+    expect(screen.getByText(/Offline copy from/)).toBeInTheDocument();
   });
 });

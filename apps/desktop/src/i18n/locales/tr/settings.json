@@ -505,6 +505,14 @@
     "attempts_one": "{{count}} deneme",
     "attempts_other": "{{count}} deneme",
     "flushResult": "Gönderilen {{sent}}, reddedilen {{rejected}}, çakışma {{conflicts}}, yeniden denenecek {{retrying}}.",
+    "erp": {
+      "title": "ERP verileri (salt okunur)",
+      "notConfigured": "Bu sunucu henüz bir ERP'yi izlemiyor.",
+      "never": "ERP ile henüz eşitlenmedi.",
+      "lastSync": "Son ERP eşitlemesi: {{at}}",
+      "error": "Son ERP eşitleme hatası: {{error}}",
+      "offline": "{{at}} tarihli çevrimdışı kopya."
+    },
     "migrate": {
       "title": "Bu bilgisayarın verilerini sunucuya taşı",
       "hint": "Bu bilgisayardaki kayıtları ve hesapları sunucuya kopyalar. Önce kontrol edin; bu bilgisayarda hiçbir şey değişmez ve sunucuda zaten olanlar korunur.",

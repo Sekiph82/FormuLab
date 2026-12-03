@@ -192,6 +192,33 @@ sends them in one batch to `POST /v1/migration/import` (`apps/server/src/db/impo
   History rows stay; a later import continues the revision numbering. Append-only collections allow
   this removal only for the batch being rolled back, inside its own transaction (database trigger).
 
+## 4d. ERP master data (ECO-03.003)
+
+The server follows the ERP change feed for one FormuLab company (`apps/server/src/erp/`):
+`FORMULAB_ERP_URL`, `FORMULAB_ERP_COMPANY`, `FORMULAB_ERP_TOKEN_URL`, `FORMULAB_ERP_CLIENT_ID`,
+`FORMULAB_ERP_CLIENT_SECRET` (`FORMULAB_ERP_SCOPE` default `feed.read`, `FORMULAB_ERP_AUDIENCE` default
+`povu-erp-api`, `FORMULAB_ERP_SYNC_SECONDS` default 60).
+
+- Service account: OAuth2 client credentials at the company IdP; the token is refreshed once on 401.
+  Every call sends `X-Client-Version: formulab/<version>`.
+- First load from a consistent snapshot (`POST /api/v1/sync/snapshots`, then each entity's pages), applied
+  in one transaction; then `GET /api/v1/sync/feed` from the snapshot's resume cursor. Each feed page is
+  applied together with its new cursor in one transaction, so a crash never skips or repeats a page.
+- `410 cursor_expired` or a gap in the per-company sequence → a new snapshot. Records the snapshot no
+  longer has are marked tombstoned (data removed from the current projection, earlier versions kept).
+- Each record version is applied once (an older or equal version is skipped). Every received version is
+  kept in `erp_projection_history` (append-only), so prices and exchange rates are never rewritten in
+  place. Entities FormuLab does not know are ignored and counted.
+- A page for another ERP company than the one bound to this FormuLab company is refused and the error
+  is recorded on the sync state.
+- Read side: `GET /v1/erp/status` (sync state, counts) and `GET /v1/erp/:entity[?includeTombstoned=1]`,
+  each entity readable with the policy area of the FormuLab collection it informs (`ERP_ENTITY_AREAS`).
+- Desktop: `server_client_read_erp` reads the projections through the server into the encrypted local
+  cache (offline copy labelled as such); Settings → FormuLab Server shows the ERP sync state.
+- The ERP owns these records; FormuLab never edits them. Using them in the desktop's own material,
+  supplier, price and exchange-rate collections in place of duplicate editing is ECO-03.009. Stock
+  balances and BOMs are not in ERP contract v1 (handoff status, item 9).
+
 ## 5. Dependency and build policy
 
 - **No runtime package installation.** The server never runs `pip`, `uv pip` or `ensurepip`. Python
