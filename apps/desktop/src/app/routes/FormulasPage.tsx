@@ -42,6 +42,7 @@ import { ExportMenu } from "@/components/formula/ExportMenu";
 import { NewProjectDialog } from "@/components/formula/NewProjectDialog";
 import { SaveVersionDialog } from "@/components/formula/SaveVersionDialog";
 import { registerUnsavedWork, unregisterUnsavedWork } from "@/lib/unsavedWork";
+import { draftContentKey } from "@/hooks/useFormulationWorkspace";
 import { useUndoable } from "@/components/formula/useUndoable";
 import {
   appendAudit,
@@ -91,6 +92,8 @@ export function FormulasPage() {
   const [packagingBoms, setPackagingBoms] = useState<PackagingBom[]>([]);
 
   const draft = useUndoable<FormulationDraft | null>(null);
+  // Same rule as useFormulationWorkspace: a draft already on disk unchanged is not unsaved work.
+  const [persistedKey, setPersistedKey] = useState<string | null>(null);
   // Bound before the JSX: a tab key written inline reads as display text to the
   // i18n lint rule, and these are route-ish identifiers, not labels.
   const goTo = {
@@ -147,6 +150,7 @@ export function FormulasPage() {
 
       // Prefer the working draft; fall back to the newest version; else empty.
       const existing = await readDraft(id);
+      setPersistedKey(existing ? draftContentKey(existing) : null);
       if (existing) {
         draft.reset(existing);
       } else if (vs.length > 0) {
@@ -166,20 +170,25 @@ export function FormulasPage() {
 
   const autosaveTimer = useRef<number | undefined>(undefined);
   const dirty = draft.value ? draftDiffersFrom(draft.value, baseVersion) : false;
+  const unsaved = dirty && (draft.value ? draftContentKey(draft.value) : null) !== persistedKey;
 
   useEffect(() => {
-    if (!draft.value || !dirty) return;
+    if (!draft.value || !unsaved) return;
     window.clearTimeout(autosaveTimer.current);
     setAutosave("saving");
     // Debounced: autosave keeps work safe without turning every keystroke into
     // a disk write, and it updates the DRAFT only — never a version.
+    const saving = draft.value;
     autosaveTimer.current = window.setTimeout(() => {
-      void saveDraft({ ...draft.value!, updatedAt: new Date().toISOString(), dirty: true })
-        .then(() => setAutosave("saved"))
+      void saveDraft({ ...saving, updatedAt: new Date().toISOString(), dirty: true })
+        .then(() => {
+          setPersistedKey(draftContentKey(saving));
+          setAutosave("saved");
+        })
         .catch((e) => setError(String(e)));
     }, 1200);
     return () => window.clearTimeout(autosaveTimer.current);
-  }, [draft.value, dirty]);
+  }, [draft.value, unsaved]);
 
   // Tells the native window-close handler (`lib/automaticBackup.ts`) there is
   // a draft it may need to flush before the app actually exits — replaces a
@@ -187,13 +196,13 @@ export function FormulasPage() {
   // Tauri's native close event, and never reliably shows a dialog inside the
   // desktop webview (see `lib/unsavedWork.ts`).
   useEffect(() => {
-    if (!active?.id || !draft.value || !dirty) return;
+    if (!active?.id || !draft.value || !unsaved) return;
     const key = `formulation:${active.id}`;
     registerUnsavedWork(key, {
       save: () => saveDraft({ ...draft.value!, updatedAt: new Date().toISOString(), dirty: true }),
     });
     return () => unregisterUnsavedWork(key);
-  }, [active?.id, draft.value, dirty]);
+  }, [active?.id, draft.value, unsaved]);
 
   // ---------------------------------------------------------------- actions ---
 
@@ -246,6 +255,7 @@ export function FormulasPage() {
       // The draft now derives from the version just written, so the builder
       // shows "no changes" until the next edit.
       await discardDraft(active.id);
+      setPersistedKey(null);
       setVersions([version, ...versions]);
       draft.reset(draftFromVersion(version));
       await refreshProjects();

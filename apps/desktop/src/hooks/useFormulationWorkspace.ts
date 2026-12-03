@@ -64,6 +64,9 @@ export function useFormulationWorkspace(formulationId: string | null) {
   const [pendingSubstitutionRunCode, setPendingSubstitutionRunCode] = useState<string | undefined>(undefined);
 
   const draft = useUndoable<FormulationDraft | null>(null);
+  // Content of the draft as last read from or written to draft storage. A draft that already sits on
+  // disk unchanged is not unsaved work: closing the window loses nothing, so it must not prompt.
+  const [persistedKey, setPersistedKey] = useState<string | null>(null);
 
   const refreshAuditLog = useCallback(async () => {
     if (!formulationId) return;
@@ -76,8 +79,10 @@ export function useFormulationWorkspace(formulationId: string | null) {
       setProject(null);
       setVersions([]);
       draft.reset(null);
+      setPersistedKey(null);
       return;
     }
+    setPersistedKey(null);
     setLoading(true);
     setError(null);
     void (async () => {
@@ -99,6 +104,7 @@ export function useFormulationWorkspace(formulationId: string | null) {
         setAuditLog(log);
         if (existingDraft) {
           draft.reset(existingDraft);
+          setPersistedKey(draftContentKey(existingDraft));
         } else if (vs.length > 0) {
           draft.reset(draftFromVersion(vs[0]));
         } else {
@@ -122,20 +128,26 @@ export function useFormulationWorkspace(formulationId: string | null) {
   const baseVersionApprovalStatus = baseVersion ? effectiveStatus(baseVersion, auditLog) : "concept";
   const template = project ? templateForFamily(project.productFamilyCode) : undefined;
   const dirty = draft.value ? draftDiffersFrom(draft.value, baseVersion) : false;
+  const currentKey = draft.value ? draftContentKey(draft.value) : null;
+  const unsaved = dirty && currentKey !== persistedKey;
 
   // ------------------------------------------------------------- autosave ---
   const autosaveTimer = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (!draft.value || !dirty) return;
+    if (!draft.value || !unsaved) return;
     window.clearTimeout(autosaveTimer.current);
     setAutosave("saving");
+    const saving = draft.value;
     autosaveTimer.current = window.setTimeout(() => {
-      void saveDraft({ ...draft.value!, updatedAt: new Date().toISOString(), dirty: true })
-        .then(() => setAutosave("saved"))
+      void saveDraft({ ...saving, updatedAt: new Date().toISOString(), dirty: true })
+        .then(() => {
+          setPersistedKey(draftContentKey(saving));
+          setAutosave("saved");
+        })
         .catch((e) => setError(String(e)));
     }, 1200);
     return () => window.clearTimeout(autosaveTimer.current);
-  }, [draft.value, dirty]);
+  }, [draft.value, unsaved]);
 
   // Tells the native window-close handler (`lib/automaticBackup.ts`) there is
   // a draft it may need to flush before the app actually exits — replaces a
@@ -143,13 +155,13 @@ export function useFormulationWorkspace(formulationId: string | null) {
   // Tauri's native close event, and never reliably shows a dialog inside the
   // desktop webview (see `lib/unsavedWork.ts`).
   useEffect(() => {
-    if (!formulationId || !draft.value || !dirty) return;
+    if (!formulationId || !draft.value || !unsaved) return;
     const key = `formulation:${formulationId}`;
     registerUnsavedWork(key, {
       save: () => saveDraft({ ...draft.value!, updatedAt: new Date().toISOString(), dirty: true }),
     });
     return () => unregisterUnsavedWork(key);
-  }, [formulationId, draft.value, dirty]);
+  }, [formulationId, draft.value, unsaved]);
 
   // ---------------------------------------------------------------- actions ---
 
@@ -180,6 +192,7 @@ export function useFormulationWorkspace(formulationId: string | null) {
         await saveFormulation({ ...project, currentVersionId: version.id, updatedAt: new Date().toISOString() });
         await appendAudit(auditEvent(project.id, "version.saved", { versionId: version.id, detail: changeReason }));
         await discardDraft(project.id);
+        setPersistedKey(null);
         setVersions((prev) => [version, ...prev]);
         draft.reset(draftFromVersion(version));
         setPendingBranchName(undefined);
@@ -326,4 +339,9 @@ export function useFormulationWorkspace(formulationId: string | null) {
     onApplySystemSubstitution,
     onApplyCorrectiveActionDraft,
   };
+}
+
+/** What a draft says, without its save time or flag: two drafts with the same key hold the same work. */
+export function draftContentKey(d: FormulationDraft): string {
+  return JSON.stringify({ ...d, updatedAt: null, dirty: null });
 }
