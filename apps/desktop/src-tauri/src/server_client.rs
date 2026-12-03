@@ -328,15 +328,16 @@ pub struct FlushReport {
     pub sign_in_required: bool,
 }
 
-/// Send due items of this owner, oldest first. Stops at the first retryable failure so items keep
-/// their order and an unreachable server is not hammered.
-pub(crate) fn flush(conn: &Connection, s: &Session, owner: &str, now: i64) -> Result<FlushReport, String> {
+/// Send due items of this owner, oldest first (all pending items when `ignore_backoff`, i.e. the user
+/// pressed "Send now"). Stops at the first retryable failure so items keep their order and an
+/// unreachable server is not hammered.
+pub(crate) fn flush(conn: &Connection, s: &Session, owner: &str, now: i64, ignore_backoff: bool) -> Result<FlushReport, String> {
     let mut report = FlushReport::default();
     let due: Vec<(i64, String, String, String, String, i64)> = {
         let mut st = conn
-            .prepare("SELECT id, idempotency_key, method, path, body, attempts FROM outbox WHERE state='pending' AND owner=?1 AND next_attempt_at <= ?2 ORDER BY id")
+            .prepare("SELECT id, idempotency_key, method, path, body, attempts FROM outbox WHERE state='pending' AND owner=?1 AND (?3 OR next_attempt_at <= ?2) ORDER BY id")
             .map_err(|e| e.to_string())?;
-        let rows = st.query_map(params![owner, now], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))).map_err(|e| e.to_string())?;
+        let rows = st.query_map(params![owner, now, ignore_backoff], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))).map_err(|e| e.to_string())?;
         rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
     };
     for (id, key, method, path, body, attempts) in due {
@@ -647,7 +648,7 @@ fn flush_now(conn: &Connection, app: &AppHandle, ignore_backoff: bool) -> Result
     let device = device_id(conn)?;
     let version = client_version(app);
     let s = Session { base_url: &url, token: Some(&t), device_id: &device, client_version: &version };
-    let report = flush(conn, &s, &owner_of(&url, &user), if ignore_backoff { i64::MAX } else { now_secs() })?;
+    let report = flush(conn, &s, &owner_of(&url, &user), now_secs(), ignore_backoff)?;
     if report.sign_in_required {
         forget_token(conn)?;
     }
@@ -767,20 +768,20 @@ mod tests {
         });
         enqueue_job(&conn, "o", "optimize.advanced", &problem, 0).unwrap();
         enqueue_job(&conn, "o", "optimize.advanced", &serde_json::json!({}), 0).unwrap();
-        assert_eq!(flush(&conn, &s, "o", 1).unwrap(), FlushReport { sent: 1, rejected: 1, ..Default::default() });
+        assert_eq!(flush(&conn, &s, "o", 1, false).unwrap(), FlushReport { sent: 1, rejected: 1, ..Default::default() });
         let items = list_outbox(&conn).unwrap();
         let sent = items.iter().find(|i| i.state == "sent").unwrap().clone();
         assert!(items.iter().any(|i| i.state == "rejected" && i.last_error.as_deref().unwrap_or("").contains("schemaVersion")));
         // The answer was "lost": the item goes back to pending and is replayed with the same key.
         conn.execute("UPDATE outbox SET state='pending' WHERE id=?1", [sent.id]).unwrap();
-        assert_eq!(flush(&conn, &s, "o", 2).unwrap().sent, 1);
+        assert_eq!(flush(&conn, &s, "o", 2, false).unwrap().sent, 1);
         let replayed = list_outbox(&conn).unwrap().into_iter().find(|i| i.id == sent.id).unwrap();
         assert_eq!(replayed.response.unwrap()["id"], sent.response.unwrap()["id"], "one submission, one job");
 
         // Two devices edit the same record from revision 0: the second is kept as a conflict branch.
         let first = enqueue_record(&conn, "o", "materials", "M-J", &serde_json::json!({ "code": "M-J", "name": "first" }), 0, 3).unwrap();
         let second = enqueue_record(&conn, "o", "materials", "M-J", &serde_json::json!({ "code": "M-J", "name": "second" }), 0, 3).unwrap();
-        assert_eq!(flush(&conn, &s, "o", 4).unwrap(), FlushReport { sent: 1, conflicts: 1, ..Default::default() });
+        assert_eq!(flush(&conn, &s, "o", 4, false).unwrap(), FlushReport { sent: 1, conflicts: 1, ..Default::default() });
         let items = list_outbox(&conn).unwrap();
         assert_eq!(items.iter().find(|i| i.id == first.id).unwrap().response.as_ref().unwrap()["revision"], 1);
         let branch = items.iter().find(|i| i.id == second.id).unwrap();
@@ -814,7 +815,7 @@ mod tests {
             (409, r#"{"error":{"code":"edit_conflict","message":"Someone changed this record since you read it.","conflictId":"c-1","currentRevision":2}}"#),
             (202, r#"{"id":"j"}"#),
         ]);
-        let r = flush(&conn, &session(&url), "o", 1).unwrap();
+        let r = flush(&conn, &session(&url), "o", 1, false).unwrap();
         assert_eq!((r.conflicts, r.sent), (1, 1));
         let head = seen.lock().unwrap()[0].clone();
         assert!(head.starts_with("PUT /v1/records/materials/M%201%2Fx HTTP/1.1"), "{head}");
@@ -840,6 +841,32 @@ mod tests {
         let body = import_body(vec![("materials".into(), vec![serde_json::json!({ "code": "M-1" })]), ("suppliers".into(), vec![])], users, "dev_1", true);
         assert_eq!(body["records"], serde_json::json!([{ "collection": "materials", "body": { "code": "M-1" } }]));
         assert_eq!((body["dryRun"].as_bool(), body["sourceDevice"].as_str()), (Some(true), Some("dev_1")));
+    }
+
+    /// ECO-02.010 acceptance, one workstation per run. Its outbox lives in `FORMULAB_ACCEPT_DIR`, so the
+    /// same workstation can be "switched off" between phases. Run on each real workstation (or twice on
+    /// one computer with two directories and device ids):
+    /// `FORMULAB_ACCEPT_URL`, `FORMULAB_ACCEPT_TOKEN`, `FORMULAB_ACCEPT_DEVICE`, `FORMULAB_ACCEPT_DIR`,
+    /// `FORMULAB_ACCEPT_PHASE` = job:<kind>:<input json> | record:<collection>:<key>:<base>:<body json> | flush | status,
+    /// then `cargo test --lib acceptance_workstation -- --ignored --nocapture`. Prints one `ACCEPT {json}` line.
+    #[test]
+    #[ignore]
+    fn acceptance_workstation() {
+        let var = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k}"));
+        let (url, token, device, dir, phase) = (var("FORMULAB_ACCEPT_URL"), var("FORMULAB_ACCEPT_TOKEN"), var("FORMULAB_ACCEPT_DEVICE"), var("FORMULAB_ACCEPT_DIR"), var("FORMULAB_ACCEPT_PHASE"));
+        let conn = open_client_db(&std::path::Path::new(&dir).join("client.db")).unwrap();
+        let s = Session { base_url: &url, token: Some(&token), device_id: &device, client_version: "formulab/acceptance" };
+        let owner = device.as_str();
+        if let Some(rest) = phase.strip_prefix("job:") {
+            let (kind, input) = rest.split_once(':').unwrap();
+            enqueue_job(&conn, owner, kind, &serde_json::from_str(input).unwrap(), now_secs()).unwrap();
+        } else if let Some(rest) = phase.strip_prefix("record:") {
+            let mut parts = rest.splitn(4, ':');
+            let (collection, key, base, body) = (parts.next().unwrap(), parts.next().unwrap(), parts.next().unwrap(), parts.next().unwrap());
+            enqueue_record(&conn, owner, collection, key, &serde_json::from_str(body).unwrap(), base.parse().unwrap(), now_secs()).unwrap();
+        }
+        let report = if phase == "status" { FlushReport::default() } else { flush(&conn, &s, owner, now_secs(), true).unwrap() };
+        println!("ACCEPT {}", serde_json::json!({ "report": report, "outbox": list_outbox(&conn).unwrap() }));
     }
 
     #[test]
@@ -898,16 +925,21 @@ mod tests {
 
         // 1st round: server down (503) → kept, backed off, order preserved.
         let (url, _) = mock(vec![(503, "")]);
-        let r = flush(&conn, &session(&url), "owner-a", 1000).unwrap();
+        let r = flush(&conn, &session(&url), "owner-a", 1000, false).unwrap();
         assert_eq!(r, FlushReport { retrying: 1, ..Default::default() });
         let after = &list_outbox(&conn).unwrap()[0];
         assert_eq!((after.state.as_str(), after.attempts, after.next_attempt_at), ("pending", 1, 1005));
         // Not due yet: nothing is sent.
-        assert_eq!(flush(&conn, &session(&url), "owner-a", 1001).unwrap(), FlushReport::default());
+        assert_eq!(flush(&conn, &session(&url), "owner-a", 1001, false).unwrap(), FlushReport::default());
+        // "Send now" while the server is still down: tried at once, backed off from the real time.
+        let (url, _) = mock(vec![(503, "")]);
+        assert_eq!(flush(&conn, &session(&url), "owner-a", 1001, true).unwrap().retrying, 1);
+        let after = &list_outbox(&conn).unwrap()[0];
+        assert_eq!((after.attempts, after.next_attempt_at), (2, 1011));
 
         // 2nd round: accepted; the same idempotency key and the client headers were sent.
         let (url, seen) = mock(vec![(202, r#"{"id":"job-1","state":"queued"}"#)]);
-        let r = flush(&conn, &session(&url), "owner-a", 2000).unwrap();
+        let r = flush(&conn, &session(&url), "owner-a", 2000, false).unwrap();
         assert_eq!(r.sent, 1);
         let head = seen.lock().unwrap()[0].to_lowercase();
         assert!(head.contains(&format!("idempotency-key: {}", item.idempotency_key.to_lowercase())));
@@ -926,12 +958,12 @@ mod tests {
         enqueue_job(&conn, "owner-b", "optimize.advanced", &serde_json::json!({}), 0).unwrap();
 
         let (url, _) = mock(vec![(401, "")]);
-        let r = flush(&conn, &session(&url), "owner-a", 10).unwrap();
+        let r = flush(&conn, &session(&url), "owner-a", 10, false).unwrap();
         assert!(r.sign_in_required);
         assert!(list_outbox(&conn).unwrap().iter().all(|i| i.state == "pending" && i.attempts == 0));
 
         let (url, seen) = mock(vec![(400, r#"{"error":{"message":"The job input does not match its contract."}}"#), (202, r#"{"id":"j2"}"#)]);
-        let r = flush(&conn, &session(&url), "owner-a", 10).unwrap();
+        let r = flush(&conn, &session(&url), "owner-a", 10, false).unwrap();
         assert_eq!((r.rejected, r.sent), (1, 1));
         assert_eq!(seen.lock().unwrap().len(), 2, "owner-b's item is never sent under owner-a's sign-in");
         let items = list_outbox(&conn).unwrap();

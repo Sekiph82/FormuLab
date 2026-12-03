@@ -41,7 +41,7 @@ describe("server backup and restore", () => {
     const manifest = await backup(pg.url, file, { pgBin: pgBin(), serverVersion: "test" });
     expect(manifest.dumpSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(manifest.rowCounts).toMatchObject({ records: 1, record_revisions: 2, users: 1 });
-    expect(manifest.migrations).toHaveLength(5);
+    expect(manifest.migrations[0]).toMatch(/^1:001_initial.sql:[0-9a-f]{64}$/);
 
     const target = await otherDb("restored");
     const restored = await restore(target, file, { pgBin: pgBin() });

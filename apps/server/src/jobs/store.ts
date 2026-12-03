@@ -16,6 +16,10 @@ export interface JobStore {
   addProgress(id: string, message: string): Promise<void>;
   /** queued → cancelled at once; running → cancelling (the runner stops it). False when already finished. */
   requestCancel(id: string): Promise<boolean>;
+  /** Optional for stores shared by several processes: mark this worker's jobs as alive. */
+  heartbeat?(workerId: string, ids: string[]): Promise<void>;
+  /** Optional: end jobs whose worker stopped sending heartbeats; returns how many. */
+  reapAbandoned?(olderThanSeconds: number): Promise<number>;
   finish(id: string, outcome: { state: "succeeded"; result: JobResult } | { state: "failed"; error: string } | { state: "cancelled" }): Promise<void>;
 }
 

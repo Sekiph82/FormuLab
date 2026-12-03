@@ -56,6 +56,8 @@ export async function nextFreeRevision(c: PoolClient, companyId: string, collect
   return r.rows[0].n as number;
 }
 
+export const ABANDONED_JOB_ERROR = "The server stopped while this job was running; submit it again.";
+
 /** Collection name under which draft conflicts are kept; key is `<formulationId>/<ownerId>`. */
 export const DRAFTS = "formulation_drafts";
 
@@ -272,7 +274,7 @@ export class PgJobStore implements JobStore {
 
   async claimNext(workerId: string, kinds: string[]) {
     const r = await this.pool.query(
-      `UPDATE jobs SET state='running', started_at=now(), worker_id=$1
+      `UPDATE jobs SET state='running', started_at=now(), heartbeat_at=now(), worker_id=$1
          WHERE id = (SELECT id FROM jobs WHERE state='queued' AND kind = ANY($2) ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
        RETURNING *`,
       [workerId, kinds],
@@ -298,6 +300,21 @@ export class PgJobStore implements JobStore {
       [id],
     );
     return (r.rowCount ?? 0) > 0;
+  }
+
+  async heartbeat(workerId: string, ids: string[]) {
+    if (!ids.length) return;
+    await this.pool.query("UPDATE jobs SET heartbeat_at=now() WHERE worker_id=$1 AND id = ANY($2::uuid[]) AND state IN ('running','cancelling')", [workerId, ids]);
+  }
+
+  async reapAbandoned(olderThanSeconds: number) {
+    const r = await this.pool.query(
+      `UPDATE jobs SET state = CASE WHEN state='cancelling' THEN 'cancelled' ELSE 'failed' END,
+              error = CASE WHEN state='cancelling' THEN NULL ELSE $2 END, finished_at=now()
+        WHERE state IN ('running','cancelling') AND COALESCE(heartbeat_at, started_at) < now() - make_interval(secs => $1)`,
+      [olderThanSeconds, ABANDONED_JOB_ERROR],
+    );
+    return r.rowCount ?? 0;
   }
 
   async finish(id: string, outcome: Parameters<JobStore["finish"]>[1]) {

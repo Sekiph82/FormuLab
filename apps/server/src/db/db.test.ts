@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { computeVersionContentHash, type FormulationVersion } from "@formulab/shared";
 import { startTempPostgres, type TempPostgres } from "./testPostgres";
 import { loadMigrations, migrate } from "./migrate";
-import { FormulationStore, PgJobStore, RecordStore, StoreError } from "./stores";
+import { ABANDONED_JOB_ERROR, FormulationStore, PgJobStore, RecordStore, StoreError } from "./stores";
 import { JobRunner } from "../jobs/runner";
 import type { Executor } from "../jobs/executors";
 
@@ -80,6 +80,26 @@ describe("formulations", () => {
 });
 
 describe("PostgreSQL job queue", () => {
+  it("ends jobs whose server process stopped instead of leaving them running forever (ECO-02.010)", async () => {
+    const pool = pg!.pool;
+    const store = new PgJobStore(pool, "co-live");
+    const runnerStore = new PgJobStore(pool);
+    const dead = await store.create("echo", { n: 1 }, "u1");
+    const cancelling = await store.create("echo", { n: 2 }, "u1");
+    const alive = await store.create("echo", { n: 3 }, "u1");
+    for (let i = 0; i < 3; i++) await runnerStore.claimNext(i < 2 ? "worker-dead" : "worker-alive", ["echo"]);
+    await runnerStore.requestCancel(cancelling.id);
+    await pool.query("UPDATE jobs SET heartbeat_at = now() - interval '5 minutes' WHERE worker_id='worker-dead'");
+    await runnerStore.heartbeat("worker-alive", [alive.id]);
+    expect(await runnerStore.reapAbandoned(120)).toBe(2);
+    expect(await store.get(dead.id)).toMatchObject({ state: "failed", error: ABANDONED_JOB_ERROR });
+    expect(await store.get(cancelling.id)).toMatchObject({ state: "cancelled" });
+    expect((await store.get(alive.id))!.state).toBe("running");
+    // A late answer from the stopped worker does not overwrite the recorded outcome.
+    await runnerStore.finish(dead.id, { state: "cancelled" });
+    expect((await store.get(dead.id))!.state).toBe("failed");
+  });
+
   it("lets two runners share the queue without running a job twice, and keeps progress in order", async () => {
     const { pool } = need();
     const store = new PgJobStore(pool, "co-1");

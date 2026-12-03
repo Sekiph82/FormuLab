@@ -160,6 +160,10 @@ Implemented in ECO-02.004 (`apps/server/src/auth/`, migration `002_auth.sql`):
   A draft is private until its author shares it; shared drafts are visible read-only to people who can
   view formulations. Drafts are validated with the shared `formulationDraftSchema`. Saved versions
   stay write-once (ECO-02.003).
+- Abandoned jobs (ECO-02.010): runners stamp a heartbeat every 10 s on the jobs they run; a running job
+  without one for 120 s (its server process stopped) is ended as failed with "The server stopped while
+  this job was running; submit it again." (or cancelled if cancellation was asked). It is never re-run
+  silently, and a late answer from the stopped worker cannot overwrite that outcome.
 - Job progress lines are now written strictly in the order the engine reports them (a race between
   concurrent progress writes was found by the PostgreSQL queue test and fixed in the runner).
 

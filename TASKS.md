@@ -6,11 +6,11 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 ## Project Status
 
-- Current Milestone: ECO-02
-- Current Sprint: ECO-02-S01
-- Current Task: ECO-02.010 — ECO-02 acceptance: two workstations (laboratory and production) plus server jobs with every desktop off
+- Current Milestone: ECO-03
+- Current Sprint: ECO-03-S01
+- Current Task: ECO-03.003 — ERP master-data read projections (UUID, SKU, material, supplier, price, stock, FX, BOM) from the change feed and snapshot into the local cache
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-03.002 — Corporate identity: desktop PKCE sign-in against the company IdP, service account for the server
+- Next Task: ECO-03.004 — Authorized commands to ERP (supplier, price and BOM changes; stock adjustments as ledger movements) with idempotency, expected version and re-authorization
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 249
-- Remaining Tasks: 12
-- Completion: 95.4%
+- Completed Tasks: 250
+- Remaining Tasks: 11
+- Completion: 95.8%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -450,13 +450,13 @@ Company-hosted specialist service and central store reusing the existing headles
 - [x] ECO-02.007 — Multi-user collaboration: immutable revisions, conflict branches, draft permissions
 - [x] ECO-02.008 — Non-destructive migration of existing local records into the central store with validation and rollback
 - [x] ECO-02.009 — Portable container deployment, backup/restore and GitHub-blocked install of the server
-- [~] ECO-02.010 — ECO-02 acceptance: two workstations (laboratory and production) plus server jobs with every desktop off
+- [x] ECO-02.010 — ECO-02 acceptance: two workstations (laboratory and production) plus server jobs with every desktop off
 
 ## Sprint ECO-03-S01 — ERP integration (FL-INTEGRATION)
 Consumes the ERP lead's pinned contract v1 (fmcg-erp-system `contracts/`, `docs/ecosystem/`). FormuLab never edits the ERP repository; discrepancies and dependency status go to the ERP lead through `docs/ecosystem/FORMULAB_HANDOFF_STATUS.md`.
 - [x] ECO-03.001 — Pin and review ERP contract v1 (version and hash) against FormuLab schemas — pinned povu-ecosystem 1.2.1 / f43902fe…bc3bc (fmcg-erp-system 7ab5d8b7; earlier 1.2.0, 1.1.0 and 1.0.0), hashes reproduced; discrepancies in docs/ecosystem/FORMULAB_HANDOFF_STATUS.md
-- [ ] ECO-03.002 — Corporate identity: desktop PKCE sign-in against the company IdP, service account for the server
-- [ ] ECO-03.003 — ERP master-data read projections (UUID, SKU, material, supplier, price, stock, FX, BOM) from the change feed and snapshot into the local cache
+- [!] ECO-03.002 — Corporate identity: desktop PKCE sign-in against the company IdP, service account for the server — BLOCKED: waits on ERP gate E3 (company IdP, M57.S03.T003); the server's client-credentials client is built with ECO-03.003
+- [~] ECO-03.003 — ERP master-data read projections (UUID, SKU, material, supplier, price, stock, FX, BOM) from the change feed and snapshot into the local cache
 - [ ] ECO-03.004 — Authorized commands to ERP (supplier, price and BOM changes; stock adjustments as ledger movements) with idempotency, expected version and re-authorization
 - [ ] ECO-03.005 — Publish FormuLab-owned chemical data and approval events
 - [ ] ECO-03.006 — ERP-callable specialist services with service tokens: discovery, search, optimization, compatibility, safety, substitution, research, laboratory, stability, regulatory

@@ -13,6 +13,7 @@ export class JobRunner {
   private readonly executors: Map<string, Executor>;
   private readonly running = new Map<string, AbortController>();
   private timer?: NodeJS.Timeout;
+  private liveness?: NodeJS.Timeout;
 
   constructor(private readonly store: JobStore, executors: Executor[], private readonly concurrency = 2) {
     this.executors = new Map(executors.map((e) => [e.kind, e]));
@@ -22,13 +23,22 @@ export class JobRunner {
     return [...this.executors.keys()];
   }
 
-  start(pollMs = 500) {
+  start(pollMs = 500, heartbeatMs = 10_000, abandonedAfterSeconds = 120) {
     this.timer ??= setInterval(() => void this.tick(), pollMs);
+    this.liveness ??= setInterval(() => void this.keepAlive(abandonedAfterSeconds).catch(() => {}), heartbeatMs);
+  }
+
+  /** Heartbeat for this worker's jobs; end jobs of workers that stopped (another process may have died). */
+  async keepAlive(abandonedAfterSeconds = 120) {
+    await this.store.heartbeat?.(this.workerId, [...this.running.keys()]);
+    await this.store.reapAbandoned?.(abandonedAfterSeconds);
   }
 
   async stop() {
     if (this.timer) clearInterval(this.timer);
+    if (this.liveness) clearInterval(this.liveness);
     this.timer = undefined;
+    this.liveness = undefined;
     for (const c of this.running.values()) c.abort();
   }
 
