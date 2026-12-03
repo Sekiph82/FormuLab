@@ -1,5 +1,5 @@
 # FormuLab Server: PostgreSQL + server + TLS proxy (ECO-02.009). See docs/ecosystem/FORMULAB_SERVER_ARCHITECTURE.md §5a.
-#   cp .env.example .env   (set FORMULAB_DB_PASSWORD; FORMULAB_HOSTNAME for a real name)
+#   cp server.env.example .env   (set FORMULAB_DB_PASSWORD; FORMULAB_HOSTNAME for a real name)
 #   docker compose up -d
 # Only the proxy publishes a port. Backups land in ./backups.
 name: formulab

@@ -35,7 +35,7 @@ copy("runtime/pipeline", "runtime/pipeline", noTests);
 copy("apps/server/python/requirements.lock", "python/requirements.lock");
 copy("deploy/server/docker-compose.yml", "deploy/docker-compose.yml");
 copy("deploy/server/Caddyfile", "deploy/Caddyfile");
-copy("deploy/server/.env.example", "deploy/.env.example");
+copy("deploy/server/server.env.example", "deploy/server.env.example");
 copy("apps/server/Dockerfile", "deploy/Dockerfile");
 
 // Wheels exactly as locked (hash-checked by pip on download and again on install).
