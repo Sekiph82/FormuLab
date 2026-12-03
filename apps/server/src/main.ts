@@ -15,6 +15,7 @@ import { ErpClient } from "./erp/client";
 import { ErpSync, readProjections } from "./erp/sync";
 import { ErpCommands } from "./erp/commands";
 import { ErpArtifacts } from "./erp/artifacts";
+import { FormulaReleases } from "./erp/releases";
 
 const env = process.env;
 const repoRoot = resolve(env.FORMULAB_REPO_ROOT ?? process.cwd());
@@ -125,7 +126,7 @@ async function main() {
     const tick = () => {
       if (busy) return;
       busy = true;
-      erpSync!.run().then((r) => outgoing.retryQueued().then(() => r)).then((r) => r.applied && console.log(`erp sync: ${JSON.stringify(r)}`), (e) => console.error(`erp sync: ${e instanceof Error ? e.message : e}`)).finally(() => { busy = false; });
+      erpSync!.run().then((r) => outgoing.retryQueued().then(() => new FormulaReleases(pool, erpCompany, erpClient).retryPending()).then(() => r)).then((r) => r.applied && console.log(`erp sync: ${JSON.stringify(r)}`), (e) => console.error(`erp sync: ${e instanceof Error ? e.message : e}`)).finally(() => { busy = false; });
     };
     tick();
     setInterval(tick, Number(env.FORMULAB_ERP_SYNC_SECONDS ?? 60) * 1000);
@@ -142,6 +143,7 @@ async function main() {
     drafts: (companyId) => new DraftStore(pool, companyId),
     importer: (companyId) => new Importer(pool, companyId),
     // Commands go to the ERP only for the company bound to it; other companies' commands stay stored.
+    releases: (companyId) => new FormulaReleases(pool, companyId, companyId === erpCompany ? erpClient : undefined),
     erpArtifacts: (companyId) => new ErpArtifacts(pool, companyId, companyId === erpCompany ? erpClient : undefined),
     erpCommands: (companyId) => new ErpCommands(pool, companyId, companyId === erpCompany ? erpClient : undefined),
     erp: (companyId) => ({

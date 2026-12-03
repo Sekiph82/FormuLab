@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-03
 - Current Sprint: ECO-03-S01
-- Current Task: ECO-03.007 — Formulation release package: stable IDs, canonical content hash, evidence, named human approval, revocation and supersession
+- Current Task: ECO-03.008 — ERP pilot feedback and PackLab approved packaging revisions (via ERP) with impact flags on stability and claims
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-03.008 — ERP pilot feedback and PackLab approved packaging revisions (via ERP) with impact flags on stability and claims
+- Next Task: ECO-03.009 — Deprecate duplicate commercial editing after verified synchronized replacements
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 255
-- Remaining Tasks: 6
-- Completion: 97.7%
+- Completed Tasks: 256
+- Remaining Tasks: 5
+- Completion: 98.1%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -460,8 +460,8 @@ Consumes the ERP lead's pinned contract v1 (fmcg-erp-system `contracts/`, `docs/
 - [x] ECO-03.004 — Authorized commands to ERP (supplier, price and BOM changes; stock adjustments as ledger movements) with idempotency, expected version and re-authorization
 - [x] ECO-03.005 — Publish FormuLab-owned chemical data and approval events — per the ERP lead (2026-12-03) through the formula release: approved SDS as an ERP artifact (kind sds), approval in formula_release.approval; FormuLab feed is a v2 candidate
 - [x] ECO-03.006 — ERP-callable specialist services with service tokens: discovery, search, optimization, compatibility, safety, substitution, research, laboratory, stability, regulatory
-- [~] ECO-03.007 — Formulation release package: stable IDs, canonical content hash, evidence, named human approval, revocation and supersession
-- [ ] ECO-03.008 — ERP pilot feedback and PackLab approved packaging revisions (via ERP) with impact flags on stability and claims
+- [x] ECO-03.007 — Formulation release package: stable IDs, canonical content hash, evidence, named human approval, revocation and supersession
+- [~] ECO-03.008 — ERP pilot feedback and PackLab approved packaging revisions (via ERP) with impact flags on stability and claims
 - [ ] ECO-03.009 — Deprecate duplicate commercial editing after verified synchronized replacements
 - [ ] ECO-03.010 — Enterprise installer and update, private deployment and GitHub-blocked tests
 - [ ] ECO-03.011 — ECO-03 acceptance: ERP plus two FormuLab clients, both directions, GUI evidence

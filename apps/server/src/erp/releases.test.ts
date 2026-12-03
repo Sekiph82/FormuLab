@@ -1,0 +1,143 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { canonicalizeForFingerprint, computeVersionContentHash, sha256Hex } from "@formulab/shared";
+import { startTempPostgres, type TempPostgres } from "../db/testPostgres";
+import { migrate } from "../db/migrate";
+import { FormulationStore } from "../db/stores";
+import { AuthService } from "../auth/service";
+import { createApp } from "../app";
+import { ErpClient } from "./client";
+import { FormulaReleases } from "./releases";
+
+// ECO-03.007 — formula release packages to the ERP (synthetic POVU data, mock ERP).
+const ERP_CO = "0b5c2f4e-7a1d-4e6b-9c3a-2f8e1d4c6a01";
+const SUBJECT = "6f1c2d3e-4b5a-4c6d-8e7f-0123456789ab";
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const line = (n: number, code: string, percent: string) => ({ id: `l${n}`, lineNumber: n, phase: "A", materialCode: code, displayName: code, percent, isQsToHundred: false, functions: [], provenance: {} });
+
+let pg: TempPostgres | undefined;
+let app: Server;
+let base = "";
+let erpBase = "";
+const received: any[] = [];
+const answers: number[] = [];
+const erp = createServer(async (req, res) => {
+  let raw = "";
+  for await (const c of req) raw += c;
+  const send = (s: number, b: unknown) => res.writeHead(s, { "content-type": "application/json" }).end(JSON.stringify(b));
+  if (req.url === "/token") return send(200, { access_token: "svc", expires_in: 3600 });
+  const body = JSON.parse(raw);
+  received.push(body);
+  const status = answers.shift() ?? 201;
+  if (status >= 500) return send(status, { code: "unavailable", retryable: true });
+  send(status, { release_id: body.release_id, recipe_code: `FL${body.source.version_number}`, status: "draft" });
+});
+const tokens: Record<string, string> = {};
+let releases: FormulaReleases;
+let approverId = "";
+
+async function saveVersion(store: FormulationStore, n: number, lines: ReturnType<typeof line>[]) {
+  const version = { schemaVersion: "1.0", id: `ver-${n}`, formulationId: "form-1", versionNumber: n, basisBatchKg: "1000", lines, createdAt: "2026-12-01T00:00:00Z" } as Record<string, unknown>;
+  version.contentHash = await computeVersionContentHash(version as never);
+  await store.addVersion(version as never, "seed");
+  await store.addApproval({ id: `appr-${n}`, formulationId: "form-1", versionId: `ver-${n}`, status: "production_approved", decision: "approved", approvedBy: approverId, approvedByRole: "quality_manager", approvedAt: "2026-12-02T10:00:00Z", justification: "Pilot and stability passed (synthetic)." });
+}
+
+beforeAll(async () => {
+  pg = await startTempPostgres();
+  if (!pg) return;
+  await migrate(pg.pool);
+  await new Promise<void>((r) => erp.listen(0, "127.0.0.1", r));
+  erpBase = `http://127.0.0.1:${(erp.address() as AddressInfo).port}`;
+  const auth = new AuthService(pg.pool);
+  approverId = (await auth.createUser({ companyId: "co", username: "qm", displayName: "Quality Manager", role: "quality_manager", password: "qm-password-1234" })).id;
+  await auth.linkIdpSubject("qm", SUBJECT);
+  await auth.createUser({ companyId: "co", username: "res", displayName: "Res", role: "researcher", password: "res-password-1234" });
+  await pg.pool.query("INSERT INTO erp_sync_state (company_id, erp_company_id) VALUES ('co', $1)", [ERP_CO]);
+  const xw = async (n: number, entity: string, external: string, code: string) =>
+    pg!.pool.query("INSERT INTO erp_projections (company_id, entity, record_id, version, sequence, op, data, committed_at) VALUES ('co','crosswalk',$1,1,$2,'upsert',$3,now())", [
+      uuid(900 + n), n, JSON.stringify({ id: uuid(900 + n), entity, erp_id: uuid(n), erp_code: code, system: "formulab", external_id: external, status: "active" }),
+    ]);
+  await xw(1, "product", "FL-DISH-01", "SKU-POVU-DISH-500");
+  await xw(2, "material", "MAT-SLES", "RM-SLES-70");
+  await xw(4, "material", "MAT-WATER", "RM-WATER");
+  await pg.pool.query("INSERT INTO erp_artifacts (company_id, content_sha256, kind, version_id, artifact, uploaded_by) VALUES ('co',$1,'sds','ver-1',$2,'seed')", [
+    "c".repeat(64), JSON.stringify({ artifact_id: uuid(77), media_type: "application/pdf", byte_size: 1234, content_sha256: "c".repeat(64), file_name: "SDS-form-1-ver-1.pdf", kind: "sds" }),
+  ]);
+  const store = new FormulationStore(pg.pool, "co");
+  await store.putFormulation("form-1", { id: "form-1", code: "FL-DISH-01", name: "POVU Dish Liquid (synthetic)" }, "seed");
+  await saveVersion(store, 1, [line(1, "MAT-SLES", "12.5"), line(2, "MAT-WATER", "87.5")]);
+  await saveVersion(store, 2, [line(1, "MAT-SLES", "13"), line(2, "MAT-WATER", "87")]);
+  await saveVersion(store, 3, [line(1, "MAT-SLES", "12"), line(2, "MAT-NACL", "1"), line(3, "MAT-WATER", "87")]);
+  const client = new ErpClient({ baseUrl: erpBase, tokenUrl: `${erpBase}/token`, clientId: "fl", clientSecret: "s", scope: "formula_release.import", clientVersion: "formulab/0.1.0" });
+  releases = new FormulaReleases(pg.pool, "co", client);
+  app = createApp({ auth, releases: (c) => new FormulaReleases(pg!.pool, c, client) });
+  await new Promise<void>((r) => app.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
+  for (const u of ["qm", "res"]) tokens[u] = ((await (await fetch(`${base}/v1/auth/login`, { method: "POST", body: JSON.stringify({ username: u, password: `${u}-password-1234` }) })).json()) as { token: string }).token;
+}, 120_000);
+afterAll(async () => {
+  app?.close();
+  erp.close();
+  await pg?.stop();
+}, 60_000);
+
+const call = async (who: string, method: string, path: string, body?: unknown) => {
+  const res = await fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${tokens[who]}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: res.status, json: (await res.json()) as Record<string, any> };
+};
+
+describe("formula release packages", () => {
+  it("releases a production-approved version with the named approver, crosswalked lines and the SDS artifact", async () => {
+    if (!pg) throw new Error("PostgreSQL binaries not found (set FORMULAB_PG_BIN).");
+    const r = await call("qm", "POST", "/v1/erp/releases", { versionId: "ver-1", shelfLifeDays: 730 });
+    expect(r.status).toBe(201);
+    expect(r.json.state).toBe("imported");
+    const sent = received[0];
+    expect(sent).toMatchObject({
+      release_id: r.json.releaseId, company_id: ERP_CO, status: "production_approved", product: { id: uuid(1), code: "SKU-POVU-DISH-500" },
+      source: { system: "formulab", formula_code: "FL-DISH-01", version_id: "ver-1", version_number: 1 }, shelf_life_days: 730,
+      lines: [{ material: { id: uuid(2), code: "RM-SLES-70" }, percent: "12.5" }, { material: { id: uuid(4), code: "RM-WATER" }, percent: "87.5" }],
+      approval: { decision: "approved", approver: { user_id: SUBJECT, display_name: "Quality Manager", role: "quality_manager" }, source_approval_id: "appr-1" },
+      artifacts: [{ artifact_id: uuid(77), kind: "sds" }],
+    });
+    expect(sent.content_sha256).toBe(await sha256Hex(canonicalizeForFingerprint({ product: sent.product, source: sent.source, basis: sent.basis, lines: sent.lines })));
+    expect(sent.approval.content_sha256).toBe(sent.content_sha256);
+    expect(r.json.events[0].detail.message).toBe(`release digest ${sent.content_sha256} produced from approved version digest ${sent.source.version_content_sha256}`);
+    // The same version again: the same release, not a second import.
+    expect((await call("qm", "POST", "/v1/erp/releases", { versionId: "ver-1" })).json.releaseId).toBe(r.json.releaseId);
+    expect(received).toHaveLength(1);
+  });
+
+  it("supersedes the formulation's previous release and keeps a release pending while the ERP is down", async () => {
+    answers.push(503);
+    const first = (await call("qm", "GET", "/v1/erp/releases?formulationId=form-1")).json as unknown as Array<{ releaseId: string }>;
+    const r = await call("qm", "POST", "/v1/erp/releases", { versionId: "ver-2" });
+    expect(r.json).toMatchObject({ state: "pending", supersedes: first[0].releaseId });
+    expect(received[1].source.supersedes_release_id).toBe(first[0].releaseId);
+    await releases.retryPending();
+    expect(await releases.get(r.json.releaseId)).toMatchObject({ state: "imported" });
+    expect(received[2].release_id).toBe(r.json.releaseId);
+    expect((await releases.get(first[0].releaseId))!.supersededBy).toBe(r.json.releaseId);
+  });
+
+  it("refuses a version the ERP must not receive, and people who may not approve for production", async () => {
+    const refused = await call("qm", "POST", "/v1/erp/releases", { versionId: "ver-3" });
+    expect(refused.status).toBe(400);
+    expect(refused.json.error.issues).toContain("Line 2 (MAT-NACL) has no active ERP crosswalk; materials are never matched by name.");
+    expect((await call("res", "POST", "/v1/erp/releases", { versionId: "ver-1" })).status).toBe(403);
+    expect((await call("res", "GET", "/v1/erp/releases")).status).toBe(200);
+  });
+
+  it("revokes a release on record and keeps the release itself unchanged", async () => {
+    const list = (await call("qm", "GET", "/v1/erp/releases")).json as unknown as Array<{ releaseId: string; versionId: string }>;
+    const id = list.find((x) => x.versionId === "ver-2")!.releaseId;
+    expect((await call("qm", "POST", `/v1/erp/releases/${id}/revoke`, { reason: "" })).status).toBe(400);
+    const revoked = await call("qm", "POST", `/v1/erp/releases/${id}/revoke`, { reason: "Supplier withdrew RM-SLES-70 (synthetic)." });
+    expect(revoked.json.state).toBe("revoked");
+    expect((await call("qm", "POST", `/v1/erp/releases/${id}/revoke`, { reason: "again" })).status).toBe(409);
+    await expect(pg!.pool.query("UPDATE formula_releases SET release='{}'::jsonb")).rejects.toThrow(/immutable/);
+    await expect(pg!.pool.query("DELETE FROM formula_release_events")).rejects.toThrow(/immutable/);
+  });
+});

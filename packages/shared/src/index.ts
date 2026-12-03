@@ -676,6 +676,7 @@ export * from "./engine/erpProjections";
 export * from "./engine/erpCommands";
 export * from "./engine/releaseChemicalData";
 export * from "./engine/specialistServices";
+export * from "./engine/formulaRelease";
 export * from "./engine/regulatoryChange";
 export * from "./engine/unitConversion";
 export * from "./engine/transformation";

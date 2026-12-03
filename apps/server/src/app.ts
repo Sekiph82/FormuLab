@@ -9,7 +9,7 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can, ERP_COMMAND_RULES, SPECIALIST_SERVICES, specialistService, ERP_ENTITY_AREAS, isErpCommandType, formulationDraftSchema, isErpFeedEntity, serverGenericWriteAllowed, validateJobInput } from "@formulab/shared";
+import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, APPROVAL_AUTHORITY, can, ERP_COMMAND_RULES, SPECIALIST_SERVICES, specialistService, ERP_ENTITY_AREAS, isErpCommandType, formulationDraftSchema, isErpFeedEntity, serverGenericWriteAllowed, validateJobInput } from "@formulab/shared";
 import { IdempotencyConflict, type JobStore } from "./jobs/store";
 import type { JobRunner } from "./jobs/runner";
 import { AuthError, type AuthService, type ServerUser } from "./auth/service";
@@ -17,6 +17,7 @@ import { DRAFTS, StoreError, type DraftStore, type RecordStore } from "./db/stor
 import type { Importer, ImportInput } from "./db/importer";
 import { ErpCommandInputError, type ErpCommands } from "./erp/commands";
 import type { ErpArtifacts } from "./erp/artifacts";
+import { ReleaseRefused, type FormulaReleases } from "./erp/releases";
 
 export const SERVER_VERSION = "0.1.0";
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
@@ -33,7 +34,7 @@ export const JOB_PERMISSIONS: Record<string, { area: string; capability: string 
   "rank.substitution": { area: "formulation", capability: "view" },
 };
 const STORE_ERROR_STATUS: Record<string, number> = {
-  append_only: 409, already_resolved: 409, sds_not_releasable: 409, erp_refused: 502, idempotency_conflict: 409, erp_not_connected: 409, already_rolled_back: 409, unknown_batch: 404, stale_base: 409, unknown_conflict: 404, unknown_collection: 404, not_your_draft: 403,
+  append_only: 409, already_resolved: 409, unknown_version: 404, unknown_release: 404, already_revoked: 409, reason_required: 400, sds_not_releasable: 409, erp_refused: 502, idempotency_conflict: 409, erp_not_connected: 409, already_rolled_back: 409, unknown_batch: 404, stale_base: 409, unknown_conflict: 404, unknown_collection: 404, not_your_draft: 403,
 };
 /** A registered job kind with no mapped permission is administrator-only, never open. */
 const ADMIN_ONLY = { area: "systemAdministration", capability: "administer" };
@@ -50,6 +51,7 @@ export interface ServerConfig {
   /** ECO-03.003: read side of the ERP master-data projections. */
   erpCommands?: (companyId: string) => ErpCommands;
   erpArtifacts?: (companyId: string) => ErpArtifacts;
+  releases?: (companyId: string) => FormulaReleases;
   erp?: (companyId: string) => { status(): Promise<unknown>; list(entity: string, includeTombstoned: boolean): Promise<unknown[]> };
 }
 
@@ -302,6 +304,37 @@ export function createApp(config: ServerConfig = {}): Server {
           return send(200, { collection, total: rows.length, records: rows.slice(0, limit) });
         }
         return deny(405, "method_not_allowed", s.kind === "job" ? "Use POST with {input}." : "Use GET.");
+      }
+
+      const rel = url.pathname.match(/^\/v1\/erp\/releases(?:\/([0-9a-f-]{36})(\/revoke)?)?$/);
+      if (config.releases && user && rel) {
+        const releases = config.releases(user.companyId);
+        if (req.method === "GET") {
+          if (!allowed("formulation", "view")) return deny(403, "forbidden", "Your role cannot read releases.");
+          if (!rel[1]) return send(200, await releases.list(url.searchParams.get("formulationId") ?? undefined));
+          const found = await releases.get(rel[1]);
+          return found ? send(200, found) : deny(404, "not_found", "No such release.");
+        }
+        // Releasing and revoking belong to the people who may approve for production.
+        if (!(APPROVAL_AUTHORITY.production_approved as readonly string[]).includes(user.role)) return deny(403, "forbidden", "Only a production approver can release or revoke a formula.");
+        if (req.method === "POST" && !rel[1]) {
+          const body = (await readJson(req)) as { versionId?: unknown; supersedesReleaseId?: unknown; shelfLifeDays?: unknown; approvedClaims?: unknown };
+          if (typeof body?.versionId !== "string") throw new HttpError(400, "version_required", "Send versionId.");
+          try {
+            return send(201, await releases.prepare(body.versionId, user, {
+              supersedesReleaseId: typeof body.supersedesReleaseId === "string" ? body.supersedesReleaseId : undefined,
+              shelfLifeDays: Number.isInteger(body.shelfLifeDays) ? (body.shelfLifeDays as number) : undefined,
+              approvedClaims: Array.isArray(body.approvedClaims) ? body.approvedClaims.filter((c): c is string => typeof c === "string") : undefined,
+            }));
+          } catch (e) {
+            if (e instanceof ReleaseRefused) return send(400, { error: { code: "not_releasable", message: e.message, issues: e.issues } });
+            throw e;
+          }
+        }
+        if (req.method === "POST" && rel[1] && rel[2]) {
+          const body = (await readJson(req)) as { reason?: unknown };
+          return send(200, await releases.revoke(rel[1], user, typeof body?.reason === "string" ? body.reason : ""));
+        }
       }
 
       if (config.erpArtifacts && user && url.pathname === "/v1/erp/artifacts/sds" && req.method === "POST") {

@@ -275,6 +275,33 @@ its chemical data reaches the ERP inside the formula release.
 - The SDS document itself (section 3 can disclose composition) leaves FormuLab only as that approved PDF,
   addressed to the ERP's restricted storage; composition lines travel only in the release.
 
+## 4g. Formula release package (ECO-03.007)
+
+`POST /v1/erp/releases {versionId[, supersedesReleaseId, shelfLifeDays, approvedClaims]}` by a person who may
+grant `production_approved` (`APPROVAL_AUTHORITY`); built by the shared `buildFormulaRelease`
+(`packages/shared/src/engine/formulaRelease.ts`) and sent to `POST /api/v1/ecosystem/formula-releases`.
+
+- Source of truth: the saved version (write-once), its latest approval record (must be a production
+  approval bound to the version's content digest, which must still verify), the approver's IdP subject
+  (`approval.approver.user_id`), active `formulab` crosswalks from the ERP feed for the product (by
+  formulation code) and every line's material (never by name), and the release artifacts already in ERP
+  storage (the approved SDS, ECO-03.005).
+- Lines: percentages normalised to the contract's decimal pattern and required to total exactly 100;
+  `source_material_id` keeps FormuLab's own material id; basis in kg.
+- `content_sha256` = SHA-256 of the canonical JSON (sorted keys, no whitespace) of `{product, source,
+  basis, lines}` as sent; `approval.content_sha256` is the same value; `source.version_content_sha256`
+  is FormuLab's version digest. The first event records "release digest X produced from approved version
+  digest Y".
+- Stable ids: `release_id` is derived from the ERP company and the version, so the same version is the
+  same release (the ERP imports idempotently by release_id); one release per version.
+- Supersession: a new release names the formulation's previous release (not refused or revoked) as
+  `source.supersedes_release_id`, unless the caller names one.
+- The release row is immutable; `prepared`, `send_failed`, `imported`, `refused` and `revoked` are
+  append-only events. Pending releases are re-sent after each feed sync.
+- Revocation is recorded in FormuLab with a reason. Contract v1 has no revocation message: the ERP learns
+  of it from a superseding release or from its own staff (ERP lead, handoff status item 11).
+- The ERP imports a release as a DRAFT recipe and requires its own independent production approval.
+
 ## 5. Dependency and build policy
 
 - **No runtime package installation.** The server never runs `pip`, `uv pip` or `ensurepip`. Python
