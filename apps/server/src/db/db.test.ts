@@ -36,7 +36,7 @@ describe("migrations", () => {
     const changed = loadMigrations().map((m) => ({ ...m, sha256: "0".repeat(64) }));
     await expect(migrate(pool, changed)).rejects.toThrow(/was changed after it was applied/);
     const n = await pool.query("SELECT count(*)::int AS n FROM append_only_collections");
-    expect(n.rows[0].n).toBe(60);
+    expect(n.rows[0].n).toBe(61);
   });
 });
 

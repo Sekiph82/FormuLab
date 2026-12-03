@@ -84,6 +84,7 @@ import type {
   ReferenceFormulationImportJob,
   ReferenceFormulationImportFile,
   ReferenceFormulationReview,
+  ApprovalCouncilReview,
   ReverseFormulationStudy,
   BenchmarkProduct,
   BenchmarkEvidenceItem,
@@ -185,6 +186,7 @@ interface CollectionTypes {
   stability_failures: StabilityFailure;
   approval_policies: ApprovalPolicy;
   approval_policy_revisions: ApprovalPolicyRevision;
+  approval_council_reviews: ApprovalCouncilReview;
   formula_version_equivalences: FormulaVersionEquivalence;
   regulatory_rules: RegulatoryRule;
   regulatory_rule_revisions: RegulatoryRuleRevision;

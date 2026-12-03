@@ -74,6 +74,7 @@ export const MASTERDATA_COLLECTIONS = [
   "stability_failures",
   "approval_policies",
   "approval_policy_revisions",
+  "approval_council_reviews",
   "formula_version_equivalences",
   "regulatory_rules",
   "regulatory_rule_revisions",
@@ -223,6 +224,8 @@ export const MASTERDATA_COLLECTION_POLICY_AREAS: Record<MasterdataCollection, Po
   // Approval policy configuration.
   approval_policies: "approvalProduction",
   approval_policy_revisions: "approvalProduction",
+  // COUNCIL-01.001: advisory AI council reviews (never an approval).
+  approval_council_reviews: "approvalProduction",
 
   // Regulatory (rules, dossiers/evidence, claims, labels).
   regulatory_rules: "regulatory",
@@ -334,6 +337,7 @@ export const MASTERDATA_APPEND_ONLY_COLLECTIONS: readonly MasterdataCollection[]
   "trial_comparisons",
   "stability_results",
   "approval_policy_revisions",
+  "approval_council_reviews",
   "formula_version_equivalences",
   "regulatory_rule_revisions",
   "regulatory_reviews",

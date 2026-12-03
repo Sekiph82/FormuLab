@@ -1830,6 +1830,25 @@
     "reassign": "Reassign"
   },
   "approval": {
+    "council": {
+      "heading": "Empfehlung des KI-Gremiums (beratend)",
+      "notice": "Nur beratend. Das Gremium ist Claude, das die Nachweise prüft. Es ist keine Freigabe und füllt Ihre Entscheidung nicht aus; Sie entscheiden unten.",
+      "none": "Das Gremium hat diese Version für diesen Status nicht geprüft.",
+      "verdict": {
+        "recommend_approve": "Empfiehlt Freigabe",
+        "recommend_reject": "Empfiehlt Ablehnung",
+        "insufficient_evidence": "Nicht genug Nachweise für eine Freigabeempfehlung"
+      },
+      "member": {
+        "formulation_chemistry": "Formulierungschemie",
+        "safety_regulatory": "Sicherheit und Regulatorik",
+        "quality_laboratory": "Qualität und Labor",
+        "cost_supply": "Kosten und Beschaffung"
+      },
+      "missing": "Nicht geprüft: {{members}}",
+      "reviewedAt": "Geprüft {{time}}. Später erfasste Nachweise sind nicht berücksichtigt.",
+      "evidence": "Geprüfte Nachweise"
+    },
     "heading": "Approval Readiness",
     "noVersion": "Save a version before it can be approved.",
     "currentStatus": "Current status",

@@ -1830,6 +1830,25 @@
     "reassign": "Reassign"
   },
   "approval": {
+    "council": {
+      "heading": "AI council recommendation (advisory)",
+      "notice": "Advisory only. The council is Claude reviewing the evidence. It is not an approval and does not fill in your decision; you decide below.",
+      "none": "The council has not reviewed this version for this status.",
+      "verdict": {
+        "recommend_approve": "Recommends approval",
+        "recommend_reject": "Recommends rejection",
+        "insufficient_evidence": "Not enough evidence to recommend approval"
+      },
+      "member": {
+        "formulation_chemistry": "Formulation chemistry",
+        "safety_regulatory": "Safety and regulatory",
+        "quality_laboratory": "Quality and laboratory",
+        "cost_supply": "Cost and supply"
+      },
+      "missing": "Not reviewed: {{members}}",
+      "reviewedAt": "Reviewed {{time}}. Evidence recorded after this is not reflected.",
+      "evidence": "Evidence reviewed"
+    },
     "heading": "Approval Readiness",
     "noVersion": "Save a version before it can be approved.",
     "currentStatus": "Current status",

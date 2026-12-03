@@ -1830,6 +1830,25 @@
     "reassign": "Reassign"
   },
   "approval": {
+    "council": {
+      "heading": "AI 위원회 권고(자문)",
+      "notice": "자문 전용입니다. 위원회는 Claude가 증거를 검토한 것입니다. 승인이 아니며 귀하의 결정을 대신 입력하지 않습니다. 결정은 아래에서 하십시오.",
+      "none": "위원회가 이 상태에 대해 이 버전을 검토하지 않았습니다.",
+      "verdict": {
+        "recommend_approve": "승인 권고",
+        "recommend_reject": "거부 권고",
+        "insufficient_evidence": "승인을 권고하기에 증거가 부족함"
+      },
+      "member": {
+        "formulation_chemistry": "배합 화학",
+        "safety_regulatory": "안전 및 규제",
+        "quality_laboratory": "품질 및 실험실",
+        "cost_supply": "비용 및 공급"
+      },
+      "missing": "검토되지 않음: {{members}}",
+      "reviewedAt": "{{time}}에 검토됨. 이후 기록된 증거는 반영되지 않았습니다.",
+      "evidence": "검토한 증거"
+    },
     "heading": "Approval Readiness",
     "noVersion": "Save a version before it can be approved.",
     "currentStatus": "Current status",

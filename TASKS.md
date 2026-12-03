@@ -19,8 +19,8 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 ## Progress
 
-- Total Tasks: 261
-- Completed Tasks: 260
+- Total Tasks: 262
+- Completed Tasks: 261
 - Remaining Tasks: 1
 - Completion: 99.6%
 
@@ -70,6 +70,7 @@ H!veAI derives metrics from the checkbox rows below. These summary numbers are h
 ## Owner Decisions
 
 <!-- Append processed dashboard answers here with their Q-ID and affected task before doing dependent work. -->
+- D-COUNCIL-01-1 | COUNCIL-01.001 | Owner (2026-12-04), asked whether a council could decide in their place: "konseyi danisman modelinde kur". Applied as: a council of Claude reviewers (formulation chemistry, safety and regulatory, quality and laboratory, cost and supply) reviews the evidence for one approval decision of one formulation version and records an advisory recommendation, attributed to "ai:" reviewer ids and labelled advisory. The recommendation is shown next to the decision; it never approves, rejects, verifies or fills in the decision, and it is never recorded under the owner's name. The owner makes every approval.
 - D-ECO-03-1 | ECO-03.011 (Q-ECO-03.011-2) | Owner (2026-12-04): "ortada gercek bir sirket ve calisanlar yok. bunu baska sekilde coz. mesela ben sana beni kullanmani oneririm. admin" Applied as: there is no company workforce to federate, so the gate does not wait for a corporate identity provider. The owner is the one real person and administrator. The gate's identity source becomes a standards-based OIDC provider on this computer whose only human account is the owner's: the owner sets its password, and Claude never sees it. Every human approval in the gate is the owner's. Steps that need a second person (a proposer who is not the decider) use a clearly labelled synthetic test account, which may propose but never approve or verify. The mechanism and the IdP it replaces are agreed with the ERP lead, who owns the gate stack. PackLab PL-0503..0506 stays a dependency.
 - D-ECO-01-1 | ECO-01.020, ECO-03.011 | Owner (2026-12-03): option B, no Elsevier licence: "We have plenty of free sources. Also we loaded 3-4K real formulas into the system; those formulas are what we really need." Owner correction (2026-12-03): "yukledigim formuller gercek kaynak olarak kullanilmali. bunlar isaklamaya gerek yok, bunlar zaten herkese acik olarak firmalarin websitelerinden cekildi. o yuzden gizli degiller." Applied as: ECO-01.020 closed without a licensed adapter (open/free sources stay); the loaded formulas are the primary real source for generation and guidance. They are public supplier reference formulations, not confidential, and need no hiding in evidence or tests; they remain reference evidence, not measured validation (Scientific and data-integrity rules). FormuLab's own released formulas keep the contract's field-level secrecy toward the ERP (a product feature, unchanged). Another company's brand or product name is never presented as a POVU product: ERP-side records and fixtures keep POVU naming, and a POVU product may be modelled on a public reference formula (the ECO-03.011 rehearsal may do so).
 - D-REF-01-5 | REF-01.011 | Owner (2026-11-16): test every other page with synthetic documents and data, keep them removable, report results; fix every error found and report error and fix. Applied as: synthetic records carry the SYN-TEST marker; `python scripts/dev/synthetic_test_data.py delete --apply` removes only new SYN-TEST records and files (snapshot taken before testing); night report `reports/gece-raporu-2026-11-16.md`.
@@ -469,6 +470,12 @@ Consumes the ERP lead's pinned contract v1 (fmcg-erp-system `contracts/`, `docs/
 - [x] ECO-03.009 — Deprecate duplicate commercial editing after verified synchronized replacements
 - [x] ECO-03.010 — Enterprise installer and update, private deployment and GitHub-blocked tests
 - [!] ECO-03.011 — ECO-03 acceptance: ERP plus two FormuLab clients, both directions, GUI evidence
+
+# COUNCIL-01
+
+## Sprint COUNCIL-01-S01 — Advisory AI approval council
+Owner decision D-COUNCIL-01-1. Advisory only: the council's records never count as a human review or approval.
+- [x] COUNCIL-01.001 — Advisory AI approval council: recommendations on approval decisions, recorded and shown, never approving — docs/APPROVAL_COUNCIL.md; the owner's data has no saved version up for approval yet, so the first council run waits for one
 
 ## Historical Detail & Evidence
 

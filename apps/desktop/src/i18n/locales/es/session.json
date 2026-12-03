@@ -1830,6 +1830,25 @@
     "reassign": "Reassign"
   },
   "approval": {
+    "council": {
+      "heading": "Recomendación del consejo de IA (consultiva)",
+      "notice": "Solo consultiva. El consejo es Claude revisando la evidencia. No es una aprobación ni rellena su decisión; usted decide abajo.",
+      "none": "El consejo no ha revisado esta versión para este estado.",
+      "verdict": {
+        "recommend_approve": "Recomienda aprobar",
+        "recommend_reject": "Recomienda rechazar",
+        "insufficient_evidence": "No hay evidencia suficiente para recomendar la aprobación"
+      },
+      "member": {
+        "formulation_chemistry": "Química de formulación",
+        "safety_regulatory": "Seguridad y regulación",
+        "quality_laboratory": "Calidad y laboratorio",
+        "cost_supply": "Coste y suministro"
+      },
+      "missing": "Sin revisar: {{members}}",
+      "reviewedAt": "Revisado {{time}}. La evidencia registrada después no se refleja.",
+      "evidence": "Evidencia revisada"
+    },
     "heading": "Approval Readiness",
     "noVersion": "Save a version before it can be approved.",
     "currentStatus": "Current status",

@@ -1830,6 +1830,25 @@
     "reassign": "Yeniden ata"
   },
   "approval": {
+    "council": {
+      "heading": "Yapay zekâ konseyi önerisi (danışman)",
+      "notice": "Yalnızca danışma amaçlıdır. Konsey, kanıtları inceleyen Claude'dur. Bu bir onay değildir ve kararınızı sizin yerinize doldurmaz; kararı aşağıda siz verirsiniz.",
+      "none": "Konsey bu sürümü bu durum için incelemedi.",
+      "verdict": {
+        "recommend_approve": "Onay öneriyor",
+        "recommend_reject": "Ret öneriyor",
+        "insufficient_evidence": "Onay önermek için yeterli kanıt yok"
+      },
+      "member": {
+        "formulation_chemistry": "Formülasyon kimyası",
+        "safety_regulatory": "Güvenlik ve mevzuat",
+        "quality_laboratory": "Kalite ve laboratuvar",
+        "cost_supply": "Maliyet ve tedarik"
+      },
+      "missing": "İncelenmedi: {{members}}",
+      "reviewedAt": "{{time}} tarihinde incelendi. Sonra kaydedilen kanıtlar yansıtılmadı.",
+      "evidence": "İncelenen kanıtlar"
+    },
     "heading": "Onay Hazırlığı",
     "noVersion": "Onaylanabilmesi için önce bir sürüm kaydedin.",
     "currentStatus": "Mevcut durum",

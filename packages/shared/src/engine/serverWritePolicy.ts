@@ -13,6 +13,7 @@ export const SERVER_REFUSED_GENERIC_WRITES = [
   "reference_formulations",
   "reference_formulation_reviews",
   "reference_formulation_ai_reviews",
+  "approval_council_reviews",
   "reference_formulation_normalizations",
   "supplier_sds_product_evidence",
   "supplier_product_evidence",

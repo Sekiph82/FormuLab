@@ -140,7 +140,7 @@ static REFERENCE_FORMULATION_SOURCE_WRITE_LOCK: Mutex<()> = Mutex::new(());
 /// An explicit allow-list rather than a free-text filename: the collection name
 /// arrives from the webview, and joining untrusted text onto a path is how a
 /// renderer bug becomes an arbitrary file write.
-const COLLECTIONS: [(&str, bool); 117] = [
+const COLLECTIONS: [(&str, bool); 118] = [
     // (name, append_only)
     ("materials", false),
     ("suppliers", false),
@@ -412,6 +412,9 @@ const COLLECTIONS: [(&str, bool); 117] = [
     // Claude's advisory review decisions (owner decision D-REF-01-1) stay apart from
     // human decisions, are read-only to the app and never count as a human review.
     ("reference_formulation_ai_reviews", true),
+    // COUNCIL-01.001: the AI approval council's advisory reviews (D-COUNCIL-01-1) are written
+    // by the dev-time council tool only, read-only to the app and never count as an approval.
+    ("approval_council_reviews", true),
     // Versioned product/chemistry links remain separate from original source lines.
     ("reference_formulation_normalizations", true),
     // Bulk source ingestion progress is mutable operational state; source documents,
@@ -2873,7 +2876,7 @@ fn stamp_reference_formulation_review(
 }
 
 fn ensure_generic_collection_write_allowed(name: &str) -> Result<(), String> {
-    if matches!(name, "supplier_document_acquisitions" | "reference_formulations" | "reference_formulation_reviews" | "reference_formulation_ai_reviews" | "reference_formulation_normalizations" | "supplier_sds_product_evidence" | "supplier_product_evidence" | "identity_field_reviews") {
+    if matches!(name, "supplier_document_acquisitions" | "reference_formulations" | "reference_formulation_reviews" | "reference_formulation_ai_reviews" | "approval_council_reviews" | "reference_formulation_normalizations" | "supplier_sds_product_evidence" | "supplier_product_evidence" | "identity_field_reviews") {
         return Err("immutable supplier evidence must use its dedicated validated append command".to_string());
     }
     Ok(())
@@ -4109,7 +4112,7 @@ mod tests {
         // Regression guard for the array-length/entry-count mismatch this
         // session repaired: COLLECTIONS must declare exactly as many slots
         // as it has entries.
-        assert_eq!(COLLECTIONS.len(), 117);
+        assert_eq!(COLLECTIONS.len(), 118);
     }
 
     #[test]

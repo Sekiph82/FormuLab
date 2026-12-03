@@ -156,6 +156,7 @@ import type { DisabledReason } from "@/lib/help/disabledReason";
 import { PolicyEditor } from "./PolicyEditor";
 import { EquivalenceWorkflow } from "./EquivalenceWorkflow";
 import { WorkflowGatePanel } from "@/components/workflow/WorkflowGatePanel";
+import { CouncilRecommendationCard } from "./CouncilRecommendationCard";
 
 type SimpleT = (key: string, opts?: Record<string, unknown>) => string;
 
@@ -1228,6 +1229,7 @@ export function ApprovalPanel({
       </div>
 
       <Section title={t("approval.decisionHeading")}>
+        <CouncilRecommendationCard formulationId={formulation.id} versionId={selectedVersion?.id} targetStatus={targetStatus} />
         {trusted ? (
           <p className="mb-2 text-[11px] text-muted" data-testid="trusted-actor-badge">
             {t("auth.actingAsTrusted", { name: trusted.displayName, role: trusted.role })}
