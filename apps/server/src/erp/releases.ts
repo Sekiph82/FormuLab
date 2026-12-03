@@ -23,6 +23,10 @@ export class ReleaseRefused extends Error {
 }
 
 const STATE_OF: Record<string, string> = { prepared: "pending", send_failed: "pending", imported: "imported", refused: "refused", revoked: "revoked" };
+/** Events that record information without changing what happened to the release itself. */
+const NOTE_EVENTS = new Set(["pilot_feedback", "erp_decision"]);
+export const PILOT_OUTCOMES = ["passed", "passed_with_deviations", "failed"] as const;
+export const ERP_DECISIONS = ["approved", "rejected"] as const;
 
 export class FormulaReleases {
   constructor(private readonly pool: Pool, private readonly companyId: string, private readonly client?: ErpClient) {}
@@ -129,6 +133,19 @@ export class FormulaReleases {
     return (await this.get(releaseId))!;
   }
 
+  /** ECO-03.008: pilot feedback, or the ERP staff's decision on the imported draft recipe, recorded by hand
+   *  (neither is in contract v1). */
+  async note(releaseId: string, actor: ServerUser, kind: "pilot_feedback" | "erp_decision", input: { outcome: string; notes?: string; batchCode?: string; decidedBy?: string; decidedAt?: string }) {
+    const rel = await this.get(releaseId);
+    if (!rel) throw new StoreError("unknown_release", "No such release.");
+    const allowed: readonly string[] = kind === "pilot_feedback" ? PILOT_OUTCOMES : ERP_DECISIONS;
+    if (!allowed.includes(input.outcome)) throw new StoreError("invalid_outcome", `outcome must be one of ${allowed.join(", ")}.`);
+    if (input.outcome !== "passed" && input.outcome !== "approved" && !input.notes?.trim()) throw new StoreError("reason_required", "Describe the deviation, failure or rejection.");
+    const detail = { source: "recorded in FormuLab", outcome: input.outcome, notes: input.notes?.slice(0, 4000), batchCode: input.batchCode?.slice(0, 100), decidedBy: input.decidedBy?.slice(0, 200), decidedAt: input.decidedAt };
+    await this.pool.query("INSERT INTO formula_release_events (release_id, event, detail, actor) VALUES ($1,$2,$3,$4)", [releaseId, kind, JSON.stringify(detail), actor.id]);
+    return (await this.get(releaseId))!;
+  }
+
   async get(releaseId: string) {
     const r = await this.pool.query("SELECT * FROM formula_releases WHERE company_id=$1 AND release_id=$2", [this.companyId, releaseId]);
     if (!r.rowCount) return undefined;
@@ -139,7 +156,7 @@ export class FormulaReleases {
     return {
       releaseId: x.release_id as string, formulationId: x.formulation_id as string, versionId: x.version_id as string, supersedes: x.supersedes as string | null,
       supersededBy: (superseded.rows[0]?.release_id as string | undefined) ?? null, release: x.release, releaseSha256: x.release_sha256 as string, versionSha256: x.version_sha256 as string,
-      state: STATE_OF[events[events.length - 1]?.event ?? "prepared"], events,
+      state: STATE_OF[events.filter((e) => !NOTE_EVENTS.has(e.event)).slice(-1)[0]?.event ?? "prepared"], events,
     };
   }
 

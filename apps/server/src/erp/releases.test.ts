@@ -140,4 +140,17 @@ describe("formula release packages", () => {
     await expect(pg!.pool.query("UPDATE formula_releases SET release='{}'::jsonb")).rejects.toThrow(/immutable/);
     await expect(pg!.pool.query("DELETE FROM formula_release_events")).rejects.toThrow(/immutable/);
   });
+
+  it("records pilot feedback and the ERP's decision by hand without changing the release state (ECO-03.008)", async () => {
+    const list = (await call("qm", "GET", "/v1/erp/releases")).json as unknown as Array<{ releaseId: string; versionId: string }>;
+    const id = list.find((x) => x.versionId === "ver-1")!.releaseId;
+    expect((await call("qm", "POST", `/v1/erp/releases/${id}/pilot-feedback`, { outcome: "failed" })).status).toBe(400);
+    const fb = await call("qm", "POST", `/v1/erp/releases/${id}/pilot-feedback`, { outcome: "passed_with_deviations", batchCode: "PB-001", notes: "Viscosity 10% below target at 30 °C (synthetic)." });
+    expect(fb.json.state).toBe("imported");
+    const dec = await call("qm", "POST", `/v1/erp/releases/${id}/erp-decision`, { outcome: "approved", decidedBy: "ERP QA (synthetic)" });
+    expect(dec.json.events.slice(-2).map((e: { event: string; detail: { outcome: string } }) => [e.event, e.detail.outcome])).toEqual([["pilot_feedback", "passed_with_deviations"], ["erp_decision", "approved"]]);
+    expect((await call("qm", "POST", `/v1/erp/releases/${id}/erp-decision`, { outcome: "maybe" })).status).toBe(400);
+    // Laboratory people (who can create laboratory records) may record pilot results too.
+    expect((await call("res", "POST", `/v1/erp/releases/${id}/pilot-feedback`, { outcome: "passed" })).status).toBe(200);
+  });
 });

@@ -143,6 +143,7 @@ async function main() {
     drafts: (companyId) => new DraftStore(pool, companyId),
     importer: (companyId) => new Importer(pool, companyId),
     // Commands go to the ERP only for the company bound to it; other companies' commands stay stored.
+    pool,
     releases: (companyId) => new FormulaReleases(pool, companyId, companyId === erpCompany ? erpClient : undefined),
     erpArtifacts: (companyId) => new ErpArtifacts(pool, companyId, companyId === erpCompany ? erpClient : undefined),
     erpCommands: (companyId) => new ErpCommands(pool, companyId, companyId === erpCompany ? erpClient : undefined),

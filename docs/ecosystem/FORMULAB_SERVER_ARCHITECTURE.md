@@ -302,6 +302,22 @@ grant `production_approved` (`APPROVAL_AUTHORITY`); built by the shared `buildFo
   of it from a superseding release or from its own staff (ERP lead, handoff status item 11).
 - The ERP imports a release as a DRAFT recipe and requires its own independent production approval.
 
+## 4h. Pilot feedback and packaging changes (ECO-03.008)
+
+Contract v1 carries neither (handoff status, item 12), so:
+- `GET /v1/erp/packaging-changes[?since=<sequence>]` (stability or regulatory readers;
+  `apps/server/src/erp/packaging.ts`): every new version of an ERP `packaging_item` is compared with the
+  previous one (changed fields), mapped through its active `formulab` crosswalk to a FormuLab packaging
+  component and to the packaging SKUs whose BOM uses it, and evaluated by the shared `packagingImpact`:
+  stability studies run in a pack containing the changed component (high), no study in the SKU's current
+  pack (review), and live claims for that SKU (high for usually pack-dependent categories: child-safe,
+  eco, biodegradable, flushable, long-lasting, concentrated). Items without a crosswalk are listed as
+  unlinked. Flags are for a person: nothing is invalidated or changed automatically.
+- `POST /v1/erp/releases/:id/pilot-feedback {outcome: passed|passed_with_deviations|failed, batchCode,
+  notes}` and `…/erp-decision {outcome: approved|rejected, decidedBy, decidedAt, notes}`: recorded by
+  production, laboratory or production-approval people on the release's append-only event log (a reason
+  is required unless the outcome is passed/approved). They do not change the release's state.
+
 ## 5. Dependency and build policy
 
 - **No runtime package installation.** The server never runs `pip`, `uv pip` or `ensurepip`. Python

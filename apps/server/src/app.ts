@@ -18,6 +18,8 @@ import type { Importer, ImportInput } from "./db/importer";
 import { ErpCommandInputError, type ErpCommands } from "./erp/commands";
 import type { ErpArtifacts } from "./erp/artifacts";
 import { ReleaseRefused, type FormulaReleases } from "./erp/releases";
+import { packagingChanges } from "./erp/packaging";
+import type { Pool } from "pg";
 
 export const SERVER_VERSION = "0.1.0";
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
@@ -34,7 +36,7 @@ export const JOB_PERMISSIONS: Record<string, { area: string; capability: string 
   "rank.substitution": { area: "formulation", capability: "view" },
 };
 const STORE_ERROR_STATUS: Record<string, number> = {
-  append_only: 409, already_resolved: 409, unknown_version: 404, unknown_release: 404, already_revoked: 409, reason_required: 400, sds_not_releasable: 409, erp_refused: 502, idempotency_conflict: 409, erp_not_connected: 409, already_rolled_back: 409, unknown_batch: 404, stale_base: 409, unknown_conflict: 404, unknown_collection: 404, not_your_draft: 403,
+  append_only: 409, already_resolved: 409, invalid_outcome: 400, unknown_version: 404, unknown_release: 404, already_revoked: 409, reason_required: 400, sds_not_releasable: 409, erp_refused: 502, idempotency_conflict: 409, erp_not_connected: 409, already_rolled_back: 409, unknown_batch: 404, stale_base: 409, unknown_conflict: 404, unknown_collection: 404, not_your_draft: 403,
 };
 /** A registered job kind with no mapped permission is administrator-only, never open. */
 const ADMIN_ONLY = { area: "systemAdministration", capability: "administer" };
@@ -52,6 +54,8 @@ export interface ServerConfig {
   erpCommands?: (companyId: string) => ErpCommands;
   erpArtifacts?: (companyId: string) => ErpArtifacts;
   releases?: (companyId: string) => FormulaReleases;
+  /** ECO-03.008: the database the packaging-change view reads. */
+  pool?: Pool;
   erp?: (companyId: string) => { status(): Promise<unknown>; list(entity: string, includeTombstoned: boolean): Promise<unknown[]> };
 }
 
@@ -306,9 +310,23 @@ export function createApp(config: ServerConfig = {}): Server {
         return deny(405, "method_not_allowed", s.kind === "job" ? "Use POST with {input}." : "Use GET.");
       }
 
-      const rel = url.pathname.match(/^\/v1\/erp\/releases(?:\/([0-9a-f-]{36})(\/revoke)?)?$/);
+      if (config.pool && user && url.pathname === "/v1/erp/packaging-changes" && req.method === "GET") {
+        if (!allowed("stability", "view") && !allowed("regulatory", "view")) return deny(403, "forbidden", "Your role cannot read packaging impacts.");
+        return send(200, await packagingChanges(config.pool, user.companyId, Number(url.searchParams.get("since") ?? 0) || 0));
+      }
+
+      const rel = url.pathname.match(/^\/v1\/erp\/releases(?:\/([0-9a-f-]{36})(\/revoke|\/pilot-feedback|\/erp-decision)?)?$/);
       if (config.releases && user && rel) {
         const releases = config.releases(user.companyId);
+        if (req.method === "POST" && rel[1] && (rel[2] === "/pilot-feedback" || rel[2] === "/erp-decision")) {
+          // Pilot results come from production and quality; the ERP decision is copied in by the same people.
+          if (!allowed("production", "create") && !allowed("laboratory", "create") && !(APPROVAL_AUTHORITY.production_approved as readonly string[]).includes(user.role)) {
+            return deny(403, "forbidden", "Your role cannot record pilot feedback.");
+          }
+          const body = (await readJson(req)) as { outcome?: unknown; notes?: unknown; batchCode?: unknown; decidedBy?: unknown; decidedAt?: unknown };
+          const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+          return send(200, await releases.note(rel[1], user, rel[2] === "/pilot-feedback" ? "pilot_feedback" : "erp_decision", { outcome: str(body?.outcome) ?? "", notes: str(body?.notes), batchCode: str(body?.batchCode), decidedBy: str(body?.decidedBy), decidedAt: str(body?.decidedAt) }));
+        }
         if (req.method === "GET") {
           if (!allowed("formulation", "view")) return deny(403, "forbidden", "Your role cannot read releases.");
           if (!rel[1]) return send(200, await releases.list(url.searchParams.get("formulationId") ?? undefined));
@@ -331,7 +349,7 @@ export function createApp(config: ServerConfig = {}): Server {
             throw e;
           }
         }
-        if (req.method === "POST" && rel[1] && rel[2]) {
+        if (req.method === "POST" && rel[1] && rel[2] === "/revoke") {
           const body = (await readJson(req)) as { reason?: unknown };
           return send(200, await releases.revoke(rel[1], user, typeof body?.reason === "string" ? body.reason : ""));
         }
