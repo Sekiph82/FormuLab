@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { VERSION_CONTENT_SCOPE, checkScaleUp, classifyFormulationGhs } from "@formulab/shared";
+import { VERSION_CONTENT_SCOPE, checkScaleUp, classifyFormulationGhs, validateJobInput } from "@formulab/shared";
 import type { EngineIdentity } from "./types";
 
 export interface ExecutionContext {
@@ -102,7 +102,11 @@ export function defaultExecutors(cfg: PythonEngineConfig & { dataDirs: Record<st
   const ts = (kind: string, fn: (input: Record<string, unknown>) => unknown): Executor => ({
     kind,
     timeoutMs: 60_000,
-    run: async (input) => fn(object(input, kind)),
+    run: async (input) => {
+      const check = validateJobInput(kind, input);
+      if (!check.ok) throw new JobInputError(`${kind} input: ${check.issues.join("; ")}`);
+      return fn(object(input, kind));
+    },
     identity: () => ({ kind, sharedScope: VERSION_CONTENT_SCOPE }),
   });
   return [
@@ -119,7 +123,6 @@ export function defaultExecutors(cfg: PythonEngineConfig & { dataDirs: Record<st
     }),
     ts("check.scale_up", (i) => checkScaleUp(i as never)),
     ts("check.ghs", (i) => {
-      for (const k of ["lines", "materials", "hazards"]) if (!Array.isArray(i[k])) throw new JobInputError(`check.ghs needs ${k}[]`);
       return classifyFormulationGhs(i.lines as never, i.materials as never, i.hazards as never);
     }),
   ];

@@ -61,6 +61,13 @@ Implemented in ECO-02.002 (`apps/server/src/jobs`):
   (409 when already finished). Served on 127.0.0.1 only and with an in-memory store until ECO-02.003
   (PostgreSQL store, `FOR UPDATE SKIP LOCKED`) and ECO-02.004 (bearer authentication, roles).
 
+Input contracts (ECO-02.005): `validateJobInput(kind, input)` in `@formulab/shared`
+(`engine/jobInputs.ts`) holds one schema per job kind (`optimize.advanced` = `formulationProblemSchema`,
+`check.scale_up`, `check.ghs`). The server refuses a non-matching input with 400 `invalid_job_input` and
+the failing fields before queueing; the desktop runs the same check before it starts the optimizer.
+It validates only, so engines receive the caller's input unchanged. `discover.formulation` keeps the
+pipeline's own validation; the server only refuses caller-supplied data paths.
+
 ## 3a. Central store (ECO-02.003)
 
 `apps/server/src/db`: PostgreSQL schema `001_initial.sql`, applied by `migrate()` at start-up (each

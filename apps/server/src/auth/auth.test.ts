@@ -11,6 +11,12 @@ import type { Executor } from "../jobs/executors";
 import { createApp } from "../app";
 
 // ECO-02.004 — bearer authentication, server-enforced roles, company scope, access log.
+const PROBLEM = {
+  schemaVersion: "1.0", id: "p1", projectId: "f1", productFamilyId: "liquid_detergent", batch: { sizeKg: "100" },
+  materials: [{ id: "a", materialCode: "A", name: "A", price: { value: "1", state: "known" }, activeMatterPercent: { value: "50", state: "known" }, stock: { value: "10", state: "known" }, minUsePercent: "0", maxUsePercent: "100" }],
+  objectiveConfig: { type: "weighted", objectives: [{ metric: "raw_material_cost", direction: "minimize", weight: "1" }] },
+  createdAt: "2026-12-03T00:00:00Z",
+};
 const RUST_HASH = "$argon2id$v=19$m=19456,t=2,p=1$lxYDms5xY6ySkkLD2pElQQ$+CTHBxvw07bSrolPnOVVqQ6owYqqQnWYhrwoGSn1r4g";
 
 describe("passwords", () => {
@@ -75,7 +81,10 @@ describe("server API security", () => {
 
   it("enforces roles from the shared matrix and keeps companies apart", async () => {
     const { token } = await login("researcher", "researcher-password");
-    const created = await call("/v1/jobs", { method: "POST", token, body: { kind: "optimize.advanced", input: { n: 1 } } });
+    const invalid = await call("/v1/jobs", { method: "POST", token, body: { kind: "optimize.advanced", input: { n: 1 } } });
+    expect(invalid.status).toBe(400);
+    expect(((await invalid.json()) as { error: { code: string; issues: string[] } }).error).toMatchObject({ code: "invalid_job_input", issues: expect.arrayContaining([expect.stringMatching(/^schemaVersion:/)]) });
+    const created = await call("/v1/jobs", { method: "POST", token, body: { kind: "optimize.advanced", input: PROBLEM } });
     expect(created.status).toBe(202);
     const job = (await created.json()) as { id: string; submittedBy: string };
     expect(job.submittedBy).toMatch(/^usr_/);

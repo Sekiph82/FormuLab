@@ -13,7 +13,8 @@
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { validateJobInput } from "@formulab/shared";
 import type { Formulation, FormulationLine, FormulationVersion, OptimizationScenario, RawMaterial } from "@formulab/shared";
 import { createAlternativeRankingRecord, rankAlternatives } from "@formulab/shared";
 import { AdvancedOptimizerPanel } from "./AdvancedOptimizerPanel";
@@ -45,6 +46,12 @@ const tauriBridge = {
   run: vi.fn(),
   cancel: vi.fn(),
 };
+// ECO-02.005: every problem the panel sends must pass the input contract FormuLab Server and the
+// desktop bridge enforce, or the real optimizer call would be refused.
+afterEach(() => {
+  for (const [problem] of tauriBridge.run.mock.calls) expect(validateJobInput("optimize.advanced", problem)).toEqual({ ok: true });
+});
+
 
 vi.mock("@/lib/tauri", () => ({
   runAdvancedFormulationOptimize: (...a: [unknown]) => tauriBridge.run(...a),

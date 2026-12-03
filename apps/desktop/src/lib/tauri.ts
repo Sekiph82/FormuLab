@@ -1,6 +1,8 @@
 // Thin bridge to the Tauri Rust side. In a plain browser these are no-ops so the
 // app still runs in `pnpm dev`; in the packaged desktop app they invoke Rust commands.
 
+import { validateJobInput } from "@formulab/shared";
+
 export const isTauri =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -198,6 +200,9 @@ export async function runAdvancedFormulationOptimize(
   input: unknown,
 ): Promise<unknown | null> {
   if (!isTauri) return null;
+  // Same input contract FormuLab Server enforces before queueing an optimize.advanced job (ECO-02.005).
+  const check = validateJobInput("optimize.advanced", input);
+  if (!check.ok) throw new Error(`The optimization problem is not valid: ${check.issues.join("; ")}`);
   const { invoke } = await import("@tauri-apps/api/core");
   const { currentSessionToken } = await import("./sessionToken");
   return invoke("run_advanced_formulation_optimize", { token: currentSessionToken(), input });

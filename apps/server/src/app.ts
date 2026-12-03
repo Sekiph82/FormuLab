@@ -9,7 +9,7 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can } from "@formulab/shared";
+import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can, validateJobInput } from "@formulab/shared";
 import type { JobStore } from "./jobs/store";
 import type { JobRunner } from "./jobs/runner";
 import { AuthError, type AuthService, type ServerUser } from "./auth/service";
@@ -128,6 +128,8 @@ export function createApp(config: ServerConfig = {}): Server {
         }
         const perm = JOB_PERMISSIONS[body.kind] ?? ADMIN_ONLY;
         if (!allowed(perm.area, perm.capability)) return deny(403, "forbidden", "Your role cannot run this kind of job.");
+        const check = validateJobInput(body.kind, body.input);
+        if (!check.ok) return send(400, { error: { code: "invalid_job_input", message: "The job input does not match its contract.", issues: check.issues } });
         const job = await jobs.storeFor(user?.companyId).create(body.kind as string, body.input ?? null, user?.id ?? "local");
         void jobs.runner.tick();
         return send(202, job);
