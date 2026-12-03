@@ -140,7 +140,7 @@ static REFERENCE_FORMULATION_SOURCE_WRITE_LOCK: Mutex<()> = Mutex::new(());
 /// An explicit allow-list rather than a free-text filename: the collection name
 /// arrives from the webview, and joining untrusted text onto a path is how a
 /// renderer bug becomes an arbitrary file write.
-const COLLECTIONS: [(&str, bool); 113] = [
+const COLLECTIONS: [(&str, bool); 115] = [
     // (name, append_only)
     ("materials", false),
     ("suppliers", false),
@@ -170,6 +170,9 @@ const COLLECTIONS: [(&str, bool); 113] = [
     // ECO-01.015: sample receipt records and their custody events, both immutable.
     ("lab_samples", true),
     ("lab_sample_events", true),
+    // ECO-01.016: electronic lab notebook revisions (lockable) and their independent reviews.
+    ("eln_entries", true),
+    ("eln_reviews", true),
     ("material_hazard_records", false),
     // Advanced Optimizer: profiles are editable structural defaults; a run
     // (the exact problem sent to the solver + the result it returned) and a
@@ -534,6 +537,8 @@ fn area_for_collection(name: &str) -> Option<&'static str> {
 /// together anyway (architecture doc §9.3).
 const WRITE_CAPABILITIES: [&str; 2] = ["create", "edit"];
 
+const STATEFUL_SINGLE_RECORD_COLLECTIONS: [&str; 4] = ["lab_samples", "lab_sample_events", "eln_entries", "eln_reviews"];
+
 fn collection_spec(name: &str) -> Result<(&'static str, bool), String> {
     COLLECTIONS
         .iter()
@@ -712,6 +717,11 @@ pub async fn upsert_master_records(
         .ok_or_else(|| format!("{name} has no policy area mapping and cannot be written"))?;
     let path = collection_path(&app, name)?;
     let rows = read_array(&path)?;
+    // Collections whose rules depend on earlier rows (custody order, lock, review) take one record
+    // per call, so a batch cannot validate several records against the same stale snapshot.
+    if STATEFUL_SINGLE_RECORD_COLLECTIONS.contains(&name) && records.len() != 1 {
+        return Err(format!("{name} records are written one at a time"));
+    }
     let actor = authorize_masterdata_records(&app, &token, name, area, &rows, &records)?;
     let records = validate_verified_rule_writes(name, &rows, records, &actor.role)?;
     let records = if name == "safety_resolutions" {
@@ -727,6 +737,13 @@ pub async fn upsert_master_records(
             .into_iter()
             .map(|record| stamp_ghs_classification_review(record, &actor, &now))
             .collect::<Result<Vec<_>, _>>()?
+    } else if name == "eln_entries" {
+        let now = crate::masterdata::now_rfc3339_utc();
+        records.into_iter().map(|r| stamp_eln_entry(r, &actor, &now, &rows)).collect::<Result<Vec<_>, _>>()?
+    } else if name == "eln_reviews" {
+        let now = crate::masterdata::now_rfc3339_utc();
+        let entries = read_array(&collection_path(&app, "eln_entries")?)?;
+        records.into_iter().map(|r| stamp_eln_review(r, &actor, &now, &entries)).collect::<Result<Vec<_>, _>>()?
     } else if name == "lab_samples" {
         let now = crate::masterdata::now_rfc3339_utc();
         records.into_iter().map(|r| stamp_lab_sample(r, &actor, &now, &rows)).collect::<Result<Vec<_>, _>>()?
@@ -3283,6 +3300,10 @@ fn authorize_masterdata_records(
     existing: &[serde_json::Value],
     records: &[serde_json::Value],
 ) -> Result<authz::TrustedActor, String> {
+    if collection == "eln_reviews" {
+        // ECO-01.016: reviewing a notebook entry is the laboratory `approve` capability.
+        return authz::authorize_app(app, token, "laboratory", "approve");
+    }
     if !matches!(collection, "safety_rules" | "compatibility_rules") {
         return authz::authorize_any_app(app, token, area, &WRITE_CAPABILITIES);
     }
@@ -3420,6 +3441,102 @@ fn stamp_fragrance_declaration(mut record: serde_json::Value, actor: &authz::Tru
     Ok(record)
 }
 
+fn latest_eln_revision<'a>(entries: &'a [serde_json::Value], entry_id: &serde_json::Value) -> Option<&'a serde_json::Value> {
+    entries.iter().filter(|e| &e["entryId"] == entry_id).max_by_key(|e| e["revision"].as_u64().unwrap_or(0))
+}
+
+/// ECO-01.016: an entry revision. The backend assigns the revision number, author, time and content
+/// digest; only the author may add revisions; nothing may follow a locked revision (a correction is a
+/// new entry that amends a locked one).
+fn stamp_eln_entry(mut record: serde_json::Value, actor: &authz::TrustedActor, now: &str, existing: &[serde_json::Value]) -> Result<serde_json::Value, String> {
+    ensure_object_keys(
+        &record,
+        &[
+            "schemaVersion", "id", "entryId", "revision", "title", "body", "status", "formulationId", "versionId",
+            "trialId", "sampleCode", "attachments", "amendsEntryId", "authorId", "createdAt", "lockedAt", "contentDigest",
+        ],
+        "notebook entry",
+    )?;
+    for key in ["id", "entryId", "title"] {
+        if record[key].as_str().map_or(true, |v| v.trim().is_empty()) {
+            return Err(format!("notebook entry requires {key}"));
+        }
+    }
+    if !record["body"].is_string() || !matches!(record["status"].as_str(), Some("draft" | "locked")) || record["schemaVersion"] != "1.0" {
+        return Err("notebook entry needs a body and a draft or locked status".to_string());
+    }
+    let entry_id = record["entryId"].clone();
+    let revision = match latest_eln_revision(existing, &entry_id) {
+        Some(latest) => {
+            if latest["status"] == "locked" {
+                return Err("this notebook entry is locked; record a correction as a new entry that amends it".to_string());
+            }
+            if latest["authorId"].as_str() != Some(actor.user_id.as_str()) {
+                return Err("only the author can revise a notebook entry".to_string());
+            }
+            latest["revision"].as_u64().unwrap_or(0) + 1
+        }
+        None => {
+            if let Some(amends) = record.get("amendsEntryId").filter(|v| !v.is_null()) {
+                if latest_eln_revision(existing, amends).map_or(true, |l| l["status"] != "locked") {
+                    return Err("a correction can only amend a locked notebook entry".to_string());
+                }
+            }
+            1
+        }
+    };
+    let obj = record.as_object_mut().ok_or("notebook entry must be an object")?;
+    obj.insert("revision".into(), serde_json::json!(revision));
+    obj.insert("authorId".into(), serde_json::Value::String(actor.user_id.clone()));
+    obj.insert("createdAt".into(), serde_json::Value::String(now.to_string()));
+    if obj.get("status").and_then(|v| v.as_str()) == Some("locked") {
+        obj.insert("lockedAt".into(), serde_json::Value::String(now.to_string()));
+    } else {
+        obj.remove("lockedAt");
+    }
+    let field = |k: &str| obj.get(k).cloned().unwrap_or(serde_json::Value::Null);
+    let covered = serde_json::json!([
+        field("entryId"), revision, field("title"), field("body"), field("formulationId"), field("versionId"),
+        field("trialId"), field("sampleCode"), field("attachments"), field("amendsEntryId"),
+    ]);
+    let digest = Sha256::digest(serde_json::to_vec(&covered).map_err(|e| e.to_string())?);
+    obj.insert("contentDigest".into(), serde_json::Value::String(format!("{digest:x}")));
+    Ok(record)
+}
+
+/// ECO-01.016: a review binds to the stored locked revision (number and digest copied by the backend);
+/// the reviewer is a different person from the author.
+fn stamp_eln_review(mut record: serde_json::Value, actor: &authz::TrustedActor, now: &str, entries: &[serde_json::Value]) -> Result<serde_json::Value, String> {
+    ensure_object_keys(
+        &record,
+        &["schemaVersion", "id", "entryId", "revision", "contentDigest", "decision", "comment", "reviewerId", "reviewerRole", "reviewedAt"],
+        "notebook review",
+    )?;
+    if record["schemaVersion"] != "1.0" || !matches!(record["decision"].as_str(), Some("approved" | "returned")) {
+        return Err("notebook review has an unsupported schema or decision".to_string());
+    }
+    for key in ["id", "entryId", "comment"] {
+        if record[key].as_str().map_or(true, |v| v.trim().is_empty()) {
+            return Err(format!("notebook review requires {key}"));
+        }
+    }
+    let latest = latest_eln_revision(entries, &record["entryId"]).ok_or("notebook review needs an existing entry")?;
+    if latest["status"] != "locked" {
+        return Err("only a locked notebook entry can be reviewed".to_string());
+    }
+    if latest["authorId"].as_str() == Some(actor.user_id.as_str()) {
+        return Err("the author cannot review their own notebook entry".to_string());
+    }
+    let (revision, digest) = (latest["revision"].clone(), latest["contentDigest"].clone());
+    let obj = record.as_object_mut().ok_or("notebook review must be an object")?;
+    obj.insert("revision".into(), revision);
+    obj.insert("contentDigest".into(), digest);
+    obj.insert("reviewerId".into(), serde_json::Value::String(actor.user_id.clone()));
+    obj.insert("reviewerRole".into(), serde_json::Value::String(actor.role.clone()));
+    obj.insert("reviewedAt".into(), serde_json::Value::String(now.to_string()));
+    Ok(record)
+}
+
 /// ECO-01.015: the receiver and time come from the session; a sample code is registered once.
 fn stamp_lab_sample(mut record: serde_json::Value, actor: &authz::TrustedActor, now: &str, existing: &[serde_json::Value]) -> Result<serde_json::Value, String> {
     for key in ["id", "sampleCode", "sampleType", "description", "location", "custodian"] {
@@ -3545,6 +3662,45 @@ mod tests {
             "reviewerName": "forged", "reviewerRole": "owner", "reviewedAt": "1999-01-01T00:00:00Z",
             "classificationDigest": "forged"
         })
+    }
+
+    #[test]
+    fn notebook_entries_lock_and_reviews_bind_to_the_locked_revision() {
+        let author = authz::TrustedActor { user_id: "usr_author".into(), role: "researcher".into(), display_name: "A".into() };
+        let other = authz::TrustedActor { user_id: "usr_other".into(), role: "research_manager".into(), display_name: "M".into() };
+        let entry = |status: &str| serde_json::json!({
+            "schemaVersion": "1.0", "id": "r", "entryId": "eln-1", "title": "Batch 3", "body": "Viscosity rose.", "status": status,
+            "revision": 99, "authorId": "forged", "contentDigest": "forged",
+        });
+        let r1 = stamp_eln_entry(entry("draft"), &author, "t1", &[]).unwrap();
+        assert_eq!(r1["revision"], 1);
+        assert_eq!(r1["authorId"], "usr_author");
+        assert_eq!(r1["contentDigest"].as_str().unwrap().len(), 64);
+        let mut rows = vec![r1];
+        assert!(stamp_eln_entry(entry("draft"), &other, "t2", &rows).is_err(), "non-author revision");
+        let r2 = stamp_eln_entry(entry("locked"), &author, "t2", &rows).unwrap();
+        assert_eq!(r2["revision"], 2);
+        assert_eq!(r2["lockedAt"], "t2");
+        let mut changed = entry("locked");
+        changed["body"] = serde_json::json!("Different");
+        assert_ne!(stamp_eln_entry(changed, &author, "t2", &rows).unwrap()["contentDigest"], r2["contentDigest"]);
+        rows.push(r2.clone());
+        assert!(stamp_eln_entry(entry("draft"), &author, "t3", &rows).is_err(), "edit after lock");
+
+        let review = serde_json::json!({ "schemaVersion": "1.0", "id": "rv", "entryId": "eln-1", "decision": "approved", "comment": "Checked.", "contentDigest": "forged", "revision": 1 });
+        let ok = stamp_eln_review(review.clone(), &other, "t4", &rows).unwrap();
+        assert_eq!(ok["contentDigest"], r2["contentDigest"]);
+        assert_eq!(ok["revision"], 2);
+        assert_eq!(ok["reviewerId"], "usr_other");
+        assert!(stamp_eln_review(review.clone(), &author, "t4", &rows).is_err(), "self-review");
+        assert!(stamp_eln_review(review.clone(), &other, "t4", &rows[..1]).is_err(), "review of a draft");
+
+        let mut amend = entry("draft");
+        amend["entryId"] = serde_json::json!("eln-2");
+        amend["amendsEntryId"] = serde_json::json!("eln-1");
+        assert!(stamp_eln_entry(amend.clone(), &author, "t5", &rows).is_ok());
+        assert!(stamp_eln_entry(amend, &author, "t5", &rows[..1]).is_err(), "amend a draft");
+        assert!(STATEFUL_SINGLE_RECORD_COLLECTIONS.contains(&"lab_sample_events"));
     }
 
     #[test]
@@ -3882,7 +4038,7 @@ mod tests {
         // Regression guard for the array-length/entry-count mismatch this
         // session repaired: COLLECTIONS must declare exactly as many slots
         // as it has entries.
-        assert_eq!(COLLECTIONS.len(), 113);
+        assert_eq!(COLLECTIONS.len(), 115);
     }
 
     #[test]

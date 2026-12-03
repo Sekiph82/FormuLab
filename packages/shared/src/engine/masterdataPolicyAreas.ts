@@ -49,6 +49,8 @@ export const MASTERDATA_COLLECTIONS = [
   "fragrance_declarations",
   "lab_samples",
   "lab_sample_events",
+  "eln_entries",
+  "eln_reviews",
   "material_hazard_records",
   "optimization_profiles",
   "optimization_runs",
@@ -193,6 +195,8 @@ export const MASTERDATA_COLLECTION_POLICY_AREAS: Record<MasterdataCollection, Po
   fragrance_declarations: "rawMaterials",
   lab_samples: "laboratory",
   lab_sample_events: "laboratory",
+  eln_entries: "laboratory",
+  eln_reviews: "laboratory",
 
   // Laboratory.
   laboratory_trials: "laboratory",

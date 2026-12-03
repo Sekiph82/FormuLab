@@ -4082,5 +4082,38 @@
       "used": "Quantity used",
       "disposed": "Reason for disposal"
     }
+  },
+  "eln": {
+    "tab": "Lab notebook",
+    "title": "Electronic lab notebook",
+    "hint": "Each save keeps a revision. Locking freezes the entry; a different person with laboratory approval rights reviews it. Corrections after locking are new entries that amend the locked one.",
+    "newEntry": "New entry",
+    "entryTitle": "Title",
+    "body": "Entry",
+    "trial": "Trial id",
+    "sample": "Sample code",
+    "saveDraft": "Save draft",
+    "lock": "Lock entry",
+    "lockedLine": "Locked by {{by}} at {{at}} · digest {{digest}}…",
+    "authorOnly": "Only the author can edit this draft.",
+    "reviewComment": "Review comment",
+    "reviewLine": "{{decision}} by {{by}} ({{role}}) at {{at}}: {{comment}}",
+    "amend": "Record a correction",
+    "amending": "This entry amends {{entry}}.",
+    "correction": "correction",
+    "state": {
+      "draft": "Draft",
+      "locked_awaiting_review": "Locked, awaiting review",
+      "approved": "Reviewed and approved",
+      "returned": "Returned by reviewer"
+    },
+    "review": {
+      "approved": "Approve",
+      "returned": "Return to author"
+    },
+    "decision": {
+      "approved": "Approved",
+      "returned": "Returned"
+    }
   }
 }

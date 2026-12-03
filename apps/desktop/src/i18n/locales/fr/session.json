@@ -4122,5 +4122,38 @@
       "used": "Quantité utilisée",
       "disposed": "Motif d’élimination"
     }
+  },
+  "eln": {
+    "tab": "Cahier de laboratoire",
+    "title": "Cahier de laboratoire électronique",
+    "hint": "Chaque enregistrement conserve une révision. Le verrouillage fige l’entrée ; une autre personne habilitée à approuver au laboratoire la relit. Les corrections après verrouillage sont de nouvelles entrées qui amendent l’entrée verrouillée.",
+    "newEntry": "Nouvelle entrée",
+    "entryTitle": "Titre",
+    "body": "Entrée",
+    "trial": "Id d’essai",
+    "sample": "Code échantillon",
+    "saveDraft": "Enregistrer le brouillon",
+    "lock": "Verrouiller l’entrée",
+    "lockedLine": "Verrouillée par {{by}} le {{at}} · empreinte {{digest}}…",
+    "authorOnly": "Seul l’auteur peut modifier ce brouillon.",
+    "reviewComment": "Commentaire de relecture",
+    "reviewLine": "{{decision}} par {{by}} ({{role}}) le {{at}} : {{comment}}",
+    "amend": "Enregistrer une correction",
+    "amending": "Cette entrée amende {{entry}}.",
+    "correction": "correction",
+    "state": {
+      "draft": "Brouillon",
+      "locked_awaiting_review": "Verrouillée, en attente de relecture",
+      "approved": "Relue et approuvée",
+      "returned": "Renvoyée par le relecteur"
+    },
+    "review": {
+      "approved": "Approuver",
+      "returned": "Renvoyer à l’auteur"
+    },
+    "decision": {
+      "approved": "Approuvée",
+      "returned": "Renvoyée"
+    }
   }
 }

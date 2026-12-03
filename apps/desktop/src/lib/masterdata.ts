@@ -102,6 +102,8 @@ import type {
   FragranceDeclaration,
   LabSample,
   LabSampleEvent,
+  LabNotebookEntry,
+  LabNotebookReview,
   SafetyRule,
   SafetySnapshot,
   StabilityFailure,
@@ -156,6 +158,8 @@ interface CollectionTypes {
   fragrance_declarations: FragranceDeclaration;
   lab_samples: LabSample;
   lab_sample_events: LabSampleEvent;
+  eln_entries: LabNotebookEntry;
+  eln_reviews: LabNotebookReview;
   material_hazard_records: MaterialHazardRecord;
   optimization_profiles: OptimizationProfile;
   optimization_runs: OptimizationRun;

@@ -4122,5 +4122,38 @@
       "used": "Kullanılan miktar",
       "disposed": "İmha gerekçesi"
     }
+  },
+  "eln": {
+    "tab": "Laboratuvar defteri",
+    "title": "Elektronik laboratuvar defteri",
+    "hint": "Her kayıt bir revizyon olarak saklanır. Kilitleme kaydı dondurur; laboratuvar onay yetkisi olan başka bir kişi gözden geçirir. Kilitlemeden sonraki düzeltmeler, kilitli kaydı düzelten yeni kayıtlardır.",
+    "newEntry": "Yeni kayıt",
+    "entryTitle": "Başlık",
+    "body": "Kayıt",
+    "trial": "Deneme kimliği",
+    "sample": "Numune kodu",
+    "saveDraft": "Taslağı kaydet",
+    "lock": "Kaydı kilitle",
+    "lockedLine": "{{by}} tarafından {{at}} tarihinde kilitlendi · özet {{digest}}…",
+    "authorOnly": "Bu taslağı yalnızca yazarı düzenleyebilir.",
+    "reviewComment": "İnceleme yorumu",
+    "reviewLine": "{{decision}}: {{by}} ({{role}}), {{at}}: {{comment}}",
+    "amend": "Düzeltme kaydet",
+    "amending": "Bu kayıt {{entry}} kaydını düzeltir.",
+    "correction": "düzeltme",
+    "state": {
+      "draft": "Taslak",
+      "locked_awaiting_review": "Kilitli, inceleme bekliyor",
+      "approved": "İncelendi ve onaylandı",
+      "returned": "İnceleyen tarafından iade edildi"
+    },
+    "review": {
+      "approved": "Onayla",
+      "returned": "Yazara iade et"
+    },
+    "decision": {
+      "approved": "Onaylandı",
+      "returned": "İade edildi"
+    }
   }
 }

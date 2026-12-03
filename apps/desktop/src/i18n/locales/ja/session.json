@@ -4122,5 +4122,38 @@
       "used": "使用量",
       "disposed": "廃棄理由"
     }
+  },
+  "eln": {
+    "tab": "実験ノート",
+    "title": "電子実験ノート",
+    "hint": "保存ごとに版が残ります。ロックすると記録は固定され、ラボ承認権限を持つ別の担当者がレビューします。ロック後の訂正は、ロック済み記録を訂正する新しい記録として作成します。",
+    "newEntry": "新規記録",
+    "entryTitle": "タイトル",
+    "body": "記録内容",
+    "trial": "試作ID",
+    "sample": "サンプルコード",
+    "saveDraft": "下書きを保存",
+    "lock": "記録をロック",
+    "lockedLine": "{{by}} が {{at}} にロック · ダイジェスト {{digest}}…",
+    "authorOnly": "この下書きを編集できるのは作成者だけです。",
+    "reviewComment": "レビューコメント",
+    "reviewLine": "{{decision}}（{{by}}、{{role}}、{{at}}）: {{comment}}",
+    "amend": "訂正を記録",
+    "amending": "この記録は {{entry}} を訂正します。",
+    "correction": "訂正",
+    "state": {
+      "draft": "下書き",
+      "locked_awaiting_review": "ロック済み、レビュー待ち",
+      "approved": "レビュー承認済み",
+      "returned": "レビュー差し戻し"
+    },
+    "review": {
+      "approved": "承認",
+      "returned": "作成者に差し戻す"
+    },
+    "decision": {
+      "approved": "承認",
+      "returned": "差し戻し"
+    }
   }
 }

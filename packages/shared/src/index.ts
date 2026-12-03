@@ -666,6 +666,8 @@ export * from "./engine/fragranceCompliance";
 export * from "./engine/patentEvidence";
 export * from "./engine/sampleRegister";
 export * from "./schemas/samples";
+export * from "./schemas/labNotebook";
+export * from "./engine/labNotebook";
 export * from "./engine/unitConversion";
 export * from "./engine/transformation";
 export * from "./engine/artifactNaming";

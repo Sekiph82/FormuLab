@@ -4122,5 +4122,38 @@
       "used": "Cantidad usada",
       "disposed": "Motivo de la eliminación"
     }
+  },
+  "eln": {
+    "tab": "Cuaderno de laboratorio",
+    "title": "Cuaderno electrónico de laboratorio",
+    "hint": "Cada guardado conserva una revisión. Bloquear congela la entrada; otra persona con permiso de aprobación de laboratorio la revisa. Las correcciones tras el bloqueo son entradas nuevas que corrigen la bloqueada.",
+    "newEntry": "Nueva entrada",
+    "entryTitle": "Título",
+    "body": "Entrada",
+    "trial": "Id del ensayo",
+    "sample": "Código de muestra",
+    "saveDraft": "Guardar borrador",
+    "lock": "Bloquear entrada",
+    "lockedLine": "Bloqueada por {{by}} el {{at}} · resumen {{digest}}…",
+    "authorOnly": "Solo el autor puede editar este borrador.",
+    "reviewComment": "Comentario de revisión",
+    "reviewLine": "{{decision}} por {{by}} ({{role}}) el {{at}}: {{comment}}",
+    "amend": "Registrar una corrección",
+    "amending": "Esta entrada corrige {{entry}}.",
+    "correction": "corrección",
+    "state": {
+      "draft": "Borrador",
+      "locked_awaiting_review": "Bloqueada, pendiente de revisión",
+      "approved": "Revisada y aprobada",
+      "returned": "Devuelta por el revisor"
+    },
+    "review": {
+      "approved": "Aprobar",
+      "returned": "Devolver al autor"
+    },
+    "decision": {
+      "approved": "Aprobada",
+      "returned": "Devuelta"
+    }
   }
 }

@@ -4122,5 +4122,38 @@
       "used": "Verbrauchte Menge",
       "disposed": "Grund der Entsorgung"
     }
+  },
+  "eln": {
+    "tab": "Laborjournal",
+    "title": "Elektronisches Laborjournal",
+    "hint": "Jede Speicherung bleibt als Revision erhalten. Das Sperren friert den Eintrag ein; eine andere Person mit Labor-Freigaberecht prüft ihn. Korrekturen nach dem Sperren sind neue Einträge, die den gesperrten ergänzen.",
+    "newEntry": "Neuer Eintrag",
+    "entryTitle": "Titel",
+    "body": "Eintrag",
+    "trial": "Versuchs-ID",
+    "sample": "Probencode",
+    "saveDraft": "Entwurf speichern",
+    "lock": "Eintrag sperren",
+    "lockedLine": "Gesperrt von {{by}} am {{at}} · Prüfsumme {{digest}}…",
+    "authorOnly": "Nur die verfassende Person kann diesen Entwurf bearbeiten.",
+    "reviewComment": "Prüfkommentar",
+    "reviewLine": "{{decision}} von {{by}} ({{role}}) am {{at}}: {{comment}}",
+    "amend": "Korrektur erfassen",
+    "amending": "Dieser Eintrag korrigiert {{entry}}.",
+    "correction": "Korrektur",
+    "state": {
+      "draft": "Entwurf",
+      "locked_awaiting_review": "Gesperrt, Prüfung ausstehend",
+      "approved": "Geprüft und freigegeben",
+      "returned": "Von der Prüfung zurückgegeben"
+    },
+    "review": {
+      "approved": "Freigeben",
+      "returned": "Zurückgeben"
+    },
+    "decision": {
+      "approved": "Freigegeben",
+      "returned": "Zurückgegeben"
+    }
   }
 }

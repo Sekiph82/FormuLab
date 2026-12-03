@@ -4122,5 +4122,38 @@
       "used": "使用数量",
       "disposed": "处置原因"
     }
+  },
+  "eln": {
+    "tab": "实验记录本",
+    "title": "电子实验记录本",
+    "hint": "每次保存都会保留一个修订版本。锁定后记录即被固定，由另一位具有实验室批准权限的人员审核。锁定后的更正需作为修订该记录的新条目录入。",
+    "newEntry": "新建条目",
+    "entryTitle": "标题",
+    "body": "条目内容",
+    "trial": "试验编号",
+    "sample": "样品编号",
+    "saveDraft": "保存草稿",
+    "lock": "锁定条目",
+    "lockedLine": "{{by}} 于 {{at}} 锁定 · 摘要 {{digest}}…",
+    "authorOnly": "只有作者可以编辑此草稿。",
+    "reviewComment": "审核意见",
+    "reviewLine": "{{decision}}：{{by}}（{{role}}），{{at}}：{{comment}}",
+    "amend": "记录更正",
+    "amending": "此条目更正 {{entry}}。",
+    "correction": "更正",
+    "state": {
+      "draft": "草稿",
+      "locked_awaiting_review": "已锁定，待审核",
+      "approved": "已审核批准",
+      "returned": "审核退回"
+    },
+    "review": {
+      "approved": "批准",
+      "returned": "退回作者"
+    },
+    "decision": {
+      "approved": "已批准",
+      "returned": "已退回"
+    }
   }
 }

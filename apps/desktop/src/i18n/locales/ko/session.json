@@ -4122,5 +4122,38 @@
       "used": "사용량",
       "disposed": "폐기 사유"
     }
+  },
+  "eln": {
+    "tab": "실험 노트",
+    "title": "전자 실험 노트",
+    "hint": "저장할 때마다 개정본이 남습니다. 잠그면 기록이 고정되고, 실험실 승인 권한이 있는 다른 사람이 검토합니다. 잠금 이후의 수정은 잠긴 기록을 정정하는 새 기록으로 남깁니다.",
+    "newEntry": "새 기록",
+    "entryTitle": "제목",
+    "body": "기록 내용",
+    "trial": "시험 ID",
+    "sample": "시료 코드",
+    "saveDraft": "초안 저장",
+    "lock": "기록 잠그기",
+    "lockedLine": "{{by}}가 {{at}}에 잠금 · 다이제스트 {{digest}}…",
+    "authorOnly": "작성자만 이 초안을 편집할 수 있습니다.",
+    "reviewComment": "검토 의견",
+    "reviewLine": "{{decision}} - {{by}}({{role}}), {{at}}: {{comment}}",
+    "amend": "정정 기록",
+    "amending": "이 기록은 {{entry}}을(를) 정정합니다.",
+    "correction": "정정",
+    "state": {
+      "draft": "초안",
+      "locked_awaiting_review": "잠김, 검토 대기",
+      "approved": "검토 승인됨",
+      "returned": "검토자가 반려함"
+    },
+    "review": {
+      "approved": "승인",
+      "returned": "작성자에게 반려"
+    },
+    "decision": {
+      "approved": "승인됨",
+      "returned": "반려됨"
+    }
   }
 }
