@@ -15,14 +15,14 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
 - Canonical Tasks URL: https://github.com/Sekiph82/FormuLab/blob/main/TASKS.md
-- Blockers/Waits: ECO-03.011 waits on the ERP lead's joint-test environment (dev ERP URL, mock IdP, FormuLab service account, two linked synthetic users, synthetic crosswalks; requested 2026-12-03, Q-ECO-03.011-1); FormuLab side complete up to d473a1f; ECO-01.020 (no licensed full-text entitlement); acceptance against the real company IdP waits on the owner providing it (ERP gate E3 is done on the ERP side; FormuLab builds against a mock IdP); stock and BOM are not in ERP contract v1
+- Blockers/Waits: ECO-03.011 waits on the ERP lead's joint-test environment (dev ERP URL, mock IdP, FormuLab service account, two linked synthetic users, synthetic crosswalks; requested 2026-12-03, Q-ECO-03.011-1); FormuLab side complete up to d473a1f; acceptance against the real company IdP waits on the owner providing it (ERP gate E3 is done on the ERP side; FormuLab builds against a mock IdP); stock and BOM are not in ERP contract v1
 
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 259
-- Remaining Tasks: 2
-- Completion: 99.2%
+- Completed Tasks: 260
+- Remaining Tasks: 1
+- Completion: 99.6%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -69,6 +69,7 @@ H!veAI derives metrics from the checkbox rows below. These summary numbers are h
 ## Owner Decisions
 
 <!-- Append processed dashboard answers here with their Q-ID and affected task before doing dependent work. -->
+- D-ECO-01-1 | ECO-01.020, ECO-03.011 | Owner (2026-12-03, relayed by the ERP lead): option B, no Elsevier licence: "We have plenty of free sources. Also we loaded 3-4K real formulas into the system; those formulas are what we really need." Applied as: ECO-01.020 closed without a licensed adapter (open/free sources stay); the owner's loaded real formulas are the primary data asset and confidential company data (composition is a field-level secret): they never appear in evidence files, screenshots, logs, fixtures, commits or the ERP joint rehearsal; ECO-03.011 and any formula_release sent to the ERP gate stack use synthetic POVU records only.
 - D-REF-01-5 | REF-01.011 | Owner (2026-11-16): test every other page with synthetic documents and data, keep them removable, report results; fix every error found and report error and fix. Applied as: synthetic records carry the SYN-TEST marker; `python scripts/dev/synthetic_test_data.py delete --apply` removes only new SYN-TEST records and files (snapshot taken before testing); night report `reports/gece-raporu-2026-11-16.md`.
 - D-REF-01-4 | REF-01.015 | Owner (2026-11-16): "tum bu pdfleri kullanabilirsin. bunlar benim daha once gercek dunyada satin aldigim kitaplarin dijitallestirilmis halleri" Applied as: handbook formulas are split into one citable PDF per formula (book, SHA-256, page) by `scripts/dev/book_formulas.py`, imported from a "Handbook <title>" folder, and used by guidance only for families no supplier field formula covers (handbookOnly on the card). Pharmaceutical handbooks (Niazi, Gibson) are deferred: mg/tablet units, outside the cosmetics/home-care domain.
 - D-REF-01-3 | REF-01.004, REF-01.007, REF-01.012 | Owner (2026-11-15/16): "benden onay beklemesin uygulama. o formuller gercek saha formulleri. onlarin hepsini kullanilacak hale getirecek olan sensin" and "sen tum bu urun ve formul verilerini sisteme kaydet". Applied as: Claude runs the folder imports in the app on the owner's behalf with the rights confirmation the owner gave; Claude-attributed advisory reviews make supplier formulas eligible without waiting for a person (a human decision still overrides); SDS/TDS facts stay unreviewed candidates; documents whose publisher forbids text copying are not read. Q-REF-01.004-1 resolved by this; Q-REF-01.009-1 is moot — the app's active root is `Desktop\FormuLab` (`data/master`), which already holds those collections.
@@ -437,7 +438,7 @@ Owner mandate (2026-11-30): `docs/ecosystem/POVU_CLAUDE_EXECUTION_HANDOFF.md` (F
 - [x] ECO-01.017 — Efficacy and preservative challenge test templates linked to claims
 - [x] ECO-01.018 — Engineering scale-up checks against explicit equipment constraints (fixtures until ERP equipment data exists)
 - [x] ECO-01.019 — Regulatory change records that flag affected rules and formulation versions for re-verification
-- [!] ECO-01.020 — Licensed full-text (Elsevier/ScienceDirect) adapter — BLOCKED: no institutional entitlement exists; open-access research stays available
+- [x] ECO-01.020 — Licensed full-text (Elsevier/ScienceDirect) adapter — closed: no licensed Elsevier access; owner decision (2026-12-03, D-ECO-01-1): not needed, open/free sources and the owner's loaded formulas are used instead
 - [x] ECO-01.021 — ECO-01 closure: regression, real UI checks of signed-in screens with an administrator-created QA identity, release build and push
 
 ## Sprint ECO-02-S01 — FormuLab Server and multi-user operation (FL-SERVER)
