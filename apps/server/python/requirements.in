@@ -1,0 +1,5 @@
+# FormuLab server Python dependencies (ECO-02.001). Compile with:
+#   uv pip compile apps/server/python/requirements.in --generate-hashes --python-version 3.12 --universal -o apps/server/python/requirements.lock
+# The runtime pipeline (runtime/pipeline) is stdlib-only; PuLP (with its bundled CBC) is the only
+# third-party package the server needs, for the formulation optimizers.
+pulp==3.3.2

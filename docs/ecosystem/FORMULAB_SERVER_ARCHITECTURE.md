@@ -1,0 +1,89 @@
+# FormuLab Server — architecture, data ownership and dependency policy (ECO-02.001)
+
+Status: decided 2026-12-03. This document is the reference for ECO-02.002–.010 and for the ERP
+integration in ECO-03. It reuses existing FormuLab engines; nothing here duplicates a business rule.
+
+## 1. What the server is
+
+A company-hosted service that runs FormuLab's specialist work while every desktop is off, keeps the
+authoritative copy of FormuLab-owned records for all users, and answers ERP requests.
+
+| Part | Choice | Why |
+|---|---|---|
+| Service | `apps/server`: Node.js 22+ using only `node:http`; built with esbuild into one file `dist/server.mjs` | Reuses `@formulab/shared` (the same TypeScript engines and Zod schemas the desktop uses) without a framework dependency |
+| Formulation and research engines | The existing Python entry points (`runtime/pipeline/run_cli.py`, `runtime/formulation/*` optimizers) run as child processes with the same JSON-over-stdin/stdout contract the desktop's Rust bridge uses | No second implementation of discovery or optimization; zero-LLM behaviour is preserved |
+| Central database | PostgreSQL (≥ 16) | Multi-user, transactional, row-level locking for the job queue (`FOR UPDATE SKIP LOCKED`); already installed on the development machine (18.x) |
+| Desktop | Keeps working offline: protected local cache, durable outbox queue, device and user identity, safe reconnection (ECO-02.006) | Laboratory and production workstations must not stop when the network does |
+
+Non-goals: no LLM in the server's decision path; no shared writable JSON folders between machines; no
+second copy of an engine; no commercial master data authored on the server (ERP owns it).
+
+## 2. Logical data ownership
+
+| Data | Owner | Server role | Desktop role |
+|---|---|---|---|
+| Formulations, versions (immutable, content-hashed), approvals and approval evidence | FormuLab server | Authoritative store; verifies each version's `formulab.version-content.v1` digest and binds approvals to it, as the desktop backend does today | Cache plus outbox; a desktop never overwrites a stored version |
+| Laboratory trials, test definitions and results, samples and custody events, lab notebook entries and reviews, stability studies | FormuLab server | Authoritative; append-only collections become insert-only tables; reviewer, recorder and time are stamped by the server | Cache plus outbox |
+| Regulatory rules, regulatory changes and re-verifications, dossiers and evidence, claims and labels, GHS classification and SDS reviews | FormuLab server | Authoritative; same role gates as the desktop (`rolePolicyMatrix.generated.json`) | Cache plus outbox |
+| Material Master technical fields (INCI, CAS/EC, hazard records, composition evidence, fragrance declarations) | FormuLab server | Authoritative for chemistry fields; publishes to ERP (ECO-03.005) | Cache plus outbox |
+| Commercial data: products/SKUs, suppliers, supplier prices, stock, FX, packaging items and BOMs, warehouses, crosswalks | ERP | Read-only mirror from the ERP change feed and snapshots (contract `povu-ecosystem` 1.2.1); changes go to the ERP as commands, never edited locally once synchronization is verified (ECO-03.009) | Read-only cache |
+| Packaging specifications from PackLab | PackLab, via the ERP | Read-only, through the ERP | Read-only cache |
+| Jobs and job results | FormuLab server | Queue, progress, cancellation, versioned results | Submits and watches |
+| Identity | Company identity provider (ERP readiness gate E3) | Validates bearer tokens; server-enforced roles | PKCE sign-in and device identity |
+
+Rules carried over unchanged: missing stays missing; source documents and historical versions are
+immutable; no AI, system or import actor approves or verifies a regulated record; approval evidence is
+internal evidence, not a legal e-signature.
+
+## 3. Jobs (ECO-02.002)
+
+- A job row holds: kind (discovery, optimization, compatibility, safety, substitution, research,
+  scale-up), input JSON and its SHA-256, the submitting user, state (`queued`, `running`, `cancelling`,
+  `succeeded`, `failed`, `cancelled`), progress events, and timestamps.
+- Workers claim with `SELECT … FOR UPDATE SKIP LOCKED`; a worker is a child process with a time limit;
+  cancellation sets `cancelling` and terminates the child.
+- Results are versioned: engine identity (shared package version, Python lock digest, script path),
+  input digest and output digest are stored with every result, so a result can be traced and re-run.
+- Jobs run without any desktop connected; desktops and the ERP only submit and read.
+
+## 4. Identity and access (ECO-02.004, ECO-03.002)
+
+- The target is the company identity provider: desktops use authorization code + PKCE with audience
+  `povu-erp-api`; the server uses client credentials for its own ERP calls; approvers are IdP subject
+  UUIDs. This depends on ERP gate E3 (M57.S03.T003, not started).
+- Until E3 exists, the server accepts tokens it issues to its own local accounts (the same argon2
+  verification the desktop's `identity.db` uses). These tokens are never accepted by the ERP, and formula
+  releases to the ERP stay disabled until approvers map to IdP subjects.
+- Every request is checked against the same role matrix as the desktop; every data access is written to
+  an access log.
+
+## 5. Dependency and build policy
+
+- **No runtime package installation.** The server never runs `pip`, `uv pip` or `ensurepip`. Python
+  dependencies come from `apps/server/python/requirements.lock`, compiled with hashes by uv from
+  `requirements.in` and installed only at image build time with `--require-hashes`. Today that lock pins
+  `pulp==3.3.2` (two hashes); the pipeline itself is stdlib-only. The desktop's on-demand
+  `uv pip install pulp<4` is a desktop convenience and is not used by the server.
+- **Exact pins.** `apps/server/package.json` uses exact versions only; the workspace `pnpm-lock.yaml`
+  fixes the full tree. A test fails if a range or a runtime install command appears.
+- **Reproducible artefact.** `pnpm --filter @formulab/server build` produces `dist/server.mjs`; the running
+  server reports the SHA-256 of the Python lock it was built from at `GET /health`.
+- **Deployment** (ECO-02.009): a container image with pinned base images, the bundle, a pinned Python
+  interpreter and the locked packages; backup and restore of the database; installation without access
+  to GitHub.
+
+## 6. Delivery plan
+
+| Task | Delivers |
+|---|---|
+| ECO-02.002 | Job runner around the existing Python and TypeScript engines |
+| ECO-02.003 | PostgreSQL schema and migrations for the server-owned data above |
+| ECO-02.004 | Bearer authentication, server-enforced roles, company scope, access log |
+| ECO-02.005 | Shared validation used by desktop and server (extracted only where the server needs it) |
+| ECO-02.006 | Desktop client mode: cache, outbox, device identity, reconnection |
+| ECO-02.007 | Immutable revisions, conflict branches, draft permissions |
+| ECO-02.008 | Non-destructive migration of existing local records with validation and rollback |
+| ECO-02.009 | Container deployment, backup/restore, GitHub-blocked install |
+| ECO-02.010 | Acceptance: a laboratory and a production workstation plus server jobs with every desktop off |
+
+Open dependencies: company IdP (ERP gate E3); ERP equipment data for live scale-up checks.

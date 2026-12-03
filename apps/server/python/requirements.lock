@@ -1,0 +1,4 @@
+pulp==3.3.2 \
+    --hash=sha256:631b166f72086971a9597f7a0233ababa99bb8d50a01cd543f7758be5a9f86c0 \
+    --hash=sha256:d0904700c207ac11e25e3b1213b70eae1d6fb25faa719d75f3f15054901258c0
+    # via -r apps/server/python/requirements.in

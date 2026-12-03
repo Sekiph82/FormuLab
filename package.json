@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "pnpm --filter @formulab/desktop dev",
     "build": "pnpm --filter @formulab/desktop build",
-    "test": "pnpm --filter @formulab/shared test && pnpm --filter @formulab/desktop test",
+    "test": "pnpm --filter @formulab/shared test && pnpm --filter @formulab/desktop test && pnpm --filter @formulab/server test",
     "typecheck": "pnpm --filter @formulab/desktop typecheck",
     "lint": "pnpm --filter @formulab/desktop lint",
     "codex:tasks:check": "node scripts/codex/validate-task-state.mjs",
