@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { RegulatoryPanel } from "@/components/formula/RegulatoryPanel";
+import { RegulatoryChangesCard } from "@/components/formula/RegulatoryChangesCard";
 import { useFormulationWorkspace } from "@/hooks/useFormulationWorkspace";
 import { useProjectParam } from "@/hooks/useProjectParam";
 import { ProjectPicker } from "@/components/workspace/ProjectContextBar";
@@ -29,7 +30,8 @@ export function RegulatoryPage() {
         </button>
         <span className="text-[11px] text-muted">{ws.project.name}</span>
       </div>
-      <div className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1 overflow-auto">
+        <RegulatoryChangesCard formulationId={ws.project.id} versions={ws.versions} materials={ws.materials} />
         <RegulatoryPanel formulation={ws.project} currentLines={ws.draft.value.lines} materials={ws.materials} versions={ws.versions} />
       </div>
     </div>

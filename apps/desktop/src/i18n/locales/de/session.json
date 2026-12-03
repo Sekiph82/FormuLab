@@ -4174,5 +4174,26 @@
       "warning": "Warnung",
       "gap": "Fehlende Daten"
     }
+  },
+  "regChanges": {
+    "title": "Regulatorische Änderungen",
+    "hint": "Erfassen Sie eine Änderung mit Quelle und den betroffenen Regeln oder Stoffen. Betroffene Regeln und Versionen bleiben markiert, bis jemand mit regulatorischem Prüfrecht ein Ergebnis erfasst.",
+    "jurisdiction": "Rechtsraum",
+    "changeTitle": "Änderung",
+    "published": "Veröffentlicht",
+    "source": "Quelle (Amtsblatt, Verordnungsnummer, URL)",
+    "rules": "Betroffene Regeln",
+    "cas": "Betroffene CAS-Nummern",
+    "record": "Änderung erfassen",
+    "openCount": "{{count}} warten auf erneute Prüfung",
+    "ruleLabel": "Regel {{code}}",
+    "versionLabel": "Version {{version}}",
+    "notes": "Notizen zur erneuten Prüfung",
+    "open": "Erneute Prüfung ausstehend",
+    "done": "{{outcome}} durch {{by}} am {{at}}",
+    "outcome": {
+      "still_compliant": "Weiterhin konform",
+      "action_required": "Handlungsbedarf"
+    }
   }
 }

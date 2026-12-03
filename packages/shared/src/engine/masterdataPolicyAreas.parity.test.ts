@@ -35,8 +35,8 @@ describe("masterdataPolicyAreas — Rust/TypeScript parity", () => {
     expect(fixture.collections).toEqual([...MASTERDATA_COLLECTIONS]);
   });
 
-  it("has exactly 115 collections", () => {
-    expect(MASTERDATA_COLLECTIONS.length).toBe(115);
+  it("has exactly 117 collections", () => {
+    expect(MASTERDATA_COLLECTIONS.length).toBe(117);
   });
 
   it("the fixture's area map is exactly MASTERDATA_COLLECTION_POLICY_AREAS right now (fails on drift)", () => {

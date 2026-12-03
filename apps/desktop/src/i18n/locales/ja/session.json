@@ -4174,5 +4174,26 @@
       "warning": "警告",
       "gap": "データ不足"
     }
+  },
+  "regChanges": {
+    "title": "規制変更",
+    "hint": "変更内容を出典と影響するルールまたは物質とともに記録します。影響を受けるルールとバージョンは、規制の検証権限を持つ担当者が結果を記録するまでフラグが残ります。",
+    "jurisdiction": "法域",
+    "changeTitle": "変更",
+    "published": "公布日",
+    "source": "出典（官報、規則番号、URL）",
+    "rules": "影響するルール",
+    "cas": "影響するCAS番号",
+    "record": "変更を記録",
+    "openCount": "再検証待ち {{count}} 件",
+    "ruleLabel": "ルール {{code}}",
+    "versionLabel": "バージョン {{version}}",
+    "notes": "再検証メモ",
+    "open": "再検証待ち",
+    "done": "{{outcome}}（{{by}}、{{at}}）",
+    "outcome": {
+      "still_compliant": "引き続き適合",
+      "action_required": "対応が必要"
+    }
   }
 }

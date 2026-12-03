@@ -51,6 +51,8 @@ export const MASTERDATA_COLLECTIONS = [
   "lab_sample_events",
   "eln_entries",
   "eln_reviews",
+  "regulatory_changes",
+  "regulatory_reverifications",
   "material_hazard_records",
   "optimization_profiles",
   "optimization_runs",
@@ -197,6 +199,8 @@ export const MASTERDATA_COLLECTION_POLICY_AREAS: Record<MasterdataCollection, Po
   lab_sample_events: "laboratory",
   eln_entries: "laboratory",
   eln_reviews: "laboratory",
+  regulatory_changes: "regulatory",
+  regulatory_reverifications: "regulatory",
 
   // Laboratory.
   laboratory_trials: "laboratory",

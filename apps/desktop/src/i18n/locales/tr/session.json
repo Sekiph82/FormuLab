@@ -4174,5 +4174,26 @@
       "warning": "Uyarı",
       "gap": "Eksik veri"
     }
+  },
+  "regChanges": {
+    "title": "Mevzuat değişiklikleri",
+    "hint": "Bir değişikliği kaynağı ve etkilediği kurallar veya maddelerle birlikte kaydedin. Etkilenen kurallar ve sürümler, mevzuat doğrulama yetkisi olan biri sonucu kaydedene kadar işaretli kalır.",
+    "jurisdiction": "Yetki alanı",
+    "changeTitle": "Değişiklik",
+    "published": "Yayım tarihi",
+    "source": "Kaynak (resmî gazete, mevzuat numarası, URL)",
+    "rules": "Etkilenen kurallar",
+    "cas": "Etkilenen CAS numaraları",
+    "record": "Değişikliği kaydet",
+    "openCount": "{{count}} yeniden doğrulama bekliyor",
+    "ruleLabel": "Kural {{code}}",
+    "versionLabel": "Sürüm {{version}}",
+    "notes": "Yeniden doğrulama notları",
+    "open": "Yeniden doğrulama bekliyor",
+    "done": "{{outcome}}: {{by}}, {{at}}",
+    "outcome": {
+      "still_compliant": "Hâlâ uygun",
+      "action_required": "İşlem gerekli"
+    }
   }
 }

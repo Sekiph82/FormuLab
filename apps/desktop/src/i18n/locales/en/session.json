@@ -4134,5 +4134,26 @@
       "warning": "Warning",
       "gap": "Missing data"
     }
+  },
+  "regChanges": {
+    "title": "Regulatory changes",
+    "hint": "Record an amendment with its source and the rules or substances it affects. Affected rules and versions stay flagged until someone with regulatory verify rights records an outcome.",
+    "jurisdiction": "Jurisdiction",
+    "changeTitle": "Change",
+    "published": "Published",
+    "source": "Source (gazette, regulation number, URL)",
+    "rules": "Affected rules",
+    "cas": "Affected CAS numbers",
+    "record": "Record change",
+    "openCount": "{{count}} awaiting re-verification",
+    "ruleLabel": "Rule {{code}}",
+    "versionLabel": "Version {{version}}",
+    "notes": "Re-verification notes",
+    "open": "Awaiting re-verification",
+    "done": "{{outcome}} by {{by}} at {{at}}",
+    "outcome": {
+      "still_compliant": "Still compliant",
+      "action_required": "Action required"
+    }
   }
 }

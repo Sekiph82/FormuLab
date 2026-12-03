@@ -4174,5 +4174,26 @@
       "warning": "Advertencia",
       "gap": "Faltan datos"
     }
+  },
+  "regChanges": {
+    "title": "Cambios regulatorios",
+    "hint": "Registre una modificación con su fuente y las reglas o sustancias afectadas. Las reglas y versiones afectadas siguen marcadas hasta que alguien con permiso de verificación regulatoria registre un resultado.",
+    "jurisdiction": "Jurisdicción",
+    "changeTitle": "Cambio",
+    "published": "Publicado",
+    "source": "Fuente (boletín, número de norma, URL)",
+    "rules": "Reglas afectadas",
+    "cas": "Números CAS afectados",
+    "record": "Registrar cambio",
+    "openCount": "{{count}} pendientes de reverificación",
+    "ruleLabel": "Regla {{code}}",
+    "versionLabel": "Versión {{version}}",
+    "notes": "Notas de reverificación",
+    "open": "Pendiente de reverificación",
+    "done": "{{outcome}} por {{by}} el {{at}}",
+    "outcome": {
+      "still_compliant": "Sigue conforme",
+      "action_required": "Requiere acción"
+    }
   }
 }

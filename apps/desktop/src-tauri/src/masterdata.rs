@@ -140,7 +140,7 @@ static REFERENCE_FORMULATION_SOURCE_WRITE_LOCK: Mutex<()> = Mutex::new(());
 /// An explicit allow-list rather than a free-text filename: the collection name
 /// arrives from the webview, and joining untrusted text onto a path is how a
 /// renderer bug becomes an arbitrary file write.
-const COLLECTIONS: [(&str, bool); 115] = [
+const COLLECTIONS: [(&str, bool); 117] = [
     // (name, append_only)
     ("materials", false),
     ("suppliers", false),
@@ -173,6 +173,9 @@ const COLLECTIONS: [(&str, bool); 115] = [
     // ECO-01.016: electronic lab notebook revisions (lockable) and their independent reviews.
     ("eln_entries", true),
     ("eln_reviews", true),
+    // ECO-01.019: regulatory change records and the re-verifications they trigger.
+    ("regulatory_changes", true),
+    ("regulatory_reverifications", true),
     ("material_hazard_records", false),
     // Advanced Optimizer: profiles are editable structural defaults; a run
     // (the exact problem sent to the solver + the result it returned) and a
@@ -737,6 +740,13 @@ pub async fn upsert_master_records(
             .into_iter()
             .map(|record| stamp_ghs_classification_review(record, &actor, &now))
             .collect::<Result<Vec<_>, _>>()?
+    } else if name == "regulatory_changes" {
+        let now = crate::masterdata::now_rfc3339_utc();
+        records.into_iter().map(|r| stamp_regulatory_change(r, &actor, &now)).collect::<Result<Vec<_>, _>>()?
+    } else if name == "regulatory_reverifications" {
+        let now = crate::masterdata::now_rfc3339_utc();
+        let changes = read_array(&collection_path(&app, "regulatory_changes")?)?;
+        records.into_iter().map(|r| stamp_regulatory_reverification(r, &actor, &now, &changes)).collect::<Result<Vec<_>, _>>()?
     } else if name == "eln_entries" {
         let now = crate::masterdata::now_rfc3339_utc();
         records.into_iter().map(|r| stamp_eln_entry(r, &actor, &now, &rows)).collect::<Result<Vec<_>, _>>()?
@@ -3300,6 +3310,10 @@ fn authorize_masterdata_records(
     existing: &[serde_json::Value],
     records: &[serde_json::Value],
 ) -> Result<authz::TrustedActor, String> {
+    if collection == "regulatory_reverifications" {
+        // ECO-01.019: re-verifying a subject after a regulatory change is regulatory `verify`.
+        return authz::authorize_app(app, token, "regulatory", "verify");
+    }
     if collection == "eln_reviews" {
         // ECO-01.016: reviewing a notebook entry is the laboratory `approve` capability.
         return authz::authorize_app(app, token, "laboratory", "approve");
@@ -3438,6 +3452,38 @@ fn stamp_fragrance_declaration(mut record: serde_json::Value, actor: &authz::Tru
         obj.remove("verifiedBy");
         obj.remove("verifiedAt");
     }
+    Ok(record)
+}
+
+/// ECO-01.019: a change needs its source; who recorded it and when come from the session.
+fn stamp_regulatory_change(mut record: serde_json::Value, actor: &authz::TrustedActor, now: &str) -> Result<serde_json::Value, String> {
+    for key in ["id", "jurisdiction", "title", "sourceReference", "publishedAt"] {
+        if record[key].as_str().map_or(true, |v| v.trim().is_empty()) {
+            return Err(format!("regulatory change requires {key}"));
+        }
+    }
+    record["recordedBy"] = serde_json::Value::String(actor.user_id.clone());
+    record["recordedAt"] = serde_json::Value::String(now.to_string());
+    Ok(record)
+}
+
+/// ECO-01.019: a re-verification names an existing change and is stamped with the verifier.
+fn stamp_regulatory_reverification(mut record: serde_json::Value, actor: &authz::TrustedActor, now: &str, changes: &[serde_json::Value]) -> Result<serde_json::Value, String> {
+    for key in ["id", "changeId", "subjectId", "notes"] {
+        if record[key].as_str().map_or(true, |v| v.trim().is_empty()) {
+            return Err(format!("re-verification requires {key}"));
+        }
+    }
+    if !matches!(record["subjectType"].as_str(), Some("rule" | "formulation_version"))
+        || !matches!(record["outcome"].as_str(), Some("still_compliant" | "action_required")) {
+        return Err("re-verification has an unsupported subject type or outcome".to_string());
+    }
+    if !changes.iter().any(|c| c["id"] == record["changeId"]) {
+        return Err("re-verification must name a recorded regulatory change".to_string());
+    }
+    record["verifiedBy"] = serde_json::Value::String(actor.user_id.clone());
+    record["verifiedRole"] = serde_json::Value::String(actor.role.clone());
+    record["verifiedAt"] = serde_json::Value::String(now.to_string());
     Ok(record)
 }
 
@@ -3662,6 +3708,23 @@ mod tests {
             "reviewerName": "forged", "reviewerRole": "owner", "reviewedAt": "1999-01-01T00:00:00Z",
             "classificationDigest": "forged"
         })
+    }
+
+    #[test]
+    fn regulatory_changes_need_a_source_and_reverifications_a_recorded_change() {
+        let actor = authz::TrustedActor { user_id: "usr_reg".into(), role: "regulatory".into(), display_name: "R".into() };
+        let change = serde_json::json!({ "id": "chg-1", "jurisdiction": "KE", "title": "Limit lowered", "sourceReference": "Gazette 123", "publishedAt": "2026-11-01", "recordedBy": "forged" });
+        let stamped = stamp_regulatory_change(change.clone(), &actor, "t").unwrap();
+        assert_eq!(stamped["recordedBy"], "usr_reg");
+        let mut no_source = change.clone();
+        no_source["sourceReference"] = serde_json::json!(" ");
+        assert!(stamp_regulatory_change(no_source, &actor, "t").is_err());
+        let rv = serde_json::json!({ "id": "r1", "changeId": "chg-1", "subjectType": "formulation_version", "subjectId": "v1", "outcome": "still_compliant", "notes": "Below new limit.", "verifiedBy": "forged" });
+        assert_eq!(stamp_regulatory_reverification(rv.clone(), &actor, "t", &[stamped.clone()]).unwrap()["verifiedBy"], "usr_reg");
+        assert!(stamp_regulatory_reverification(rv.clone(), &actor, "t", &[]).is_err());
+        let mut bad = rv;
+        bad["outcome"] = serde_json::json!("cleared_by_ai");
+        assert!(stamp_regulatory_reverification(bad, &actor, "t", &[stamped]).is_err());
     }
 
     #[test]
@@ -4038,7 +4101,7 @@ mod tests {
         // Regression guard for the array-length/entry-count mismatch this
         // session repaired: COLLECTIONS must declare exactly as many slots
         // as it has entries.
-        assert_eq!(COLLECTIONS.len(), 115);
+        assert_eq!(COLLECTIONS.len(), 117);
     }
 
     #[test]

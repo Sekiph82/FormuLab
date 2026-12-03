@@ -104,6 +104,8 @@ import type {
   LabSampleEvent,
   LabNotebookEntry,
   LabNotebookReview,
+  RegulatoryChange,
+  RegulatoryReverification,
   SafetyRule,
   SafetySnapshot,
   StabilityFailure,
@@ -160,6 +162,8 @@ interface CollectionTypes {
   lab_sample_events: LabSampleEvent;
   eln_entries: LabNotebookEntry;
   eln_reviews: LabNotebookReview;
+  regulatory_changes: RegulatoryChange;
+  regulatory_reverifications: RegulatoryReverification;
   material_hazard_records: MaterialHazardRecord;
   optimization_profiles: OptimizationProfile;
   optimization_runs: OptimizationRun;

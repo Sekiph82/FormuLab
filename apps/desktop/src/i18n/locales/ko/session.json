@@ -4174,5 +4174,26 @@
       "warning": "경고",
       "gap": "데이터 누락"
     }
+  },
+  "regChanges": {
+    "title": "규제 변경",
+    "hint": "변경 사항을 출처 및 영향을 받는 규칙이나 물질과 함께 기록합니다. 영향을 받는 규칙과 버전은 규제 검증 권한이 있는 사람이 결과를 기록할 때까지 표시가 유지됩니다.",
+    "jurisdiction": "관할",
+    "changeTitle": "변경",
+    "published": "공포일",
+    "source": "출처(관보, 법령 번호, URL)",
+    "rules": "영향 받는 규칙",
+    "cas": "영향 받는 CAS 번호",
+    "record": "변경 기록",
+    "openCount": "재검증 대기 {{count}}건",
+    "ruleLabel": "규칙 {{code}}",
+    "versionLabel": "버전 {{version}}",
+    "notes": "재검증 메모",
+    "open": "재검증 대기",
+    "done": "{{outcome}} - {{by}}, {{at}}",
+    "outcome": {
+      "still_compliant": "여전히 적합",
+      "action_required": "조치 필요"
+    }
   }
 }

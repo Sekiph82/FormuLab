@@ -4174,5 +4174,26 @@
       "warning": "警告",
       "gap": "缺少数据"
     }
+  },
+  "regChanges": {
+    "title": "法规变更",
+    "hint": "记录变更及其来源，以及受影响的规则或物质。受影响的规则和版本会一直被标记，直到具有法规验证权限的人员记录结果。",
+    "jurisdiction": "司法辖区",
+    "changeTitle": "变更",
+    "published": "发布日期",
+    "source": "来源（公报、法规编号、网址）",
+    "rules": "受影响的规则",
+    "cas": "受影响的 CAS 号",
+    "record": "记录变更",
+    "openCount": "{{count}} 项待重新验证",
+    "ruleLabel": "规则 {{code}}",
+    "versionLabel": "版本 {{version}}",
+    "notes": "重新验证备注",
+    "open": "待重新验证",
+    "done": "{{outcome}}：{{by}}，{{at}}",
+    "outcome": {
+      "still_compliant": "仍然合规",
+      "action_required": "需要处理"
+    }
   }
 }
