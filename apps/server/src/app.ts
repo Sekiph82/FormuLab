@@ -10,7 +10,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can, validateJobInput } from "@formulab/shared";
-import type { JobStore } from "./jobs/store";
+import { IdempotencyConflict, type JobStore } from "./jobs/store";
 import type { JobRunner } from "./jobs/runner";
 import { AuthError, type AuthService, type ServerUser } from "./auth/service";
 import type { RecordStore } from "./db/stores";
@@ -69,6 +69,12 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 }
 
 const bearer = (req: IncomingMessage) => /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
+/** A short printable header value, or undefined (never trusted beyond logging and de-duplication). */
+const header = (req: IncomingMessage, name: string, pattern = /^[!-~]{1,100}$/) => {
+  const v = req.headers[name];
+  return typeof v === "string" && pattern.test(v) ? v : undefined;
+};
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,100}$/;
 
 export function createApp(config: ServerConfig = {}): Server {
   const pythonLock = lockDigest(config.pythonLockPath);
@@ -130,7 +136,16 @@ export function createApp(config: ServerConfig = {}): Server {
         if (!allowed(perm.area, perm.capability)) return deny(403, "forbidden", "Your role cannot run this kind of job.");
         const check = validateJobInput(body.kind, body.input);
         if (!check.ok) return send(400, { error: { code: "invalid_job_input", message: "The job input does not match its contract.", issues: check.issues } });
-        const job = await jobs.storeFor(user?.companyId).create(body.kind as string, body.input ?? null, user?.id ?? "local");
+        const rawKey = req.headers["idempotency-key"];
+        const key = header(req, "idempotency-key", IDEMPOTENCY_KEY);
+        if (rawKey !== undefined && !key) throw new HttpError(400, "invalid_idempotency_key", "Idempotency-Key must be 8-100 letters, digits, - or _.");
+        let job;
+        try {
+          job = await jobs.storeFor(user?.companyId).create(body.kind, body.input ?? null, user?.id ?? "local", key);
+        } catch (e) {
+          if (e instanceof IdempotencyConflict) return deny(409, "idempotency_conflict", e.message);
+          throw e;
+        }
         void jobs.runner.tick();
         return send(202, job);
       }
@@ -167,7 +182,9 @@ export function createApp(config: ServerConfig = {}): Server {
       deny(500, "internal", "Unexpected server error.");
     } finally {
       if (config.auth && url.pathname.startsWith("/v1/")) {
-        void config.auth.logAccess({ user, method: req.method ?? "?", path: url.pathname, status, remote: req.socket.remoteAddress }).catch(() => {});
+        void config.auth
+          .logAccess({ user, method: req.method ?? "?", path: url.pathname, status, remote: req.socket.remoteAddress, deviceId: header(req, "x-device-id"), clientVersion: header(req, "x-client-version") })
+          .catch(() => {});
       }
     }
   });

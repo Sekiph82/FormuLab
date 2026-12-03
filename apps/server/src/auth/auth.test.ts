@@ -53,10 +53,10 @@ afterAll(async () => {
   await pg?.stop();
 }, 60_000);
 
-const call = (path: string, init: { method?: string; token?: string; body?: unknown } = {}) =>
+const call = (path: string, init: { method?: string; token?: string; body?: unknown; headers?: Record<string, string> } = {}) =>
   fetch(`${base}${path}`, {
     method: init.method ?? "GET",
-    headers: init.token ? { authorization: `Bearer ${init.token}` } : {},
+    headers: { ...(init.token ? { authorization: `Bearer ${init.token}` } : {}), ...init.headers },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
 const login = async (username: string, password: string) => (await (await call("/v1/auth/login", { method: "POST", body: { username, password } })).json()) as { token: string };
@@ -95,6 +95,25 @@ describe("server API security", () => {
     expect(await (await call("/v1/records/materials", { token })).json()).toEqual([{ code: "M-1" }]);
     expect(await (await call("/v1/records/materials", { token: other.token })).json()).toEqual([]);
     expect((await call("/v1/records/not_a_collection", { token })).status).toBe(404);
+  });
+
+  it("replays a queued desktop submission by Idempotency-Key instead of creating a second job (ECO-02.006)", async () => {
+    const { token } = await login("researcher", "researcher-password");
+    const headers = { "idempotency-key": "outbox-0001-abcdef", "x-device-id": "dev_test-workstation", "x-client-version": "formulab/0.1.0" };
+    const first = (await (await call("/v1/jobs", { method: "POST", token, headers, body: { kind: "optimize.advanced", input: PROBLEM } })).json()) as { id: string };
+    const again = await call("/v1/jobs", { method: "POST", token, headers, body: { kind: "optimize.advanced", input: PROBLEM } });
+    expect(again.status).toBe(202);
+    expect(((await again.json()) as { id: string }).id).toBe(first.id);
+    const changed = await call("/v1/jobs", { method: "POST", token, headers, body: { kind: "optimize.advanced", input: { ...PROBLEM, id: "p2" } } });
+    expect(changed.status).toBe(409);
+    expect((await call("/v1/jobs", { method: "POST", token, headers: { "idempotency-key": "short" }, body: { kind: "optimize.advanced", input: PROBLEM } })).status).toBe(400);
+    // Another company may use the same key without seeing this company's job.
+    const other = await login("other", "other-company-password");
+    const theirs = (await (await call("/v1/jobs", { method: "POST", token: other.token, headers, body: { kind: "optimize.advanced", input: PROBLEM } })).json()) as { id: string };
+    expect(theirs.id).not.toBe(first.id);
+    await new Promise((r) => setTimeout(r, 200));
+    const logged = await pg!.pool.query("SELECT device_id, client_version FROM access_log WHERE device_id IS NOT NULL");
+    expect(logged.rows[0]).toEqual({ device_id: "dev_test-workstation", client_version: "formulab/0.1.0" });
   });
 
   it("refuses a role without the permission and writes every /v1 request to the access log", async () => {

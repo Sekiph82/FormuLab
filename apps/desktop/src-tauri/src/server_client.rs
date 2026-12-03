@@ -1,0 +1,756 @@
+//! ECO-02.006 — desktop client mode for FormuLab Server.
+//!
+//! The desktop keeps working when the network does not:
+//! - a stable device identity (`X-Device-Id`) and the client version (`X-Client-Version`) go with every call;
+//! - the server bearer token lives in the OS credential store, never in a file or the renderer;
+//! - server records are cached locally, encrypted (ChaCha20-Poly1305) with a key held in the OS
+//!   credential store, readable only while a server sign-in is held and dropped when another
+//!   server/company/user signs in;
+//! - submissions go into a durable outbox first and are sent with a fixed `Idempotency-Key`, so a
+//!   replay after a lost answer never creates a second job;
+//! - reconnection is safe: items are sent in order, a network/5xx failure stops the round and backs
+//!   off (5 s doubling to 15 min), a 401 keeps everything queued until the user signs in again, and
+//!   a refused item is kept as `rejected` with the server's reason rather than dropped;
+//! - items queued by one server user are never sent under another user's sign-in.
+use chacha20poly1305::aead::{Aead, KeyInit};
+use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::path::Path;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::AppHandle;
+
+const MAX_BACKOFF_SECS: i64 = 15 * 60;
+const HTTP_TIMEOUT: Duration = Duration::from_secs(15);
+const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
+
+fn now_secs() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+fn random_hex(bytes: usize) -> Result<String, String> {
+    let mut buf = vec![0u8; bytes];
+    getrandom::fill(&mut buf).map_err(|_| "no secure random source".to_string())?;
+    Ok(buf.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+// ------------------------------------------------------------------ store ---
+
+pub(crate) fn open_client_db(path: &Path) -> Result<Connection, String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let conn = Connection::open(path).map_err(|e| e.to_string())?;
+    conn.execute_batch(
+        "PRAGMA journal_mode=WAL;
+         CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+         CREATE TABLE IF NOT EXISTS outbox (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           idempotency_key TEXT NOT NULL UNIQUE,
+           owner TEXT NOT NULL,
+           kind TEXT NOT NULL,
+           body TEXT NOT NULL,
+           state TEXT NOT NULL CHECK (state IN ('pending', 'sent', 'rejected')),
+           attempts INTEGER NOT NULL DEFAULT 0,
+           next_attempt_at INTEGER NOT NULL,
+           last_error TEXT,
+           response TEXT,
+           created_at INTEGER NOT NULL
+         );
+         CREATE TABLE IF NOT EXISTS cache (
+           collection TEXT PRIMARY KEY,
+           nonce BLOB NOT NULL,
+           ciphertext BLOB NOT NULL,
+           fetched_at INTEGER NOT NULL
+         );",
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(conn)
+}
+
+fn get_cfg(conn: &Connection, k: &str) -> Result<Option<String>, String> {
+    conn.query_row("SELECT v FROM config WHERE k=?1", [k], |r| r.get(0)).optional().map_err(|e| e.to_string())
+}
+
+fn set_cfg(conn: &Connection, k: &str, v: Option<&str>) -> Result<(), String> {
+    match v {
+        Some(v) => conn.execute("INSERT INTO config (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v=excluded.v", params![k, v]),
+        None => conn.execute("DELETE FROM config WHERE k=?1", [k]),
+    }
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+/// Created once per installation; identifies the workstation, not the person.
+pub(crate) fn device_id(conn: &Connection) -> Result<String, String> {
+    if let Some(id) = get_cfg(conn, "device_id")? {
+        return Ok(id);
+    }
+    let id = format!("dev_{}", random_hex(16)?);
+    set_cfg(conn, "device_id", Some(&id))?;
+    Ok(id)
+}
+
+/// Only https, except on this computer (development and the local test server).
+pub(crate) fn normalize_server_url(raw: &str) -> Result<String, String> {
+    let url = reqwest::Url::parse(raw.trim()).map_err(|_| "Enter the server address, e.g. https://formulab.example.com".to_string())?;
+    let host = url.host_str().unwrap_or_default().to_string();
+    let loopback = host == "localhost" || host == "127.0.0.1" || host == "[::1]";
+    match url.scheme() {
+        "https" => {}
+        "http" if loopback => {}
+        _ => return Err("The server address must use https (http is allowed only for this computer).".into()),
+    }
+    if !url.username().is_empty() || url.password().is_some() || url.query().is_some() || url.fragment().is_some() {
+        return Err("The server address cannot contain credentials, a query or a fragment.".into());
+    }
+    Ok(url.as_str().trim_end_matches('/').to_string())
+}
+
+// ------------------------------------------------------------ cache crypto ---
+
+pub(crate) fn seal(key: &[u8; 32], plaintext: &[u8]) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let mut nonce = [0u8; 12];
+    getrandom::fill(&mut nonce).map_err(|_| "no secure random source".to_string())?;
+    let ct = ChaCha20Poly1305::new(Key::from_slice(key))
+        .encrypt(Nonce::from_slice(&nonce), plaintext)
+        .map_err(|_| "cache encryption failed".to_string())?;
+    Ok((nonce.to_vec(), ct))
+}
+
+pub(crate) fn open_sealed(key: &[u8; 32], nonce: &[u8], ct: &[u8]) -> Result<Vec<u8>, String> {
+    if nonce.len() != 12 {
+        return Err("cache entry is damaged".into());
+    }
+    ChaCha20Poly1305::new(Key::from_slice(key))
+        .decrypt(Nonce::from_slice(nonce), ct)
+        .map_err(|_| "cache entry could not be decrypted".to_string())
+}
+
+pub(crate) fn cache_put(conn: &Connection, key: &[u8; 32], collection: &str, records: &Value, at: i64) -> Result<(), String> {
+    let (nonce, ct) = seal(key, serde_json::to_vec(records).map_err(|e| e.to_string())?.as_slice())?;
+    conn.execute(
+        "INSERT INTO cache (collection, nonce, ciphertext, fetched_at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(collection) DO UPDATE SET nonce=excluded.nonce, ciphertext=excluded.ciphertext, fetched_at=excluded.fetched_at",
+        params![collection, nonce, ct, at],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub(crate) fn cache_get(conn: &Connection, key: &[u8; 32], collection: &str) -> Result<Option<(Value, i64)>, String> {
+    let row: Option<(Vec<u8>, Vec<u8>, i64)> = conn
+        .query_row("SELECT nonce, ciphertext, fetched_at FROM cache WHERE collection=?1", [collection], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .optional()
+        .map_err(|e| e.to_string())?;
+    match row {
+        None => Ok(None),
+        Some((nonce, ct, at)) => {
+            let plain = open_sealed(key, &nonce, &ct)?;
+            Ok(Some((serde_json::from_slice(&plain).map_err(|e| e.to_string())?, at)))
+        }
+    }
+}
+
+// ------------------------------------------------------------------ outbox ---
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OutboxItem {
+    pub id: i64,
+    pub idempotency_key: String,
+    pub owner: String,
+    pub kind: String,
+    pub state: String,
+    pub attempts: i64,
+    pub next_attempt_at: i64,
+    pub last_error: Option<String>,
+    pub response: Option<Value>,
+    pub created_at: i64,
+}
+
+pub(crate) fn enqueue_job(conn: &Connection, owner: &str, kind: &str, input: &Value, at: i64) -> Result<OutboxItem, String> {
+    let key = format!("ob_{}", random_hex(16)?);
+    let body = serde_json::json!({ "kind": kind, "input": input }).to_string();
+    conn.execute(
+        "INSERT INTO outbox (idempotency_key, owner, kind, body, state, next_attempt_at, created_at) VALUES (?1, ?2, ?3, ?4, 'pending', ?5, ?5)",
+        params![key, owner, kind, body, at],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(list_outbox(conn)?.into_iter().find(|i| i.idempotency_key == key).expect("just inserted"))
+}
+
+pub(crate) fn list_outbox(conn: &Connection) -> Result<Vec<OutboxItem>, String> {
+    let mut st = conn
+        .prepare("SELECT id, idempotency_key, owner, kind, state, attempts, next_attempt_at, last_error, response, created_at FROM outbox ORDER BY id DESC LIMIT 200")
+        .map_err(|e| e.to_string())?;
+    let rows = st
+        .query_map([], |r| {
+            let response: Option<String> = r.get(8)?;
+            Ok(OutboxItem {
+                id: r.get(0)?,
+                idempotency_key: r.get(1)?,
+                owner: r.get(2)?,
+                kind: r.get(3)?,
+                state: r.get(4)?,
+                attempts: r.get(5)?,
+                next_attempt_at: r.get(6)?,
+                last_error: r.get(7)?,
+                response: response.and_then(|s| serde_json::from_str(&s).ok()),
+                created_at: r.get(9)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+}
+
+pub(crate) fn backoff_secs(attempts: i64) -> i64 {
+    let exp = attempts.clamp(1, 20) - 1;
+    (5i64 << exp).min(MAX_BACKOFF_SECS)
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum Outcome {
+    Accepted(Value),
+    /// Network failure, timeout, 408, 429 or 5xx: keep and try later.
+    Retry(String),
+    /// 401: the server sign-in has expired or was revoked.
+    SignInRequired,
+    /// Any other 4xx: the server will never accept this item as it is.
+    Rejected(String),
+}
+
+pub(crate) fn classify(status: u16, body: &str) -> Outcome {
+    let parsed: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+    let message = || {
+        let msg = parsed["error"]["message"].as_str().unwrap_or("The server refused the request.").to_string();
+        match parsed["error"]["issues"].as_array() {
+            Some(issues) if !issues.is_empty() => format!("{msg} {}", issues.iter().filter_map(|i| i.as_str()).collect::<Vec<_>>().join("; ")),
+            _ => msg,
+        }
+    };
+    match status {
+        200..=299 => Outcome::Accepted(parsed),
+        401 => Outcome::SignInRequired,
+        408 | 429 | 500..=599 => Outcome::Retry(format!("server answered {status}")),
+        _ => Outcome::Rejected(message()),
+    }
+}
+
+/// What every call carries.
+pub(crate) struct Session<'a> {
+    pub base_url: &'a str,
+    pub token: Option<&'a str>,
+    pub device_id: &'a str,
+    pub client_version: &'a str,
+}
+
+fn http() -> Result<reqwest::blocking::Client, String> {
+    reqwest::blocking::Client::builder()
+        .timeout(HTTP_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent("FormuLab")
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+fn send(s: &Session, method: reqwest::Method, path: &str, body: Option<&str>, idempotency_key: Option<&str>) -> Outcome {
+    let client = match http() {
+        Ok(c) => c,
+        Err(e) => return Outcome::Retry(e),
+    };
+    let mut req = client
+        .request(method, format!("{}{}", s.base_url, path))
+        .header("X-Device-Id", s.device_id)
+        .header("X-Client-Version", s.client_version);
+    if let Some(t) = s.token {
+        req = req.bearer_auth(t);
+    }
+    if let Some(k) = idempotency_key {
+        req = req.header("Idempotency-Key", k);
+    }
+    if let Some(b) = body {
+        req = req.header("content-type", "application/json").body(b.to_string());
+    }
+    match req.send() {
+        Err(_) => Outcome::Retry("the server could not be reached".into()),
+        Ok(res) => {
+            let status = res.status().as_u16();
+            match res.bytes() {
+                Ok(b) if b.len() <= MAX_RESPONSE_BYTES => classify(status, &String::from_utf8_lossy(&b)),
+                Ok(_) => Outcome::Rejected("the server answer is too large".into()),
+                Err(_) => Outcome::Retry("the server answer was interrupted".into()),
+            }
+        }
+    }
+}
+
+#[derive(Serialize, Default, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FlushReport {
+    pub sent: usize,
+    pub rejected: usize,
+    pub retrying: usize,
+    pub sign_in_required: bool,
+}
+
+/// Send due items of this owner, oldest first. Stops at the first retryable failure so items keep
+/// their order and an unreachable server is not hammered.
+pub(crate) fn flush(conn: &Connection, s: &Session, owner: &str, now: i64) -> Result<FlushReport, String> {
+    let mut report = FlushReport::default();
+    let due: Vec<(i64, String, String, i64)> = {
+        let mut st = conn
+            .prepare("SELECT id, idempotency_key, body, attempts FROM outbox WHERE state='pending' AND owner=?1 AND next_attempt_at <= ?2 ORDER BY id")
+            .map_err(|e| e.to_string())?;
+        let rows = st.query_map(params![owner, now], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(|e| e.to_string())?;
+        rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
+    };
+    for (id, key, body, attempts) in due {
+        match send(s, reqwest::Method::POST, "/v1/jobs", Some(&body), Some(&key)) {
+            Outcome::Accepted(job) => {
+                conn.execute("UPDATE outbox SET state='sent', response=?2, last_error=NULL WHERE id=?1", params![id, job.to_string()]).map_err(|e| e.to_string())?;
+                report.sent += 1;
+            }
+            Outcome::Rejected(why) => {
+                conn.execute("UPDATE outbox SET state='rejected', last_error=?2 WHERE id=?1", params![id, why]).map_err(|e| e.to_string())?;
+                report.rejected += 1;
+            }
+            Outcome::SignInRequired => {
+                report.sign_in_required = true;
+                break;
+            }
+            Outcome::Retry(why) => {
+                let n = attempts + 1;
+                conn.execute(
+                    "UPDATE outbox SET attempts=?2, next_attempt_at=?3, last_error=?4 WHERE id=?1",
+                    params![id, n, now + backoff_secs(n), why],
+                )
+                .map_err(|e| e.to_string())?;
+                report.retrying += 1;
+                break;
+            }
+        }
+    }
+    Ok(report)
+}
+
+// ---------------------------------------------------------- tauri commands ---
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerUser {
+    pub id: String,
+    pub company_id: String,
+    pub username: String,
+    pub display_name: String,
+    pub role: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientStatus {
+    pub server_url: Option<String>,
+    pub device_id: String,
+    pub client_version: String,
+    pub user: Option<ServerUser>,
+    pub signed_in: bool,
+    pub outbox: Vec<OutboxItem>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CollectionRead {
+    pub records: Value,
+    /// "server" (fresh) or "cache" (offline copy).
+    pub source: String,
+    pub fetched_at: i64,
+}
+
+fn db(app: &AppHandle) -> Result<Connection, String> {
+    open_client_db(&crate::backup::app_private_dir(app, "server_client")?.join("client.db"))
+}
+
+fn client_version(app: &AppHandle) -> String {
+    format!("formulab/{}", app.package_info().version)
+}
+
+/// `<server>|<company>|<user>` of the current sign-in; the outbox and cache belong to it.
+fn owner_of(url: &str, user: &ServerUser) -> String {
+    format!("{url}|{}|{}", user.company_id, user.id)
+}
+
+fn current_user(conn: &Connection) -> Result<Option<ServerUser>, String> {
+    Ok(get_cfg(conn, "user")?.and_then(|s| serde_json::from_str(&s).ok()))
+}
+
+fn bearer_token(conn: &Connection) -> Result<Option<zeroize::Zeroizing<String>>, String> {
+    match get_cfg(conn, "token_ref")? {
+        None => Ok(None),
+        Some(r) => crate::credential_store::read_internal_secret(&r).map(Some),
+    }
+}
+
+fn cache_key(conn: &Connection) -> Result<[u8; 32], String> {
+    let hex = match get_cfg(conn, "cache_key_ref")? {
+        Some(r) => crate::credential_store::read_internal_secret(&r)?.to_string(),
+        None => {
+            let hex = random_hex(32)?;
+            let r = crate::credential_store::store_internal_secret(&hex)?;
+            set_cfg(conn, "cache_key_ref", Some(&r))?;
+            hex
+        }
+    };
+    let mut key = [0u8; 32];
+    for (i, k) in key.iter_mut().enumerate() {
+        *k = u8::from_str_radix(hex.get(i * 2..i * 2 + 2).ok_or("cache key is damaged")?, 16).map_err(|_| "cache key is damaged")?;
+    }
+    Ok(key)
+}
+
+fn status_of(conn: &Connection, app: &AppHandle) -> Result<ClientStatus, String> {
+    Ok(ClientStatus {
+        server_url: get_cfg(conn, "server_url")?,
+        device_id: device_id(conn)?,
+        client_version: client_version(app),
+        user: current_user(conn)?,
+        signed_in: get_cfg(conn, "token_ref")?.is_some(),
+        outbox: list_outbox(conn)?,
+    })
+}
+
+fn forget_token(conn: &Connection) -> Result<(), String> {
+    if let Some(r) = get_cfg(conn, "token_ref")? {
+        let _ = crate::credential_store::delete_internal_secret(&r);
+    }
+    set_cfg(conn, "token_ref", None)
+}
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn server_client_status(app: AppHandle, token: String) -> Result<ClientStatus, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    blocking(move || status_of(&db(&app)?, &app)).await
+}
+
+#[tauri::command]
+pub async fn server_client_configure(app: AppHandle, token: String, server_url: Option<String>) -> Result<ClientStatus, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    blocking(move || {
+        let conn = db(&app)?;
+        let url = server_url.filter(|u| !u.trim().is_empty()).map(|u| normalize_server_url(&u)).transpose()?;
+        if url != get_cfg(&conn, "server_url")? {
+            // A different server means a different identity; queued items stay with their owner.
+            forget_token(&conn)?;
+            set_cfg(&conn, "user", None)?;
+            conn.execute("DELETE FROM cache", []).map_err(|e| e.to_string())?;
+        }
+        set_cfg(&conn, "server_url", url.as_deref())?;
+        status_of(&conn, &app)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn server_client_sign_in(app: AppHandle, token: String, username: String, password: String) -> Result<ClientStatus, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    let password = zeroize::Zeroizing::new(password);
+    blocking(move || {
+        let conn = db(&app)?;
+        let url = get_cfg(&conn, "server_url")?.ok_or("Set the server address first.")?;
+        let device = device_id(&conn)?;
+        let version = client_version(&app);
+        let s = Session { base_url: &url, token: None, device_id: &device, client_version: &version };
+        let body = serde_json::json!({ "username": username, "password": password.as_str() }).to_string();
+        match send(&s, reqwest::Method::POST, "/v1/auth/login", Some(&body), None) {
+            Outcome::Accepted(v) => {
+                let user: ServerUser = serde_json::from_value(v["user"].clone()).map_err(|_| "The server answer was not understood.")?;
+                let bearer = v["token"].as_str().ok_or("The server answer was not understood.")?;
+                let previous = current_user(&conn)?.map(|u| owner_of(&url, &u));
+                if previous.as_deref() != Some(owner_of(&url, &user).as_str()) {
+                    conn.execute("DELETE FROM cache", []).map_err(|e| e.to_string())?;
+                }
+                forget_token(&conn)?;
+                let r = crate::credential_store::store_internal_secret(bearer)?;
+                set_cfg(&conn, "token_ref", Some(&r))?;
+                set_cfg(&conn, "user", Some(&serde_json::to_string(&user).map_err(|e| e.to_string())?))?;
+                status_of(&conn, &app)
+            }
+            Outcome::SignInRequired => Err("Invalid username or password.".into()),
+            Outcome::Retry(why) => Err(format!("Sign-in failed: {why}.")),
+            Outcome::Rejected(why) => Err(why),
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn server_client_sign_out(app: AppHandle, token: String) -> Result<ClientStatus, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    blocking(move || {
+        let conn = db(&app)?;
+        if let (Some(url), Some(t)) = (get_cfg(&conn, "server_url")?, bearer_token(&conn)?) {
+            let device = device_id(&conn)?;
+            let version = client_version(&app);
+            // Best effort: offline sign-out still forgets the token here.
+            let _ = send(&Session { base_url: &url, token: Some(&t), device_id: &device, client_version: &version }, reqwest::Method::POST, "/v1/auth/logout", None, None);
+        }
+        forget_token(&conn)?;
+        status_of(&conn, &app)
+    })
+    .await
+}
+
+/// Queue a job for the server and try to send it at once. It stays queued when offline.
+#[tauri::command]
+pub async fn server_client_submit_job(app: AppHandle, token: String, kind: String, input: Value) -> Result<ClientStatus, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    blocking(move || {
+        let conn = db(&app)?;
+        let url = get_cfg(&conn, "server_url")?.ok_or("Set the server address first.")?;
+        let user = current_user(&conn)?.ok_or("Sign in to the server first.")?;
+        enqueue_job(&conn, &owner_of(&url, &user), &kind, &input, now_secs())?;
+        flush_now(&conn, &app, false)?;
+        status_of(&conn, &app)
+    })
+    .await
+}
+
+fn flush_now(conn: &Connection, app: &AppHandle, ignore_backoff: bool) -> Result<FlushReport, String> {
+    let (Some(url), Some(user), Some(t)) = (get_cfg(conn, "server_url")?, current_user(conn)?, bearer_token(conn)?) else {
+        return Ok(FlushReport { sign_in_required: true, ..Default::default() });
+    };
+    let device = device_id(conn)?;
+    let version = client_version(app);
+    let s = Session { base_url: &url, token: Some(&t), device_id: &device, client_version: &version };
+    let report = flush(conn, &s, &owner_of(&url, &user), if ignore_backoff { i64::MAX } else { now_secs() })?;
+    if report.sign_in_required {
+        forget_token(conn)?;
+    }
+    Ok(report)
+}
+
+/// "Send now": ignores the back-off wait (the user asked), keeps the order and stop rules.
+#[tauri::command]
+pub async fn server_client_flush(app: AppHandle, token: String) -> Result<FlushReport, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    blocking(move || flush_now(&db(&app)?, &app, true)).await
+}
+
+/// Fresh records from the server, or the encrypted local copy when the server cannot be reached.
+#[tauri::command]
+pub async fn server_client_read_collection(app: AppHandle, token: String, collection: String) -> Result<CollectionRead, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    if !collection.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') || collection.is_empty() {
+        return Err("Unknown collection.".into());
+    }
+    blocking(move || {
+        let conn = db(&app)?;
+        let url = get_cfg(&conn, "server_url")?.ok_or("Set the server address first.")?;
+        let t = bearer_token(&conn)?.ok_or("Sign in to the server first.")?;
+        let key = cache_key(&conn)?;
+        let device = device_id(&conn)?;
+        let version = client_version(&app);
+        let s = Session { base_url: &url, token: Some(&t), device_id: &device, client_version: &version };
+        match send(&s, reqwest::Method::GET, &format!("/v1/records/{collection}"), None, None) {
+            Outcome::Accepted(records) => {
+                let at = now_secs();
+                cache_put(&conn, &key, &collection, &records, at)?;
+                Ok(CollectionRead { records, source: "server".into(), fetched_at: at })
+            }
+            Outcome::Retry(why) => match cache_get(&conn, &key, &collection)? {
+                Some((records, at)) => Ok(CollectionRead { records, source: "cache".into(), fetched_at: at }),
+                None => Err(format!("Offline ({why}) and nothing cached for this collection yet.")),
+            },
+            Outcome::SignInRequired => {
+                forget_token(&conn)?;
+                Err("The server sign-in has expired. Sign in again.".into())
+            }
+            Outcome::Rejected(why) => Err(why),
+        }
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::{Arc, Mutex};
+
+    fn temp_db() -> (tempdir::Dir, Connection) {
+        let dir = tempdir::Dir::new();
+        let conn = open_client_db(&dir.0.join("client.db")).unwrap();
+        (dir, conn)
+    }
+
+    mod tempdir {
+        pub struct Dir(pub std::path::PathBuf);
+        impl Dir {
+            pub fn new() -> Self {
+                let p = std::env::temp_dir().join(format!("fl-client-{}", super::super::random_hex(8).unwrap()));
+                std::fs::create_dir_all(&p).unwrap();
+                Dir(p)
+            }
+        }
+        impl Drop for Dir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+    }
+
+    /// A one-thread HTTP server that answers each request with the next scripted (status, body) and
+    /// records the request heads it saw.
+    fn mock(script: Vec<(u16, &'static str)>) -> (String, Arc<Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            for (status, body) in script {
+                let Ok((mut stream, _)) = listener.accept() else { return };
+                let mut buf = vec![0u8; 65536];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                log.lock().unwrap().push(String::from_utf8_lossy(&buf[..n]).to_string());
+                let _ = write!(stream, "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        (url, seen)
+    }
+
+    fn session<'a>(url: &'a str) -> Session<'a> {
+        Session { base_url: url, token: Some("tok"), device_id: "dev_1", client_version: "formulab/9.9.9" }
+    }
+
+    /// Joint check against a running FormuLab Server (apps/server): `FORMULAB_JOINT_URL` and a bearer
+    /// `FORMULAB_JOINT_TOKEN` from `POST /v1/auth/login`. Run with `cargo test joint -- --ignored`.
+    #[test]
+    #[ignore]
+    fn joint_outbox_against_a_real_server() {
+        let url = std::env::var("FORMULAB_JOINT_URL").expect("FORMULAB_JOINT_URL");
+        let token = std::env::var("FORMULAB_JOINT_TOKEN").expect("FORMULAB_JOINT_TOKEN");
+        let s = Session { base_url: &url, token: Some(&token), device_id: "dev_joint", client_version: "formulab/joint" };
+        let (_dir, conn) = temp_db();
+        let problem = serde_json::json!({
+            "schemaVersion": "1.0", "id": "p1", "projectId": "f1", "productFamilyId": "liquid_detergent", "batch": { "sizeKg": "100" },
+            "materials": [{ "id": "a", "materialCode": "A", "name": "A", "price": { "value": "1", "state": "known" },
+              "activeMatterPercent": { "value": "50", "state": "known" }, "stock": { "value": "10", "state": "known" }, "minUsePercent": "0", "maxUsePercent": "100" }],
+            "objectiveConfig": { "type": "weighted", "objectives": [{ "metric": "raw_material_cost", "direction": "minimize", "weight": "1" }] },
+            "createdAt": "2026-12-03T00:00:00Z"
+        });
+        enqueue_job(&conn, "o", "optimize.advanced", &problem, 0).unwrap();
+        enqueue_job(&conn, "o", "optimize.advanced", &serde_json::json!({}), 0).unwrap();
+        assert_eq!(flush(&conn, &s, "o", 1).unwrap(), FlushReport { sent: 1, rejected: 1, ..Default::default() });
+        let items = list_outbox(&conn).unwrap();
+        let sent = items.iter().find(|i| i.state == "sent").unwrap().clone();
+        assert!(items.iter().any(|i| i.state == "rejected" && i.last_error.as_deref().unwrap_or("").contains("schemaVersion")));
+        // The answer was "lost": the item goes back to pending and is replayed with the same key.
+        conn.execute("UPDATE outbox SET state='pending' WHERE id=?1", [sent.id]).unwrap();
+        assert_eq!(flush(&conn, &s, "o", 2).unwrap().sent, 1);
+        let replayed = list_outbox(&conn).unwrap().into_iter().find(|i| i.id == sent.id).unwrap();
+        assert_eq!(replayed.response.unwrap()["id"], sent.response.unwrap()["id"], "one submission, one job");
+    }
+
+    #[test]
+    fn server_url_must_be_https_except_on_this_computer() {
+        assert_eq!(normalize_server_url("https://fl.example.com/").unwrap(), "https://fl.example.com");
+        assert_eq!(normalize_server_url("http://127.0.0.1:8787").unwrap(), "http://127.0.0.1:8787");
+        assert!(normalize_server_url("http://fl.example.com").is_err());
+        assert!(normalize_server_url("https://u:p@fl.example.com").is_err());
+        assert!(normalize_server_url("ftp://fl.example.com").is_err());
+    }
+
+    #[test]
+    fn device_id_is_created_once_and_kept() {
+        let (dir, conn) = temp_db();
+        let id = device_id(&conn).unwrap();
+        assert!(id.starts_with("dev_") && id.len() == 36);
+        drop(conn);
+        let again = open_client_db(&dir.0.join("client.db")).unwrap();
+        assert_eq!(device_id(&again).unwrap(), id);
+    }
+
+    #[test]
+    fn cache_is_encrypted_and_needs_the_key() {
+        let (_dir, conn) = temp_db();
+        let key = [7u8; 32];
+        let records = serde_json::json!([{ "code": "SECRET-MATERIAL" }]);
+        cache_put(&conn, &key, "materials", &records, 100).unwrap();
+        let ct: Vec<u8> = conn.query_row("SELECT ciphertext FROM cache", [], |r| r.get(0)).unwrap();
+        assert!(!String::from_utf8_lossy(&ct).contains("SECRET-MATERIAL"));
+        assert_eq!(cache_get(&conn, &key, "materials").unwrap(), Some((records, 100)));
+        assert!(cache_get(&conn, &[8u8; 32], "materials").is_err());
+        assert_eq!(cache_get(&conn, &key, "suppliers").unwrap(), None);
+    }
+
+    #[test]
+    fn responses_are_classified_for_safe_retry() {
+        assert!(matches!(classify(202, r#"{"id":"j"}"#), Outcome::Accepted(_)));
+        assert_eq!(classify(401, ""), Outcome::SignInRequired);
+        assert!(matches!(classify(503, ""), Outcome::Retry(_)));
+        assert!(matches!(classify(429, ""), Outcome::Retry(_)));
+        assert_eq!(
+            classify(400, r#"{"error":{"message":"bad","issues":["materials: empty"]}}"#),
+            Outcome::Rejected("bad materials: empty".into())
+        );
+        assert_eq!(backoff_secs(1), 5);
+        assert_eq!(backoff_secs(2), 10);
+        assert_eq!(backoff_secs(30), MAX_BACKOFF_SECS);
+    }
+
+    #[test]
+    fn outbox_survives_restart_and_replays_with_the_same_key() {
+        let (dir, conn) = temp_db();
+        let item = enqueue_job(&conn, "owner-a", "optimize.advanced", &serde_json::json!({ "x": 1 }), 1000).unwrap();
+        drop(conn);
+        let conn = open_client_db(&dir.0.join("client.db")).unwrap();
+
+        // 1st round: server down (503) → kept, backed off, order preserved.
+        let (url, _) = mock(vec![(503, "")]);
+        let r = flush(&conn, &session(&url), "owner-a", 1000).unwrap();
+        assert_eq!(r, FlushReport { retrying: 1, ..Default::default() });
+        let after = &list_outbox(&conn).unwrap()[0];
+        assert_eq!((after.state.as_str(), after.attempts, after.next_attempt_at), ("pending", 1, 1005));
+        // Not due yet: nothing is sent.
+        assert_eq!(flush(&conn, &session(&url), "owner-a", 1001).unwrap(), FlushReport::default());
+
+        // 2nd round: accepted; the same idempotency key and the client headers were sent.
+        let (url, seen) = mock(vec![(202, r#"{"id":"job-1","state":"queued"}"#)]);
+        let r = flush(&conn, &session(&url), "owner-a", 2000).unwrap();
+        assert_eq!(r.sent, 1);
+        let head = seen.lock().unwrap()[0].to_lowercase();
+        assert!(head.contains(&format!("idempotency-key: {}", item.idempotency_key.to_lowercase())));
+        assert!(head.contains("x-device-id: dev_1") && head.contains("x-client-version: formulab/9.9.9"));
+        assert!(head.contains("authorization: bearer tok"));
+        let sent = &list_outbox(&conn).unwrap()[0];
+        assert_eq!(sent.state, "sent");
+        assert_eq!(sent.response.as_ref().unwrap()["id"], "job-1");
+    }
+
+    #[test]
+    fn sign_in_expiry_keeps_items_and_refusals_are_kept_with_the_reason() {
+        let (_dir, conn) = temp_db();
+        enqueue_job(&conn, "owner-a", "optimize.advanced", &serde_json::json!({}), 0).unwrap();
+        enqueue_job(&conn, "owner-a", "optimize.advanced", &serde_json::json!({ "ok": true }), 0).unwrap();
+        enqueue_job(&conn, "owner-b", "optimize.advanced", &serde_json::json!({}), 0).unwrap();
+
+        let (url, _) = mock(vec![(401, "")]);
+        let r = flush(&conn, &session(&url), "owner-a", 10).unwrap();
+        assert!(r.sign_in_required);
+        assert!(list_outbox(&conn).unwrap().iter().all(|i| i.state == "pending" && i.attempts == 0));
+
+        let (url, seen) = mock(vec![(400, r#"{"error":{"message":"The job input does not match its contract."}}"#), (202, r#"{"id":"j2"}"#)]);
+        let r = flush(&conn, &session(&url), "owner-a", 10).unwrap();
+        assert_eq!((r.rejected, r.sent), (1, 1));
+        assert_eq!(seen.lock().unwrap().len(), 2, "owner-b's item is never sent under owner-a's sign-in");
+        let items = list_outbox(&conn).unwrap();
+        assert_eq!(items.iter().find(|i| i.owner == "owner-b").unwrap().state, "pending");
+        let refused = items.iter().find(|i| i.state == "rejected").unwrap();
+        assert_eq!(refused.last_error.as_deref(), Some("The job input does not match its contract."));
+    }
+}

@@ -482,6 +482,29 @@
     "mixedCurrency": "Los precios usan más de una moneda ({{list}}); los totales quedan vacíos hasta unificarla.",
     "columns": "CSV o TSV. Columnas reconocidas: nombre/material, INCI, CAS, precio, moneda, unidad, proveedor, stock, código ERP."
   },
+  "serverClient": {
+    "title": "Servidor FormuLab",
+    "hint": "Conecte este escritorio al Servidor FormuLab de su empresa. Los trabajos se ponen en cola aquí primero y se envían cuando el servidor está disponible; sin conexión no se pierde nada.",
+    "address": "Dirección del servidor",
+    "save": "Guardar",
+    "device": "Dispositivo {{id}} · {{version}}",
+    "signedInAs": "Sesión iniciada como {{name}} ({{role}}, {{company}})",
+    "signOut": "Cerrar sesión",
+    "signInAgain": "La sesión del servidor ha terminado. Inicie sesión de nuevo para enviar lo que está en cola.",
+    "username": "Usuario del servidor",
+    "password": "Contraseña del servidor",
+    "signIn": "Iniciar sesión en el servidor",
+    "outbox": "En cola para el servidor: {{pending}} en espera",
+    "sendNow": "Enviar ahora",
+    "state": {
+      "pending": "en espera",
+      "sent": "enviado",
+      "rejected": "rechazado por el servidor"
+    },
+    "attempts_one": "{{count}} intento",
+    "attempts_other": "{{count}} intentos",
+    "flushResult": "Enviados {{sent}}, rechazados {{rejected}}, se reintentarán {{retrying}}."
+  },
   "twoStep": {
     "title": "Verificación en dos pasos",
     "hint": "Solicitar un código de una aplicación de autenticación al iniciar sesión y al aprobar una versión de fórmula.",

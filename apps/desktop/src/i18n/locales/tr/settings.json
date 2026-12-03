@@ -482,6 +482,29 @@
     "mixedCurrency": "Fiyatlar birden fazla para birimi kullanıyor ({{list}}); liste tek bir para birimi kullanana kadar toplamlar boş bırakılır.",
     "columns": "CSV veya TSV. Tanınan sütunlar: name/material, INCI, CAS, price, currency, unit, supplier, stock, ERP code — İngilizce veya Türkçe başlıklar."
   },
+  "serverClient": {
+    "title": "FormuLab Sunucusu",
+    "hint": "Bu masaüstünü şirketinizin FormuLab Sunucusuna bağlayın. İşler önce burada kuyruğa alınır ve sunucuya ulaşılabildiğinde gönderilir; çevrimdışıyken hiçbir şey kaybolmaz.",
+    "address": "Sunucu adresi",
+    "save": "Kaydet",
+    "device": "Cihaz {{id}} · {{version}}",
+    "signedInAs": "{{name}} olarak oturum açıldı ({{role}}, {{company}})",
+    "signOut": "Oturumu kapat",
+    "signInAgain": "Sunucu oturumu sona erdi. Kuyruktakileri göndermek için yeniden oturum açın.",
+    "username": "Sunucu kullanıcı adı",
+    "password": "Sunucu parolası",
+    "signIn": "Sunucuda oturum aç",
+    "outbox": "Sunucu kuyruğu: {{pending}} bekliyor",
+    "sendNow": "Şimdi gönder",
+    "state": {
+      "pending": "bekliyor",
+      "sent": "gönderildi",
+      "rejected": "sunucu reddetti"
+    },
+    "attempts_one": "{{count}} deneme",
+    "attempts_other": "{{count}} deneme",
+    "flushResult": "Gönderilen {{sent}}, reddedilen {{rejected}}, yeniden denenecek {{retrying}}."
+  },
   "twoStep": {
     "title": "İki adımlı doğrulama",
     "hint": "Oturum açarken ve bir formül sürümünü onaylarken doğrulama uygulamasından kod iste.",

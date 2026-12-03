@@ -1,0 +1,63 @@
+/**
+ * ECO-02.006 — desktop client mode for FormuLab Server. The token, the cache key and the outbox live
+ * behind the native boundary (src-tauri/src/server_client.rs); the renderer sees status only.
+ */
+import { isTauri, validateJobInputOrThrow } from "./tauri";
+import { currentSessionToken } from "./sessionToken";
+
+export interface ServerUser {
+  id: string;
+  companyId: string;
+  username: string;
+  displayName: string;
+  role: string;
+}
+
+export interface OutboxItem {
+  id: number;
+  idempotencyKey: string;
+  owner: string;
+  kind: string;
+  state: "pending" | "sent" | "rejected";
+  attempts: number;
+  nextAttemptAt: number;
+  lastError: string | null;
+  response: unknown;
+  createdAt: number;
+}
+
+export interface ServerClientStatus {
+  serverUrl: string | null;
+  deviceId: string;
+  clientVersion: string;
+  user: ServerUser | null;
+  signedIn: boolean;
+  outbox: OutboxItem[];
+}
+
+export interface FlushReport {
+  sent: number;
+  rejected: number;
+  retrying: number;
+  signInRequired: boolean;
+}
+
+async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (!isTauri) throw new Error("not-desktop");
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<T>(cmd, { token: currentSessionToken(), ...args });
+}
+
+export const serverClientStatus = () => call<ServerClientStatus>("server_client_status");
+export const serverClientConfigure = (serverUrl: string | null) => call<ServerClientStatus>("server_client_configure", { serverUrl });
+export const serverClientSignIn = (username: string, password: string) => call<ServerClientStatus>("server_client_sign_in", { username, password });
+export const serverClientSignOut = () => call<ServerClientStatus>("server_client_sign_out");
+export const serverClientFlush = () => call<FlushReport>("server_client_flush");
+export const serverClientReadCollection = (collection: string) =>
+  call<{ records: unknown[]; source: "server" | "cache"; fetchedAt: number }>("server_client_read_collection", { collection });
+
+/** Queue a job for the server (checked against the shared input contract first) and try to send it. */
+export function serverClientSubmitJob(kind: string, input: unknown) {
+  validateJobInputOrThrow(kind, input);
+  return call<ServerClientStatus>("server_client_submit_job", { kind, input });
+}

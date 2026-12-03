@@ -39,6 +39,9 @@ sha2 = "0.10"
 # (it is the HMAC primitive, not a collision-resistance use). Same RustCrypto family as sha2.
 sha1 = "0.10"
 hmac = "0.12"
+# ECO-02.006: the desktop's offline copy of FormuLab Server records is encrypted at rest with a key
+# held in the OS credential store. Same RustCrypto family as sha2/hmac.
+chacha20poly1305 = "0.10.1"
 # Phase 11: portable .formulab-backup package format (ZIP container).
 zip = { version = "2", default-features = false, features = ["deflate"] }
 # Phase 13: Argon2id password hashing for the identity/authentication

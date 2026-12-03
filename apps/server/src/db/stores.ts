@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { MASTERDATA_COLLECTIONS, verifyVersionContentHash, type FormulationVersion } from "@formulab/shared";
-import type { JobStore } from "../jobs/store";
+import { assertSameSubmission, type JobStore } from "../jobs/store";
 import type { Job, JobResult } from "../jobs/types";
 import { sha256Json } from "../jobs/digest";
 
@@ -141,13 +141,19 @@ const rowToJob = (r: Record<string, unknown>): Job => ({
 export class PgJobStore implements JobStore {
   constructor(private readonly pool: Pool, private readonly companyId?: string) {}
 
-  async create(kind: string, input: unknown, submittedBy: string): Promise<Job> {
+  async create(kind: string, input: unknown, submittedBy: string, idempotencyKey?: string): Promise<Job> {
     if (!this.companyId) throw new StoreError("company_required", "jobs are created within a company");
+    const inputSha256 = sha256Json(input);
     const r = await this.pool.query(
-      "INSERT INTO jobs (id, company_id, kind, input, input_sha256, submitted_by, state) VALUES ($1,$2,$3,$4,$5,$6,'queued') RETURNING *",
-      [randomUUID(), this.companyId, kind, JSON.stringify(input), sha256Json(input), submittedBy],
+      `INSERT INTO jobs (id, company_id, kind, input, input_sha256, submitted_by, state, idempotency_key) VALUES ($1,$2,$3,$4,$5,$6,'queued',$7)
+       ON CONFLICT (company_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING *`,
+      [randomUUID(), this.companyId, kind, JSON.stringify(input), inputSha256, submittedBy, idempotencyKey ?? null],
     );
-    return rowToJob(r.rows[0]);
+    if (r.rowCount) return rowToJob(r.rows[0]);
+    const existing = await this.pool.query("SELECT * FROM jobs WHERE company_id=$1 AND idempotency_key=$2", [this.companyId, idempotencyKey]);
+    const job = rowToJob(existing.rows[0]);
+    assertSameSubmission(job, kind, inputSha256, submittedBy);
+    return job;
   }
 
   async get(id: string) {

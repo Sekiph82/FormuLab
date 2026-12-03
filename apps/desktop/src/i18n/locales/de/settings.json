@@ -482,6 +482,29 @@
     "mixedCurrency": "Die Preise nutzen mehrere Währungen ({{list}}); Summen bleiben leer, bis nur eine verwendet wird.",
     "columns": "CSV oder TSV. Erkannte Spalten: Name/Material, INCI, CAS, Preis, Währung, Einheit, Lieferant, Bestand, ERP-Code."
   },
+  "serverClient": {
+    "title": "FormuLab Server",
+    "hint": "Verbinden Sie diesen Desktop mit dem FormuLab Server Ihres Unternehmens. Aufträge werden zuerst hier eingereiht und gesendet, sobald der Server erreichbar ist; offline geht nichts verloren.",
+    "address": "Serveradresse",
+    "save": "Speichern",
+    "device": "Gerät {{id}} · {{version}}",
+    "signedInAs": "Angemeldet als {{name}} ({{role}}, {{company}})",
+    "signOut": "Abmelden",
+    "signInAgain": "Die Serveranmeldung ist abgelaufen. Melden Sie sich erneut an, um eingereihte Einträge zu senden.",
+    "username": "Server-Benutzername",
+    "password": "Server-Passwort",
+    "signIn": "Am Server anmelden",
+    "outbox": "Für den Server eingereiht: {{pending}} wartend",
+    "sendNow": "Jetzt senden",
+    "state": {
+      "pending": "wartend",
+      "sent": "gesendet",
+      "rejected": "vom Server abgelehnt"
+    },
+    "attempts_one": "{{count}} Versuch",
+    "attempts_other": "{{count}} Versuche",
+    "flushResult": "Gesendet {{sent}}, abgelehnt {{rejected}}, erneuter Versuch {{retrying}}."
+  },
   "twoStep": {
     "title": "Bestätigung in zwei Schritten",
     "hint": "Bei der Anmeldung und bei der Freigabe einer Rezepturversion einen Code aus einer Authenticator-App anfordern.",

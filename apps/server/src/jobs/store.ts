@@ -7,7 +7,9 @@ import { TERMINAL_STATES, type Job, type JobResult } from "./types";
 import { sha256Json } from "./digest";
 
 export interface JobStore {
-  create(kind: string, input: unknown, submittedBy: string): Promise<Job>;
+  /** With an idempotency key, a repeat of the same submission returns the existing job; the same key with a
+   *  different submission throws `IdempotencyConflict`. */
+  create(kind: string, input: unknown, submittedBy: string, idempotencyKey?: string): Promise<Job>;
   get(id: string): Promise<Job | undefined>;
   /** Atomically moves the oldest queued job to running for this worker; undefined when none. */
   claimNext(workerId: string, kinds: string[]): Promise<Job | undefined>;
@@ -21,12 +23,31 @@ const MAX_PROGRESS = 200;
 const MAX_PROGRESS_CHARS = 500;
 const now = () => new Date().toISOString();
 
+export class IdempotencyConflict extends Error {
+  constructor() {
+    super("This idempotency key was already used for a different submission.");
+  }
+}
+
+/** Same key, same submission? Used by both stores. */
+export function assertSameSubmission(existing: Job, kind: string, inputSha256: string, submittedBy: string) {
+  if (existing.kind !== kind || existing.inputSha256 !== inputSha256 || existing.submittedBy !== submittedBy) throw new IdempotencyConflict();
+}
+
 export class MemoryJobStore implements JobStore {
   private jobs = new Map<string, Job>();
+  private keys = new Map<string, string>();
 
-  async create(kind: string, input: unknown, submittedBy: string): Promise<Job> {
-    const job: Job = { id: randomUUID(), kind, input, inputSha256: sha256Json(input), submittedBy, state: "queued", progress: [], createdAt: now() };
+  async create(kind: string, input: unknown, submittedBy: string, idempotencyKey?: string): Promise<Job> {
+    const inputSha256 = sha256Json(input);
+    const seen = idempotencyKey ? this.jobs.get(this.keys.get(idempotencyKey) ?? "") : undefined;
+    if (seen) {
+      assertSameSubmission(seen, kind, inputSha256, submittedBy);
+      return structuredClone(seen);
+    }
+    const job: Job = { id: randomUUID(), kind, input, inputSha256, submittedBy, state: "queued", progress: [], createdAt: now() };
     this.jobs.set(job.id, job);
+    if (idempotencyKey) this.keys.set(idempotencyKey, job.id);
     return structuredClone(job);
   }
 

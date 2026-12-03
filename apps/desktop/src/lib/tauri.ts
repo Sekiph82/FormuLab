@@ -192,6 +192,12 @@ export async function runFormulationOptimize(
   return invoke<FormulationResult>("run_formulation_optimize", { token: currentSessionToken(), input });
 }
 
+/** Throws with the failing fields when `input` does not match the shared contract for `kind`. */
+export function validateJobInputOrThrow(kind: string, input: unknown): void {
+  const check = validateJobInput(kind, input);
+  if (!check.ok) throw new Error(`The input is not valid: ${check.issues.join("; ")}`);
+}
+
 /** Solve an Advanced Optimizer `FormulationProblem` (`@formulab/shared`'s
  *  `FormulationProblem`/`AdvancedOptimizationResult` types) — a separate
  *  command and script from the simple optimizer above. Returns null when not
@@ -201,8 +207,7 @@ export async function runAdvancedFormulationOptimize(
 ): Promise<unknown | null> {
   if (!isTauri) return null;
   // Same input contract FormuLab Server enforces before queueing an optimize.advanced job (ECO-02.005).
-  const check = validateJobInput("optimize.advanced", input);
-  if (!check.ok) throw new Error(`The optimization problem is not valid: ${check.issues.join("; ")}`);
+  validateJobInputOrThrow("optimize.advanced", input);
   const { invoke } = await import("@tauri-apps/api/core");
   const { currentSessionToken } = await import("./sessionToken");
   return invoke("run_advanced_formulation_optimize", { token: currentSessionToken(), input });

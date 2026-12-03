@@ -33,6 +33,7 @@ import { UpdateCheckerCard } from "@/components/settings/UpdateCheckerCard";
 import { ModalCard } from "@/components/settings/ModalCard";
 import { DataFlowCard } from "@/components/settings/DataFlowCard";
 import { TwoStepVerificationCard } from "@/components/settings/TwoStepVerificationCard";
+import { ServerConnectionCard } from "@/components/settings/ServerConnectionCard";
 import { FormulationProviderCard } from "@/components/settings/FormulationProviderCard";
 import { MaterialsCard } from "@/components/settings/MaterialsCard";
 import { loadProviderConfig } from "@/lib/formulationV2";
@@ -190,6 +191,7 @@ export function SettingsPage() {
         {section === "general" && canAdministerSystem && <SchemaMigrationCard />}
 
         {/* ---- Diagnostics ---- */}
+        {section === "general" && <ServerConnectionCard />}
         {section === "general" && <DiagnosticsCard />}
 
         {/* ---- Local Python kernel ---- */}

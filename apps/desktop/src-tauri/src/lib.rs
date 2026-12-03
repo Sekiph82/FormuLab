@@ -18,6 +18,7 @@ mod formulations;
 mod masterdata;
 mod mfa;
 mod pubchem;
+mod server_client;
 mod patents;
 mod materials;
 mod migration;
@@ -98,6 +99,13 @@ pub fn run() {
             mfa::mfa_confirm_enrollment,
             mfa::mfa_disable,
             pubchem::pubchem_lookup_cas,
+            server_client::server_client_status,
+            server_client::server_client_configure,
+            server_client::server_client_sign_in,
+            server_client::server_client_sign_out,
+            server_client::server_client_submit_job,
+            server_client::server_client_flush,
+            server_client::server_client_read_collection,
             patents::europepmc_patent_search,
             auth::logout,
             auth::current_session,

@@ -482,6 +482,29 @@
     "mixedCurrency": "Prices use more than one currency ({{list}}); totals are left blank until the list uses one.",
     "columns": "CSV or TSV. Recognised columns: name/material, INCI, CAS, price, currency, unit, supplier, stock, ERP code — English or Turkish headers."
   },
+  "serverClient": {
+    "title": "FormuLab Server",
+    "hint": "Connect this desktop to your company's FormuLab Server. Jobs are queued here first and sent when the server can be reached, so nothing is lost while offline.",
+    "address": "Server address",
+    "save": "Save",
+    "device": "Device {{id}} · {{version}}",
+    "signedInAs": "Signed in as {{name}} ({{role}}, {{company}})",
+    "signOut": "Sign out",
+    "signInAgain": "The server sign-in has ended. Sign in again to send queued items.",
+    "username": "Server username",
+    "password": "Server password",
+    "signIn": "Sign in to the server",
+    "outbox": "Queued for the server: {{pending}} waiting",
+    "sendNow": "Send now",
+    "state": {
+      "pending": "waiting",
+      "sent": "sent",
+      "rejected": "refused by the server"
+    },
+    "attempts_one": "{{count}} attempt",
+    "attempts_other": "{{count}} attempts",
+    "flushResult": "Sent {{sent}}, refused {{rejected}}, will retry {{retrying}}."
+  },
   "twoStep": {
     "title": "Two-step verification",
     "hint": "Ask for a code from an authenticator app when you sign in and when you approve a formula version.",

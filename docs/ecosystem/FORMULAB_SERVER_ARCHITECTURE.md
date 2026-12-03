@@ -112,6 +112,31 @@ Implemented in ECO-02.004 (`apps/server/src/auth/`, migration `002_auth.sql`):
   --display NAME`, password on stdin. Without `DATABASE_URL` the server runs without authentication
   and listens on 127.0.0.1 only (development).
 
+## 4a. Desktop client mode (ECO-02.006)
+
+`apps/desktop/src-tauri/src/server_client.rs`, Settings → General → FormuLab Server.
+
+- Device identity: a random `dev_…` id created once per installation and sent as `X-Device-Id`;
+  every call also sends `X-Client-Version: formulab/<version>`. The server writes both to `access_log`.
+- User identity: the person signs in to the server with their server account; the bearer token is kept
+  in the OS credential store, never in a file or the renderer. A 401 drops it and asks to sign in again.
+- Protected local cache: server records read through the desktop are cached in
+  `<app data>/server_client/client.db`, encrypted with ChaCha20-Poly1305 under a key held in the OS
+  credential store. The copy is readable only while a server sign-in is held, is used only when the
+  server cannot be reached (and is labelled as a cached copy), and is cleared when another server,
+  company or user signs in.
+- Durable command queue: submissions are written to the outbox first, each with a fixed
+  `Idempotency-Key`. The server keeps one job per key and company (`jobs_idempotency`), returns the
+  existing job for a replay and answers 409 if the key is reused for a different submission.
+- Safe reconnection: due items are sent oldest first; a network failure, 408, 429 or 5xx stops the
+  round and backs the item off (5 s doubling to 15 min); 401 keeps everything queued; any other 4xx
+  marks the item `rejected` with the server's reason, kept and shown, never silently dropped. Items
+  queued under one server user are never sent under another user's sign-in.
+- Scope now: job submissions and record reads. Record writes join the outbox with revisions and
+  conflict branches (ECO-02.007) and the migration of local records (ECO-02.008).
+- Joint check: `cargo test joint -- --ignored` with `FORMULAB_JOINT_URL`/`FORMULAB_JOINT_TOKEN` runs
+  the outbox against a real server (accepted, refused with reason, replay returns the same job).
+
 ## 5. Dependency and build policy
 
 - **No runtime package installation.** The server never runs `pip`, `uv pip` or `ensurepip`. Python

@@ -1,0 +1,126 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Server } from "lucide-react";
+import {
+  serverClientConfigure,
+  serverClientFlush,
+  serverClientSignIn,
+  serverClientSignOut,
+  serverClientStatus,
+  type FlushReport,
+  type ServerClientStatus,
+} from "@/lib/serverClient";
+import { isTauri } from "@/lib/tauri";
+import { Section } from "./Section";
+
+const inputClass = "w-full rounded-input border border-border bg-bg px-2 py-1.5 text-[13px] text-text";
+const buttonClass = "rounded-input bg-accent px-3 py-1.5 text-xs font-medium text-accent-fg hover:opacity-90 disabled:opacity-40";
+const secondaryClass = "rounded-input border border-border px-3 py-1.5 text-xs text-text hover:bg-surface disabled:opacity-40";
+
+/** ECO-02.006: connect this desktop to FormuLab Server. Submissions are queued here first and sent
+ *  when the server can be reached; nothing queued is lost while offline. */
+export function ServerConnectionCard() {
+  const { t } = useTranslation("settings");
+  const [status, setStatus] = useState<ServerClientStatus | null>(null);
+  const [url, setUrl] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [report, setReport] = useState<FlushReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void serverClientStatus()
+      .then((s) => {
+        setStatus(s);
+        setUrl(s.serverUrl ?? "");
+      })
+      .catch(() => setStatus(null));
+  }, []);
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (cause) {
+      setError(String(cause instanceof Error ? cause.message : cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!isTauri || !status) return null;
+  const pending = status.outbox.filter((i) => i.state === "pending").length;
+
+  return (
+    <Section title={t("serverClient.title")} hint={t("serverClient.hint")}>
+      <div className="space-y-3 text-[12px]">
+        <label className="block space-y-1">
+          <span className="text-muted">{t("serverClient.address")}</span>
+          <div className="flex gap-2">
+            <input className={inputClass} value={url} placeholder="https://formulab.example.com" onChange={(e) => setUrl(e.target.value)} />
+            <button type="button" className={secondaryClass} disabled={busy || url === (status.serverUrl ?? "")}
+              onClick={() => void run(async () => setStatus(await serverClientConfigure(url.trim() || null)))}>
+              {t("serverClient.save")}
+            </button>
+          </div>
+        </label>
+        <p className="text-[11px] text-muted">
+          {t("serverClient.device", { id: status.deviceId, version: status.clientVersion })}
+        </p>
+
+        {status.serverUrl && status.signedIn && status.user && (
+          <p className="flex items-center gap-2 text-text">
+            <Server size={14} className="text-success" />
+            {t("serverClient.signedInAs", { name: status.user.displayName, role: status.user.role, company: status.user.companyId })}
+            <button type="button" className={secondaryClass} disabled={busy} onClick={() => void run(async () => setStatus(await serverClientSignOut()))}>
+              {t("serverClient.signOut")}
+            </button>
+          </p>
+        )}
+
+        {status.serverUrl && !status.signedIn && (
+          <form className="space-y-2" onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              setStatus(await serverClientSignIn(username, password));
+              setPassword("");
+            });
+          }}>
+            {status.user && <p className="text-warning">{t("serverClient.signInAgain")}</p>}
+            <input className={inputClass} autoComplete="username" placeholder={t("serverClient.username")} value={username} onChange={(e) => setUsername(e.target.value)} />
+            <input className={inputClass} type="password" autoComplete="current-password" placeholder={t("serverClient.password")} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <button type="submit" className={buttonClass} disabled={busy || !username || !password}>{t("serverClient.signIn")}</button>
+          </form>
+        )}
+
+        {status.outbox.length > 0 && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-muted">{t("serverClient.outbox", { pending })}</span>
+              <button type="button" className={secondaryClass} disabled={busy || pending === 0 || !status.signedIn}
+                onClick={() => void run(async () => {
+                  setReport(await serverClientFlush());
+                  setStatus(await serverClientStatus());
+                })}>
+                {t("serverClient.sendNow")}
+              </button>
+            </div>
+            <ul className="max-h-48 space-y-1 overflow-auto">
+              {status.outbox.slice(0, 20).map((item) => (
+                <li key={item.id} className="rounded-input border border-border px-2 py-1">
+                  <span className="font-mono">{item.kind}</span> · {t(`serverClient.state.${item.state}`)}
+                  {item.attempts > 0 && item.state === "pending" && <> · {t("serverClient.attempts", { count: item.attempts })}</>}
+                  {item.lastError && <p className={item.state === "rejected" ? "text-danger" : "text-muted"}>{item.lastError}</p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {report && <p className="text-muted">{t("serverClient.flushResult", { ...report })}</p>}
+        {error && <p role="alert" className="text-danger">{error}</p>}
+      </div>
+    </Section>
+  );
+}

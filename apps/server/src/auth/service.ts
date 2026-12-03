@@ -83,9 +83,10 @@ export class AuthService {
     await this.pool.query("UPDATE sessions SET revoked_at=now() WHERE token_sha256=$1 AND revoked_at IS NULL", [sha256(token)]);
   }
 
-  async logAccess(entry: { user?: ServerUser; method: string; path: string; status: number; remote?: string }) {
-    await this.pool.query("INSERT INTO access_log (company_id, user_id, method, path, status, remote) VALUES ($1,$2,$3,$4,$5,$6)", [
-      entry.user?.companyId ?? null, entry.user?.id ?? null, entry.method, entry.path.slice(0, 500), entry.status, entry.remote ?? null,
-    ]);
+  async logAccess(entry: { user?: ServerUser; method: string; path: string; status: number; remote?: string; deviceId?: string; clientVersion?: string }) {
+    await this.pool.query(
+      "INSERT INTO access_log (company_id, user_id, method, path, status, remote, device_id, client_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+      [entry.user?.companyId ?? null, entry.user?.id ?? null, entry.method, entry.path.slice(0, 500), entry.status, entry.remote ?? null, entry.deviceId ?? null, entry.clientVersion ?? null],
+    );
   }
 }

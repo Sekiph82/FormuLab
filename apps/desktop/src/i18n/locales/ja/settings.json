@@ -482,6 +482,28 @@
     "mixedCurrency": "複数の通貨（{{list}}）が混在しています。統一するまで合計は表示されません。",
     "columns": "CSV または TSV。認識する列: 名称/原料、INCI、CAS、価格、通貨、単位、仕入先、在庫、ERP コード。"
   },
+  "serverClient": {
+    "title": "FormuLab サーバー",
+    "hint": "このデスクトップを会社の FormuLab サーバーに接続します。ジョブはまずここでキューに入り、サーバーに接続できたときに送信されるため、オフラインでも失われません。",
+    "address": "サーバーアドレス",
+    "save": "保存",
+    "device": "デバイス {{id}} · {{version}}",
+    "signedInAs": "{{name}} としてサインイン中（{{role}}、{{company}}）",
+    "signOut": "サインアウト",
+    "signInAgain": "サーバーのサインインが終了しました。キューの項目を送信するには再度サインインしてください。",
+    "username": "サーバーのユーザー名",
+    "password": "サーバーのパスワード",
+    "signIn": "サーバーにサインイン",
+    "outbox": "サーバー送信待ち: {{pending}} 件",
+    "sendNow": "今すぐ送信",
+    "state": {
+      "pending": "待機中",
+      "sent": "送信済み",
+      "rejected": "サーバーが拒否"
+    },
+    "attempts_other": "{{count}} 回試行",
+    "flushResult": "送信 {{sent}}、拒否 {{rejected}}、再試行予定 {{retrying}}。"
+  },
   "twoStep": {
     "title": "2段階認証",
     "hint": "サインイン時と処方バージョンの承認時に、認証アプリのコードを求めます。",
