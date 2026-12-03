@@ -89,6 +89,7 @@ export class ErpCommands {
       if (res.status >= 200 && res.status < 300 && ["applied", "pending_approval", "rejected"].includes(body.status)) {
         state = body.status;
         result = body;
+        if (body.status === "rejected") error = body.error?.detail ?? body.error?.code ?? "rejected by the ERP";
       } else if (res.status === 429 || res.status >= 500 || body.retryable === true || res.status === 401) {
         error = `ERP answered ${res.status}${body.code ? ` ${body.code}` : ""}; will retry`;
       } else {
@@ -103,6 +104,33 @@ export class ErpCommands {
     await this.pool.query("UPDATE erp_commands SET state=$2, result=$3, last_error=$4, attempts=attempts+1, updated_at=clock_timestamp() WHERE id=$1 AND state='queued'", [
       id, state, result === null ? null : JSON.stringify(result), error,
     ]);
+  }
+
+  /** ECO-03.011: ERP staff decide `pending_approval` commands later. Contract v1 has no read path; the ERP
+   *  answers a replay of the same command (same idempotency key and payload) with the current outcome, so
+   *  pending commands are asked again, each at most once per `minAgeMs`. */
+  async refreshPending(minAgeMs = 3_600_000, limit = 50) {
+    if (!this.client) return 0;
+    const r = await this.pool.query(
+      "SELECT id, command FROM erp_commands WHERE company_id=$1 AND state='pending_approval' AND updated_at < clock_timestamp() - make_interval(secs => $2) ORDER BY updated_at LIMIT $3",
+      [this.companyId, minAgeMs / 1000, limit],
+    );
+    for (const row of r.rows) {
+      let res;
+      try {
+        res = await this.client.request("POST", "/api/v1/sync/commands", row.command);
+      } catch {
+        continue; // unreachable: ask again on a later tick
+      }
+      const body = res.body ?? {};
+      const decided = res.status >= 200 && res.status < 300 && ["applied", "pending_approval", "rejected"].includes(body.status);
+      if (!decided) continue;
+      const error = body.status === "rejected" ? (body.error?.detail ?? body.error?.code ?? "rejected by the ERP") : null;
+      await this.pool.query("UPDATE erp_commands SET state=$2, result=$3, last_error=$4, updated_at=clock_timestamp() WHERE id=$1 AND state='pending_approval'", [
+        row.id, body.status, JSON.stringify(body), error,
+      ]);
+    }
+    return r.rowCount ?? 0;
   }
 
   /** Retry queued commands, oldest first (called with the ERP sync). */

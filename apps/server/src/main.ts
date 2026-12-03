@@ -126,7 +126,7 @@ async function main() {
     const tick = () => {
       if (busy) return;
       busy = true;
-      erpSync!.run().then((r) => outgoing.retryQueued().then(() => new FormulaReleases(pool, erpCompany, erpClient).retryPending()).then(() => r)).then((r) => r.applied && console.log(`erp sync: ${JSON.stringify(r)}`), (e) => console.error(`erp sync: ${e instanceof Error ? e.message : e}`)).finally(() => { busy = false; });
+      erpSync!.run().then((r) => outgoing.retryQueued().then(() => outgoing.refreshPending(Number(env.FORMULAB_ERP_DECISION_SECONDS ?? 3600) * 1000)).then(() => new FormulaReleases(pool, erpCompany, erpClient).retryPending()).then(() => r)).then((r) => r.applied && console.log(`erp sync: ${JSON.stringify(r)}`), (e) => console.error(`erp sync: ${e instanceof Error ? e.message : e}`)).finally(() => { busy = false; });
     };
     tick();
     setInterval(tick, Number(env.FORMULAB_ERP_SYNC_SECONDS ?? 60) * 1000);

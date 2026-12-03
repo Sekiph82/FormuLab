@@ -167,7 +167,7 @@ describe("formula release packages", () => {
     expect(first.json.published).toBe(true);
     expect(first.json.approval).toMatchObject({ approvedBy: approverId, approvedByRole: "quality_manager", localApproval: { approvedBy: "Local QM" }, versionContentHash: { digest: version.contentHash.digest } });
     expect((await call("qm", "POST", "/v1/formulations/publish", body)).json.published).toBe(false);
-    const changed = { ...version, lines: [line(1, "MAT-SLES", "15"), line(2, "MAT-WATER", "85")] };
+    const changed: Record<string, any> = { ...version, lines: [line(1, "MAT-SLES", "15"), line(2, "MAT-WATER", "85")] };
     changed.contentHash = await computeVersionContentHash(changed as never);
     expect((await call("qm", "POST", "/v1/formulations/publish", { ...body, version: changed })).status).toBe(409);
     const r = await call("qm", "POST", "/v1/erp/releases", { versionId: "ver-pub" });

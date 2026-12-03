@@ -254,6 +254,14 @@ The server follows the ERP change feed for one FormuLab company (`apps/server/sr
   the server retries with the same key after each feed sync, so the ERP replays rather than repeats.
 - A replay from the desktop with the same key returns the stored command; the same key with a different
   request is refused (409). People list their own commands; administrators see the company's.
+- ERP staff decide a `pending_approval` command later, and contract v1 has no endpoint to read a command.
+  - The ERP answers a replay of the same command, with the same key and payload, with the current
+    outcome: `applied`, or `rejected` with the reviewer's note. This holds from ERP `ebfdd7ee` on, a fix
+    prompted by the ECO-03.011 rehearsal.
+  - So the server asks again about each pending command at most once per `FORMULAB_ERP_DECISION_SECONDS`
+    (default 3600), after the feed sync.
+  - A rejection's reason is kept as the command's error. An applied change's new version arrives through
+    the feed.
 - Changing prices and stock from the desktop screens instead of editing local copies is ECO-03.009.
 
 ## 4f. Chemical data for the ERP (ECO-03.005)

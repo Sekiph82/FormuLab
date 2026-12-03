@@ -128,4 +128,26 @@ describe("commands to the ERP", () => {
     expect(mine).toHaveLength(2);
     expect(((await (await fetch(`${base}/v1/erp/commands`, { headers: { authorization: `Bearer ${tokens.unlinked}` } })).json()) as unknown[])).toHaveLength(0);
   });
+
+  it("learns the ERP staff decision on pending commands by replaying them, at most once per interval (ECO-03.011)", async () => {
+    for (let i = 0; i < 2; i++) answers.push([200, { command_id: "x", status: "pending_approval", entity: "supplier_price", record_id: ref(401, "x").id }]);
+    const approved = await post("buyer", "formulab-price-decide-0001", price("170.00"));
+    const rejected = await post("buyer", "formulab-price-decide-0002", price("171.00"));
+    for (const r of [approved, rejected]) expect(r.json.state).toBe("pending_approval");
+    // Asked too early: nothing is re-sent.
+    const before = received.length;
+    expect(await commands.refreshPending(3_600_000)).toBe(0);
+    expect(received).toHaveLength(before);
+    // The first test's proposal (oldest) is still undecided; it stays pending.
+    answers.push([200, { command_id: "x", status: "pending_approval", entity: "supplier_price", record_id: ref(401, "x").id }]);
+    answers.push([200, { command_id: approved.json.id, status: "applied", entity: "supplier_price", record_id: ref(401, "x").id }]);
+    answers.push([200, { command_id: rejected.json.id, status: "rejected", error: { error: "rejected", code: "forbidden", retryable: false, detail: "Rejected by an ERP reviewer. Not sourced here.", correlation_id: rejected.json.id } }]);
+    expect(await commands.refreshPending(0)).toBe(3);
+    expect(received.slice(-2).map((x) => x.body.idempotency_key)).toEqual(["formulab-price-decide-0001", "formulab-price-decide-0002"]);
+    expect(await commands.get(approved.json.id)).toMatchObject({ state: "applied", lastError: null });
+    expect(await commands.get(rejected.json.id)).toMatchObject({ state: "rejected", lastError: "Rejected by an ERP reviewer. Not sourced here." });
+    // Decided commands are not asked again; the undecided one is.
+    answers.push([200, { command_id: "x", status: "pending_approval", entity: "supplier_price", record_id: ref(401, "x").id }]);
+    expect(await commands.refreshPending(0)).toBe(1);
+  });
 });
