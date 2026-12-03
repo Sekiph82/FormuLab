@@ -129,11 +129,12 @@ This run was made while the owner slept. The ERP agent decided routine questions
 | K1 | ERP → FormuLab | First load through the Keycloak service token | Snapshot: 547 records, sequence 633. Incremental feed then reached sequence 634. Three ticks during an ERP-side change answered `fetch failed`; the next ticks recovered. |
 | K2 | Both | Buyer workstation company sign-in | PKCE S256 through the loopback redirect. Keycloak asked for a password and a TOTP code, and the token has `amr` `pwd`,`otp` and audience `formulab-server`. The server mapped the subject to `buyer` and read the ERP status. |
 | K3 | FormuLab → ERP | Buyer proposal `55973bb4-…` from the workstation outbox | supplier_price `248eb9f4-…` at `expected_version` 1, 179.00 KES per 1 kg from 2026-12-10 → `pending_approval`, issued by the buyer's subject. |
+| K2a | Both | Buyer sign-in again with `offline_access` | Passed; the outbox still shows `55973bb4` as `pending_approval`. |
 | K4 | Negative | Tokens FormuLab must refuse | Service token (audience `povu-erp-api`), tampered token, no token: each 401 on `/v1/me`. |
 
 **Findings:**
 
-- **Keycloak refuses offline tokens for `formulab-desktop`** ("Offline tokens not allowed for the user or client"). The desktop's default scope included `offline_access`. The server now advertises `FORMULAB_IDP_SCOPES="openid profile"`. That is configuration, not code. Keycloak still issues a normal refresh token. The ERP lead has been told.
+- **Keycloak first refused offline tokens for `formulab-desktop`** ("Offline tokens not allowed for the user or client"), because imported users had no realm roles. The ERP lead fixed the realm (ERP commit 574cd22c: every user has `default-roles-povu`, which includes `offline_access`). The FormuLab Server was restarted with its default scopes `openid profile offline_access`, and the buyer signed in again. The token's audience is now a list (`formulab-server`, `account`), which the server accepts. No FormuLab code changed.
 - **ERP device registration does not apply to FormuLab desktops.** A FormuLab desktop never calls the ERP directly: the server calls it with its service token and passes the person as `issued_by`.
 - The rehearsal workstation can now hand the authorization URL to an external "browser" (`FORMULAB_REH_BROWSER`) for an IdP with a real login form. The test browser used here logged in only as the synthetic buyer.
 
