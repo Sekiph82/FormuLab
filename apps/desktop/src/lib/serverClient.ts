@@ -36,6 +36,8 @@ export interface ServerClientStatus {
   user: ServerUser | null;
   signedIn: boolean;
   outbox: OutboxItem[];
+  /** ECO-03.010: set by the company's enterprise.json; cannot be changed here. */
+  serverUrlLocked?: boolean;
 }
 
 export interface FlushReport {

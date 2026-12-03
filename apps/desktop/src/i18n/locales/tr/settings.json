@@ -486,6 +486,7 @@
     "title": "FormuLab Sunucusu",
     "hint": "Bu masaüstünü şirketinizin FormuLab Sunucusuna bağlayın. İşler önce burada kuyruğa alınır ve sunucuya ulaşılabildiğinde gönderilir; çevrimdışıyken hiçbir şey kaybolmaz.",
     "address": "Sunucu adresi",
+    "locked": "Bu adresi şirketiniz bu bilgisayar için belirledi.",
     "save": "Kaydet",
     "device": "Cihaz {{id}} · {{version}}",
     "signedInAs": "{{name}} olarak oturum açıldı ({{role}}, {{company}})",

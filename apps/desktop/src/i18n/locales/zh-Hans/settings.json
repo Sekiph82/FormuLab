@@ -486,6 +486,7 @@
     "title": "FormuLab 服务器",
     "hint": "将此桌面连接到贵公司的 FormuLab 服务器。作业先在此排队，服务器可访问时再发送，离线时不会丢失。",
     "address": "服务器地址",
+    "locked": "此地址由您的公司为此计算机设置。",
     "save": "保存",
     "device": "设备 {{id}} · {{version}}",
     "signedInAs": "已登录为 {{name}}（{{role}}，{{company}}）",

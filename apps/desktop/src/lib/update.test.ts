@@ -7,6 +7,7 @@ const bridge = {
 
 vi.mock("./tauri", () => ({
   checkForUpdate: (endpoint: string) => bridge.checkForUpdate(endpoint),
+  enterpriseConfig: async () => null,
 }));
 
 const notifyMock = vi.fn<(version: string, url: string) => Promise<boolean>>();
@@ -303,5 +304,17 @@ describe("update store", () => {
     expect(useUpdateStore.getState().frequencyHours).toBe(1);
     useUpdateStore.getState().setFrequencyHours(72);
     expect(useUpdateStore.getState().frequencyHours).toBe(72);
+  });
+});
+
+describe("effectiveUpdateEndpoint (ECO-03.010)", () => {
+  it("follows the company's enterprise settings before the person's own", async () => {
+    const { effectiveUpdateEndpoint, DEFAULT_RELEASE_METADATA_URL } = await import("./update");
+    const mine = "https://example.org/releases.json";
+    expect(effectiveUpdateEndpoint(null, mine)).toBe(mine);
+    expect(effectiveUpdateEndpoint({ lockServerUrl: false }, mine)).toBe(mine);
+    expect(effectiveUpdateEndpoint({ serverUrl: "https://fl.example.com/", lockServerUrl: true, updateSource: "server" }, mine)).toBe("https://fl.example.com/v1/updates/desktop/latest");
+    expect(effectiveUpdateEndpoint({ lockServerUrl: false, updateSource: "github" }, mine)).toBe(DEFAULT_RELEASE_METADATA_URL);
+    expect(effectiveUpdateEndpoint({ lockServerUrl: false, updateSource: "off" }, mine)).toBeNull();
   });
 });

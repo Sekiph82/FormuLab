@@ -34,9 +34,13 @@ services:
       FORMULAB_LIBRARY_DIR: /data/library
       FORMULAB_MATERIALS_DIR: /data/materials
       FORMULAB_OUT_DIR: /data/out
+      # Desktop installers for workstations (latest.json + files), served at /v1/updates/desktop/latest.
+      FORMULAB_DESKTOP_RELEASES_DIR: /releases
+      FORMULAB_PUBLIC_URL: https://${FORMULAB_HOSTNAME:-localhost}
     volumes:
       - ./data:/data
       - ./backups:/backups
+      - ./desktop-releases:/releases:ro
 
   proxy:
     image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b

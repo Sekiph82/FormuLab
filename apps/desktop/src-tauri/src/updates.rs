@@ -259,6 +259,16 @@ mod tests {
         assert_eq!(find_platform_asset(&names, "some-future-os", "x86_64"), None);
     }
 
+    /// ECO-03.010: the company FormuLab Server answers in the same shape (`/v1/updates/desktop/latest`).
+    #[test]
+    fn parse_release_metadata_reads_the_company_servers_release() {
+        let body = r#"{"tag_name":"v0.9.0","name":"FormuLab 0.9.0","html_url":"https://formulab.example.com/v1/updates/desktop/files/FormuLab_0.9.0_x64_en-US.msi","published_at":"2026-12-03T00:00:00Z","body":"Company build.","assets":[{"name":"FormuLab_0.9.0_x64_en-US.msi","browser_download_url":"https://formulab.example.com/v1/updates/desktop/files/FormuLab_0.9.0_x64_en-US.msi","size":34,"sha256":"00"}]}"#;
+        let meta = parse_release_metadata(body.as_bytes(), "windows", "x86_64").unwrap();
+        assert_eq!(meta.version, "v0.9.0");
+        assert!(meta.url.starts_with("https://formulab.example.com/"));
+        assert!(meta.platform_supported);
+    }
+
     #[test]
     fn parse_release_metadata_accepts_a_well_formed_response() {
         let body = release_json();

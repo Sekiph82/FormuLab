@@ -486,6 +486,7 @@
     "title": "FormuLab 서버",
     "hint": "이 데스크톱을 회사의 FormuLab 서버에 연결합니다. 작업은 먼저 여기에서 대기열에 들어가고 서버에 연결되면 전송되므로 오프라인에서도 잃어버리지 않습니다.",
     "address": "서버 주소",
+    "locked": "회사에서 이 컴퓨터의 주소를 설정했습니다.",
     "save": "저장",
     "device": "장치 {{id}} · {{version}}",
     "signedInAs": "{{name}}(으)로 로그인됨 ({{role}}, {{company}})",

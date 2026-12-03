@@ -486,6 +486,7 @@
     "title": "Serveur FormuLab",
     "hint": "Connectez ce poste au Serveur FormuLab de votre entreprise. Les travaux sont d'abord mis en file ici puis envoyés dès que le serveur est joignable ; rien n'est perdu hors ligne.",
     "address": "Adresse du serveur",
+    "locked": "Votre entreprise a défini cette adresse pour cet ordinateur.",
     "save": "Enregistrer",
     "device": "Appareil {{id}} · {{version}}",
     "signedInAs": "Connecté en tant que {{name}} ({{role}}, {{company}})",

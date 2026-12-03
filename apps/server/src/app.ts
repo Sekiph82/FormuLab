@@ -19,6 +19,9 @@ import { ErpCommandInputError, type ErpCommands } from "./erp/commands";
 import type { ErpArtifacts } from "./erp/artifacts";
 import { ReleaseRefused, type FormulaReleases } from "./erp/releases";
 import { packagingChanges } from "./erp/packaging";
+import { desktopReleaseFile, latestDesktopRelease } from "./ops/desktopReleases";
+import { createReadStream, existsSync } from "node:fs";
+import { join } from "node:path";
 import type { Pool } from "pg";
 
 export const SERVER_VERSION = "0.1.0";
@@ -56,6 +59,8 @@ export interface ServerConfig {
   releases?: (companyId: string) => FormulaReleases;
   /** ECO-03.008: the database the packaging-change view reads. */
   pool?: Pool;
+  /** ECO-03.010: desktop releases served to workstations (directory with latest.json) and the public URL. */
+  desktopReleases?: { dir: string; publicUrl: string };
   erp?: (companyId: string) => { status(): Promise<unknown>; list(entity: string, includeTombstoned: boolean): Promise<unknown[]> };
 }
 
@@ -126,6 +131,22 @@ export function createApp(config: ServerConfig = {}): Server {
         });
       }
       if (!url.pathname.startsWith("/v1/")) return deny(404, "not_found", "No such route.");
+
+      // Public: desktop updates from this server (works where GitHub is blocked).
+      if (config.desktopReleases && req.method === "GET" && url.pathname === "/v1/updates/desktop/latest") {
+        if (!existsSync(join(config.desktopReleases.dir, "latest.json"))) return deny(404, "not_found", "No desktop release is published on this server.");
+        return send(200, latestDesktopRelease(config.desktopReleases.dir, config.desktopReleases.publicUrl));
+      }
+      const file = url.pathname.match(/^\/v1\/updates\/desktop\/files\/([^/]+)$/);
+      if (config.desktopReleases && req.method === "GET" && file) {
+        if (!existsSync(join(config.desktopReleases.dir, "latest.json"))) return deny(404, "not_found", "No desktop release is published on this server.");
+        const found = desktopReleaseFile(config.desktopReleases.dir, decodeURIComponent(file[1]));
+        if (!found) return deny(404, "not_found", "No such installer.");
+        status = 200;
+        res.writeHead(200, { "content-type": "application/octet-stream", "content-length": String(found.size), "x-content-sha256": found.sha256, "cache-control": "no-store" });
+        createReadStream(found.path).pipe(res);
+        return;
+      }
 
       if (config.auth) {
         if (url.pathname === "/v1/auth/oidc" && req.method === "GET") {

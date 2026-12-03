@@ -408,6 +408,8 @@ pub struct ClientStatus {
     pub user: Option<ServerUser>,
     pub signed_in: bool,
     pub outbox: Vec<OutboxItem>,
+    /// ECO-03.010: the server address is set by the company (enterprise.json) and cannot be changed here.
+    pub server_url_locked: bool,
 }
 
 #[derive(Serialize, Debug)]
@@ -468,6 +470,7 @@ fn status_of(conn: &Connection, app: &AppHandle) -> Result<ClientStatus, String>
         user: current_user(conn)?,
         signed_in: get_cfg(conn, "token_ref")?.is_some(),
         outbox: list_outbox(conn)?,
+        server_url_locked: crate::enterprise::load().ok().flatten().is_some_and(|e| e.lock_server_url),
     })
 }
 
@@ -667,7 +670,25 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Sen
 #[tauri::command]
 pub async fn server_client_status(app: AppHandle, token: String) -> Result<ClientStatus, String> {
     crate::authz::current_actor_app(&app, &token)?;
-    blocking(move || status_of(&db(&app)?, &app)).await
+    blocking(move || {
+        let conn = db(&app)?;
+        // The company's preset server applies when none is set here, and always when it is locked.
+        if let Some(e) = crate::enterprise::load()? {
+            if let Some(url) = e.server_url {
+                let current = get_cfg(&conn, "server_url")?;
+                if current.is_none() || (e.lock_server_url && current.as_deref() != Some(url.as_str())) {
+                    if current.is_some() {
+                        forget_token(&conn)?;
+                        set_cfg(&conn, "user", None)?;
+                        conn.execute("DELETE FROM cache", []).map_err(|e| e.to_string())?;
+                    }
+                    set_cfg(&conn, "server_url", Some(&url))?;
+                }
+            }
+        }
+        status_of(&conn, &app)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -676,6 +697,11 @@ pub async fn server_client_configure(app: AppHandle, token: String, server_url: 
     blocking(move || {
         let conn = db(&app)?;
         let url = server_url.filter(|u| !u.trim().is_empty()).map(|u| normalize_server_url(&u)).transpose()?;
+        if let Some(e) = crate::enterprise::load()? {
+            if e.lock_server_url && url != e.server_url {
+                return Err("Your company set the FormuLab Server address for this computer; it cannot be changed here.".into());
+            }
+        }
         if url != get_cfg(&conn, "server_url")? {
             // A different server means a different identity; queued items stay with their owner.
             forget_token(&conn)?;

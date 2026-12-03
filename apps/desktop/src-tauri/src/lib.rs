@@ -19,6 +19,7 @@ mod masterdata;
 mod mfa;
 mod pubchem;
 mod server_client;
+mod enterprise;
 mod patents;
 mod materials;
 mod migration;
@@ -100,6 +101,7 @@ pub fn run() {
             mfa::mfa_disable,
             pubchem::pubchem_lookup_cas,
             server_client::server_client_status,
+            enterprise::enterprise_config,
             server_client::server_client_configure,
             server_client::server_client_sign_in,
             server_client::server_client_sign_in_company,

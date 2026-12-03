@@ -37,6 +37,7 @@ copy("deploy/server/docker-compose.yml", "deploy/docker-compose.yml");
 copy("deploy/server/Caddyfile", "deploy/Caddyfile");
 copy("deploy/server/server.env.example", "deploy/server.env.example");
 copy("apps/server/Dockerfile", "deploy/Dockerfile");
+copy("deploy/desktop/enterprise.example.json", "desktop/enterprise.example.json");
 
 // Wheels exactly as locked (hash-checked by pip on download and again on install).
 execFileSync(python, ["-m", "pip", "download", "--disable-pip-version-check", "--require-hashes", "--no-deps", "--only-binary=:all:", "-d", join(out, "python", "wheels"), "-r", join(out, "python", "requirements.lock")], { stdio: "inherit" });

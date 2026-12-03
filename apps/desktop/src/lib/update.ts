@@ -18,7 +18,7 @@
  * or interpret them as HTML.
  */
 import { create } from "zustand";
-import { checkForUpdate, type ReleaseMetadata } from "./tauri";
+import { checkForUpdate, enterpriseConfig, type EnterpriseConfig, type ReleaseMetadata } from "./tauri";
 import { notifyUpdateAvailable } from "./systemNotification";
 
 export const DEFAULT_RELEASE_METADATA_URL = "https://api.github.com/repos/Sekiph82/FormuLab/releases/latest";
@@ -148,6 +148,22 @@ export function shouldAutoCheck(lastCheckedAt: number | null, now: number, frequ
 
 /** `URL`-based (not a bare prefix check) so whitespace/case/malformed
  *  input all resolve the same way a real navigation would treat them. */
+/** ECO-03.010: where updates come from. The company's enterprise.json decides when present: `server`
+ *  (its FormuLab Server, which works where GitHub is blocked), `github`, or `off` (IT distributes
+ *  updates; `null` = no checks). Otherwise the person's own setting. */
+export function effectiveUpdateEndpoint(enterprise: EnterpriseConfig | null, userEndpoint: string): string | null {
+  switch (enterprise?.updateSource) {
+    case "off":
+      return null;
+    case "server":
+      return enterprise.serverUrl ? `${enterprise.serverUrl.replace(/\/$/, "")}/v1/updates/desktop/latest` : null;
+    case "github":
+      return DEFAULT_RELEASE_METADATA_URL;
+    default:
+      return userEndpoint;
+  }
+}
+
 export function isHttpsUrl(url: string): boolean {
   try {
     return new URL(url).protocol === "https:";
@@ -261,14 +277,16 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
       set({ status: "offline", error: null, lastCheckedAt: now });
       return;
     }
-    if (!isHttpsUrl(s.endpointUrl)) {
+    const endpoint = effectiveUpdateEndpoint(await enterpriseConfig().catch(() => null), s.endpointUrl);
+    if (endpoint === null) return; // the company distributes updates itself
+    if (!isHttpsUrl(endpoint)) {
       set({ status: "error", error: "the update endpoint must be an HTTPS URL" });
       return;
     }
 
     set({ status: "checking", error: null });
     try {
-      const latest = await checkForUpdate(s.endpointUrl);
+      const latest = await checkForUpdate(endpoint);
       if (!isValidSemver(latest.version)) {
         throw new Error(`release metadata reported an invalid version: "${latest.version}"`);
       }

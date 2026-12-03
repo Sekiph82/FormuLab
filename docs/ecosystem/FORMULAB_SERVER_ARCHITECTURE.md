@@ -379,6 +379,28 @@ Offline ("GitHub-blocked") installation (`pnpm --filter @formulab/server pack:of
   PyPI access needed) and write a start script. Verified: a copied bundle checked its SHA256SUMS,
   installed with an unreachable package index, created an account, and solved an optimization job.
 
+## 5b. Enterprise desktop installation and updates (ECO-03.010)
+
+- Silent install: the Windows MSI installs unattended (`msiexec /i FormuLab_<version>_x64_en-US.msi /qn`)
+  through the company's deployment tool. Next to it IT places the machine-wide settings file
+  (`deploy/desktop/enterprise.example.json`): Windows `%ProgramData%\FormuLab\enterprise.json`, macOS
+  `/Library/Application Support/FormuLab/enterprise.json`, Linux `/etc/formulab/enterprise.json`.
+  - `serverUrl` presets the company FormuLab Server (https); `lockServerUrl` keeps people from changing
+    it (the Settings field is disabled and the backend refuses another address).
+  - `updateSource`: `server` (the company server), `github` (public releases) or `off` (IT distributes
+    updates; the desktop does not check). A malformed file is reported, never ignored.
+- Private updates: FormuLab Server publishes desktop installers from `FORMULAB_DESKTOP_RELEASES_DIR`
+  (`latest.json` + installer files; in the container `./desktop-releases`) at the public
+  `GET /v1/updates/desktop/latest`, in the shape of GitHub's latest-release answer that the desktop's
+  update check already reads, and serves listed installers at `/v1/updates/desktop/files/<name>` with
+  `X-Content-SHA256`. Unlisted names, path tricks and a missing `latest.json` get 404. `FORMULAB_PUBLIC_URL`
+  must be the https address workstations use (the desktop accepts only https release URLs).
+- GitHub-blocked operation: the server installs from the offline bundle (ECO-02.009, which now also carries
+  the enterprise example), desktops update from the company server, and the ERP integration needs only the
+  company network. Verified by tests: release metadata and installer serving with digests (server), the
+  desktop parser reading the server's answer, enterprise settings validation, and the update-source rule.
+  A live update check against the server needs its https certificate trusted on the workstation.
+
 ## 6. Delivery plan
 
 | Task | Delivers |

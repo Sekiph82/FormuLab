@@ -266,6 +266,18 @@ export interface ReleaseMetadata {
   matchedAssetName: string | null;
 }
 
+/** ECO-03.010: machine-wide settings IT installs with the desktop (enterprise.json); null when none. */
+export interface EnterpriseConfig {
+  serverUrl?: string | null;
+  lockServerUrl: boolean;
+  updateSource?: "server" | "github" | "off" | null;
+}
+export async function enterpriseConfig(): Promise<EnterpriseConfig | null> {
+  if (!isTauri) return null;
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<EnterpriseConfig | null>("enterprise_config");
+}
+
 /** Checks `endpoint` (must be HTTPS; an empty string falls back to the
  *  built-in default) for the latest published release. Never downloads
  *  or executes an installer — metadata only. */

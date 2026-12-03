@@ -486,6 +486,7 @@
     "title": "Servidor FormuLab",
     "hint": "Conecte este escritorio al Servidor FormuLab de su empresa. Los trabajos se ponen en cola aquí primero y se envían cuando el servidor está disponible; sin conexión no se pierde nada.",
     "address": "Dirección del servidor",
+    "locked": "Su empresa estableció esta dirección para este equipo.",
     "save": "Guardar",
     "device": "Dispositivo {{id}} · {{version}}",
     "signedInAs": "Sesión iniciada como {{name}} ({{role}}, {{company}})",

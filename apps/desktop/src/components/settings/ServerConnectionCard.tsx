@@ -75,13 +75,14 @@ export function ServerConnectionCard() {
         <label className="block space-y-1">
           <span className="text-muted">{t("serverClient.address")}</span>
           <div className="flex gap-2">
-            <input className={inputClass} value={url} placeholder="https://formulab.example.com" onChange={(e) => setUrl(e.target.value)} />
-            <button type="button" className={secondaryClass} disabled={busy || url === (status.serverUrl ?? "")}
+            <input className={inputClass} value={url} disabled={status.serverUrlLocked} placeholder="https://formulab.example.com" onChange={(e) => setUrl(e.target.value)} />
+            <button type="button" className={secondaryClass} disabled={busy || status.serverUrlLocked || url === (status.serverUrl ?? "")}
               onClick={() => void run(async () => setStatus(await serverClientConfigure(url.trim() || null)))}>
               {t("serverClient.save")}
             </button>
           </div>
         </label>
+        {status.serverUrlLocked && <p className="text-[11px] text-muted">{t("serverClient.locked")}</p>}
         <p className="text-[11px] text-muted">
           {t("serverClient.device", { id: status.deviceId, version: status.clientVersion })}
         </p>

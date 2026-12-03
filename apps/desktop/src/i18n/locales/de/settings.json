@@ -486,6 +486,7 @@
     "title": "FormuLab Server",
     "hint": "Verbinden Sie diesen Desktop mit dem FormuLab Server Ihres Unternehmens. Aufträge werden zuerst hier eingereiht und gesendet, sobald der Server erreichbar ist; offline geht nichts verloren.",
     "address": "Serveradresse",
+    "locked": "Ihr Unternehmen hat diese Adresse für diesen Computer festgelegt.",
     "save": "Speichern",
     "device": "Gerät {{id}} · {{version}}",
     "signedInAs": "Angemeldet als {{name}} ({{role}}, {{company}})",

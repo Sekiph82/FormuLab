@@ -144,6 +144,7 @@ async function main() {
     importer: (companyId) => new Importer(pool, companyId),
     // Commands go to the ERP only for the company bound to it; other companies' commands stay stored.
     pool,
+    desktopReleases: env.FORMULAB_DESKTOP_RELEASES_DIR ? { dir: resolve(env.FORMULAB_DESKTOP_RELEASES_DIR), publicUrl: env.FORMULAB_PUBLIC_URL ?? `http://${host}:${port}` } : undefined,
     releases: (companyId) => new FormulaReleases(pool, companyId, companyId === erpCompany ? erpClient : undefined),
     erpArtifacts: (companyId) => new ErpArtifacts(pool, companyId, companyId === erpCompany ? erpClient : undefined),
     erpCommands: (companyId) => new ErpCommands(pool, companyId, companyId === erpCompany ? erpClient : undefined),

@@ -1,0 +1,5 @@
+{
+  "serverUrl": "https://formulab.example.com",
+  "lockServerUrl": true,
+  "updateSource": "server"
+}
