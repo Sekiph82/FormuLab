@@ -230,6 +230,32 @@ The server follows the ERP change feed for one FormuLab company (`apps/server/sr
   supplier, price and exchange-rate collections in place of duplicate editing is ECO-03.009. Stock
   balances and BOMs are not in ERP contract v1 (handoff status, item 9).
 
+## 4e. Commands to the ERP (ECO-03.004)
+
+`POST /v1/erp/commands` (`apps/server/src/erp/commands.ts`), from the desktop through the offline outbox
+(`server_client_queue_erp_command`, idempotency key = the outbox item's key).
+
+- Types FormuLab sends: `supplier_price.propose`, `bom.propose_draft`, `stock.movement`, `stock.count`,
+  `stock.correction`, `crosswalk.link` (`recipe.import_formula_release` comes with ECO-03.007). The
+  contract has no supplier-record command; supplier changes stay with ERP staff.
+- Checks before anything is sent, on the desktop and again on the server (`validateErpCommand` in
+  `@formulab/shared`): contract shapes, shared units only, the edited `expected_version` for an existing
+  record, a new price names supplier and item, and stock as a ledger (a movement has a direction, a count
+  has `counted: true` and no direction, a correction names the movement it reverses; no balance field).
+  The person's role needs `create` or `edit` on the command's area (prices and crosswalk: rawMaterials;
+  draft BOM: productionEngineering; stock: production).
+- The person must be signed in with a company account linked to the IdP: `issued_by.user_id` is their IdP
+  subject, and the ERP re-authorizes it against its own linked user. The ERP company id comes from the
+  feed binding; a FormuLab company not connected to the ERP gets 409 `erp_not_connected`.
+- Stored before sending (`erp_commands`), sent with the service account (scope `commands.write`) and the
+  fixed idempotency key. The ERP's answer is kept: `applied`, `pending_approval` (an ERP person decides),
+  or `rejected` (including `version_conflict` with the ERP's current version, `idempotency_conflict`,
+  `validation_failed`, `forbidden`). Network failures, 5xx, 429 and retryable errors leave it `queued`;
+  the server retries with the same key after each feed sync, so the ERP replays rather than repeats.
+- A replay from the desktop with the same key returns the stored command; the same key with a different
+  request is refused (409). People list their own commands; administrators see the company's.
+- Changing prices and stock from the desktop screens instead of editing local copies is ECO-03.009.
+
 ## 5. Dependency and build policy
 
 - **No runtime package installation.** The server never runs `pip`, `uv pip` or `ensurepip`. Python

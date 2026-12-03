@@ -13,6 +13,7 @@ import { OidcVerifier } from "./auth/oidc";
 import { Importer } from "./db/importer";
 import { ErpClient } from "./erp/client";
 import { ErpSync, readProjections } from "./erp/sync";
+import { ErpCommands } from "./erp/commands";
 
 const env = process.env;
 const repoRoot = resolve(env.FORMULAB_REPO_ROOT ?? process.cwd());
@@ -103,22 +104,25 @@ async function main() {
   // ECO-03.003: one FormuLab company follows the ERP change feed with the server's service account.
   const erpCompany = env.FORMULAB_ERP_COMPANY;
   let erpSync: ErpSync | undefined;
+  let erpClient: ErpClient | undefined;
   if (env.FORMULAB_ERP_URL && erpCompany) {
     const need = (k: string) => env[k] ?? (() => { throw new Error(`${k} is required with FORMULAB_ERP_URL`); })();
-    erpSync = new ErpSync(pool, erpCompany, new ErpClient({
+    erpClient = new ErpClient({
       baseUrl: env.FORMULAB_ERP_URL,
       tokenUrl: need("FORMULAB_ERP_TOKEN_URL"),
       clientId: need("FORMULAB_ERP_CLIENT_ID"),
       clientSecret: need("FORMULAB_ERP_CLIENT_SECRET"),
-      scope: env.FORMULAB_ERP_SCOPE ?? "feed.read",
+      scope: env.FORMULAB_ERP_SCOPE ?? "feed.read commands.write",
       audience: env.FORMULAB_ERP_AUDIENCE ?? "povu-erp-api",
       clientVersion: `formulab/${SERVER_VERSION}`,
-    }));
+    });
+    erpSync = new ErpSync(pool, erpCompany, erpClient);
+    const outgoing = new ErpCommands(pool, erpCompany, erpClient);
     let busy = false;
     const tick = () => {
       if (busy) return;
       busy = true;
-      erpSync!.run().then((r) => r.applied && console.log(`erp sync: ${JSON.stringify(r)}`), (e) => console.error(`erp sync: ${e instanceof Error ? e.message : e}`)).finally(() => { busy = false; });
+      erpSync!.run().then((r) => outgoing.retryQueued().then(() => r)).then((r) => r.applied && console.log(`erp sync: ${JSON.stringify(r)}`), (e) => console.error(`erp sync: ${e instanceof Error ? e.message : e}`)).finally(() => { busy = false; });
     };
     tick();
     setInterval(tick, Number(env.FORMULAB_ERP_SYNC_SECONDS ?? 60) * 1000);
@@ -134,6 +138,8 @@ async function main() {
     records: (companyId) => new RecordStore(pool, companyId),
     drafts: (companyId) => new DraftStore(pool, companyId),
     importer: (companyId) => new Importer(pool, companyId),
+    // Commands go to the ERP only for the company bound to it; other companies' commands stay stored.
+    erpCommands: (companyId) => new ErpCommands(pool, companyId, companyId === erpCompany ? erpClient : undefined),
     erp: (companyId) => ({
       status: async () => (erpSync && companyId === erpCompany ? { configured: true, ...(await erpSync.status()) } : { configured: false }),
       list: (entity, includeTombstoned) => readProjections(pool, companyId, entity, includeTombstoned),

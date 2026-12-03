@@ -9,12 +9,13 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can, ERP_ENTITY_AREAS, formulationDraftSchema, isErpFeedEntity, serverGenericWriteAllowed, validateJobInput } from "@formulab/shared";
+import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can, ERP_COMMAND_RULES, ERP_ENTITY_AREAS, isErpCommandType, formulationDraftSchema, isErpFeedEntity, serverGenericWriteAllowed, validateJobInput } from "@formulab/shared";
 import { IdempotencyConflict, type JobStore } from "./jobs/store";
 import type { JobRunner } from "./jobs/runner";
 import { AuthError, type AuthService, type ServerUser } from "./auth/service";
 import { DRAFTS, StoreError, type DraftStore, type RecordStore } from "./db/stores";
 import type { Importer, ImportInput } from "./db/importer";
+import { ErpCommandInputError, type ErpCommands } from "./erp/commands";
 
 export const SERVER_VERSION = "0.1.0";
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
@@ -29,7 +30,7 @@ export const JOB_PERMISSIONS: Record<string, { area: string; capability: string 
   "check.ghs": { area: "formulation", capability: "view" },
 };
 const STORE_ERROR_STATUS: Record<string, number> = {
-  append_only: 409, already_resolved: 409, already_rolled_back: 409, unknown_batch: 404, stale_base: 409, unknown_conflict: 404, unknown_collection: 404, not_your_draft: 403,
+  append_only: 409, already_resolved: 409, idempotency_conflict: 409, erp_not_connected: 409, already_rolled_back: 409, unknown_batch: 404, stale_base: 409, unknown_conflict: 404, unknown_collection: 404, not_your_draft: 403,
 };
 /** A registered job kind with no mapped permission is administrator-only, never open. */
 const ADMIN_ONLY = { area: "systemAdministration", capability: "administer" };
@@ -44,6 +45,7 @@ export interface ServerConfig {
   drafts?: (companyId: string) => DraftStore;
   importer?: (companyId: string) => Importer;
   /** ECO-03.003: read side of the ERP master-data projections. */
+  erpCommands?: (companyId: string) => ErpCommands;
   erp?: (companyId: string) => { status(): Promise<unknown>; list(entity: string, includeTombstoned: boolean): Promise<unknown[]> };
 }
 
@@ -254,6 +256,32 @@ export function createApp(config: ServerConfig = {}): Server {
           return "conflict" in out ? send(409, { error: { code: "edit_conflict", message: "This draft changed on another device; your version was kept as a conflict branch.", ...out.conflict } }) : send(200, out);
         }
       }
+      const cmd = url.pathname.match(/^\/v1\/erp\/commands(?:\/([0-9a-f-]{36}))?$/);
+      if (config.erpCommands && user && cmd) {
+        const commands = config.erpCommands(user.companyId);
+        // Administrators see every command of the company; others their own.
+        const mineOnly = allowed("systemAdministration", "administer") ? undefined : user.id;
+        if (req.method === "GET") {
+          if (!cmd[1]) return send(200, await commands.list(mineOnly));
+          const found = await commands.get(cmd[1], mineOnly);
+          return found ? send(200, found) : deny(404, "not_found", "No such command.");
+        }
+        if (req.method === "POST" && !cmd[1]) {
+          const key = header(req, "idempotency-key", /^[A-Za-z0-9_.:-]{16,128}$/);
+          if (!key) throw new HttpError(400, "invalid_idempotency_key", "Send an Idempotency-Key of 16-128 characters.");
+          const body = (await readJson(req)) as { type?: unknown; target?: unknown; expectedVersion?: unknown; payload?: unknown };
+          if (!isErpCommandType(body?.type)) throw new HttpError(400, "unknown_command", "FormuLab does not send this command type to the ERP.");
+          const area = ERP_COMMAND_RULES[body.type].area;
+          if (!allowed(area, "create") && !allowed(area, "edit")) return deny(403, "forbidden", "Your role cannot send this command to the ERP.");
+          try {
+            return send(202, await commands.submit(user, body as never, key));
+          } catch (e) {
+            if (e instanceof ErpCommandInputError) return send(400, { error: { code: "invalid_command", message: e.message, issues: e.issues } });
+            throw e;
+          }
+        }
+      }
+
       const erp = url.pathname.match(/^\/v1\/erp\/([a-z_]+)$/);
       if (config.erp && user && erp && req.method === "GET") {
         const reader = config.erp(user.companyId);

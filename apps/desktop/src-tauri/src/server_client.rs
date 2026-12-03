@@ -186,6 +186,15 @@ pub(crate) fn enqueue_job(conn: &Connection, owner: &str, kind: &str, input: &Va
     enqueue(conn, owner, kind, "POST", "/v1/jobs", &serde_json::json!({ "kind": kind, "input": input }), at)
 }
 
+/// ECO-03.004: a command for the ERP, sent through FormuLab Server with the outbox key as its idempotency key,
+/// so a replay after a lost answer returns the stored command instead of sending a second one.
+pub(crate) fn enqueue_erp_command(conn: &Connection, owner: &str, command: &Value, at: i64) -> Result<OutboxItem, String> {
+    if !command["type"].is_string() || !command["payload"].is_object() {
+        return Err("An ERP command needs a type and a payload.".into());
+    }
+    enqueue(conn, owner, "erp.command", "POST", "/v1/erp/commands", command, at)
+}
+
 /// Percent-encode one path segment (record keys may contain anything).
 fn segment(s: &str) -> String {
     s.bytes()
@@ -852,6 +861,21 @@ pub async fn server_client_queue_record(app: AppHandle, token: String, collectio
     .await
 }
 
+/// Queue an ERP command (checked against the shared rules by the caller) and try to send it at once.
+#[tauri::command]
+pub async fn server_client_queue_erp_command(app: AppHandle, token: String, command: Value) -> Result<ClientStatus, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    blocking(move || {
+        let conn = db(&app)?;
+        let url = get_cfg(&conn, "server_url")?.ok_or("Set the server address first.")?;
+        let user = current_user(&conn)?.ok_or("Sign in to the server first.")?;
+        enqueue_erp_command(&conn, &owner_of(&url, &user), &command, now_secs())?;
+        flush_now(&conn, &app, false)?;
+        status_of(&conn, &app)
+    })
+    .await
+}
+
 fn flush_now(conn: &Connection, app: &AppHandle, ignore_backoff: bool) -> Result<FlushReport, String> {
     let (Some(url), Some(user), Some(t)) = (get_cfg(conn, "server_url")?, current_user(conn)?, bearer_token(conn)?) else {
         return Ok(FlushReport { sign_in_required: true, ..Default::default() });
@@ -1211,6 +1235,20 @@ mod tests {
             Ok(())
         };
         assert!(pkce_sign_in(&info, &browser, Duration::from_secs(20)).unwrap_err().contains("did not match"));
+    }
+
+    #[test]
+    fn erp_commands_go_through_the_outbox_with_their_key() {
+        let (_dir, conn) = temp_db();
+        let cmd = serde_json::json!({ "type": "stock.movement", "payload": { "reason": "x" } });
+        let item = enqueue_erp_command(&conn, "o", &cmd, 0).unwrap();
+        assert!(enqueue_erp_command(&conn, "o", &serde_json::json!({ "type": "stock.movement" }), 0).is_err());
+        let (url, seen) = mock(vec![(202, r#"{"id":"c1","state":"pending_approval"}"#)]);
+        assert_eq!(flush(&conn, &session(&url), "o", 1, false).unwrap().sent, 1);
+        let head = seen.lock().unwrap()[0].clone();
+        assert!(head.starts_with("POST /v1/erp/commands HTTP/1.1"));
+        assert!(head.to_lowercase().contains(&format!("idempotency-key: {}", item.idempotency_key.to_lowercase())));
+        assert_eq!(list_outbox(&conn).unwrap()[0].response.as_ref().unwrap()["state"], "pending_approval");
     }
 
     #[test]

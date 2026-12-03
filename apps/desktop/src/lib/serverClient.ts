@@ -3,6 +3,7 @@
  * behind the native boundary (src-tauri/src/server_client.rs); the renderer sees status only.
  */
 import { isTauri, validateJobInputOrThrow } from "./tauri";
+import { validateErpCommand, type ErpCommandInput } from "@formulab/shared";
 import { currentSessionToken } from "./sessionToken";
 
 export interface ServerUser {
@@ -97,3 +98,12 @@ export interface ErpSyncStatus {
  *  `"status"` returns the sync state and counts per entity. */
 export const serverClientReadErp = <T = unknown>(entity: string) =>
   call<{ records: T; source: "server" | "cache"; fetchedAt: number }>("server_client_read_erp", { entity });
+
+/** ECO-03.004: queue a command for the ERP (price proposal, draft BOM, stock movement/count/correction,
+ *  crosswalk link). Checked against the shared contract rules first; the server re-checks and forwards it
+ *  as the signed-in person, and the ERP re-authorizes that person. */
+export function serverClientQueueErpCommand(command: ErpCommandInput) {
+  const check = validateErpCommand(command);
+  if (!check.ok) throw new Error(`The ERP command is not valid: ${check.issues.join("; ")}`);
+  return call<ServerClientStatus>("server_client_queue_erp_command", { command });
+}
