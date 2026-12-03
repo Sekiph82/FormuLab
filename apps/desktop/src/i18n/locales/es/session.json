@@ -1760,6 +1760,11 @@
       "snapshotInfoBody": "Registrar un resultado de ensayo puede capturar una copia inmutable del método realmente utilizado. Editar una norma o método después nunca cambia la instantánea de un resultado ya registrado.",
       "supersededBlockReason": "Esta norma está sustituida. Confírmelo abajo antes de establecerla como principal.",
       "createInternalHiddenReason": "Solo los roles de químico, calidad o administrador pueden crear un método interno."
+    },
+    "templates": {
+      "choose": "Añadir desde plantilla de eficacia…",
+      "add": "Añadir desde plantilla",
+      "note": "Las plantillas solo citan la norma del método. Introduzca organismos, tiempos y criterios de aceptación de su copia de la norma; las nuevas definiciones empiezan sin verificar."
     }
   },
   "stability": {
@@ -2619,7 +2624,8 @@
     "previewDuplicateCount": "{{count}} row(s) skipped as already-imported duplicates.",
     "importUnverifiedNotice": "Imported claims always start draft and unreviewed — the import itself is never a review.",
     "commitImport": "Import",
-    "importRowError": "Row {{row}}: missing a required field."
+    "importRowError": "Row {{row}}: missing a required field.",
+    "suggestedTests": "Ensayos de sustanciación sugeridos: {{tests}}"
   },
   "doe": {
     "sections": {

@@ -1760,6 +1760,11 @@
       "snapshotInfoBody": "Beim Erfassen eines Prüfergebnisses kann eine unveränderliche Kopie der tatsächlich verwendeten Methode gespeichert werden. Spätere Änderungen an Norm oder Methode ändern nie den Schnappschuss eines bereits erfassten Ergebnisses.",
       "supersededBlockReason": "Diese Norm ist ersetzt. Bestätigen Sie dies unten, bevor Sie sie als primär festlegen.",
       "createInternalHiddenReason": "Nur die Rollen Chemiker, Qualität oder Administrator dürfen eine interne Methode erstellen."
+    },
+    "templates": {
+      "choose": "Aus Wirksamkeitsvorlage hinzufügen…",
+      "add": "Aus Vorlage hinzufügen",
+      "note": "Vorlagen nennen nur die Methodennorm. Tragen Sie Keime, Zeitpunkte und Akzeptanzkriterien aus Ihrem Exemplar der Norm ein; neue Definitionen sind zunächst ungeprüft."
     }
   },
   "stability": {
@@ -2619,7 +2624,8 @@
     "previewDuplicateCount": "{{count}} row(s) skipped as already-imported duplicates.",
     "importUnverifiedNotice": "Imported claims always start draft and unreviewed — the import itself is never a review.",
     "commitImport": "Import",
-    "importRowError": "Row {{row}}: missing a required field."
+    "importRowError": "Row {{row}}: missing a required field.",
+    "suggestedTests": "Empfohlene Nachweisprüfungen: {{tests}}"
   },
   "doe": {
     "sections": {

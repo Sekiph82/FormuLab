@@ -1760,6 +1760,11 @@
       "snapshotInfoBody": "試験結果を記録する際、実際に使用されたメソッドの不変コピーを取得できます。後で規格やメソッドを編集しても、既に記録された結果のスナップショットは変わりません。",
       "supersededBlockReason": "この規格は廃止されています。主要に設定する前に、下記で確認してください。",
       "createInternalHiddenReason": "内部メソッドの作成は、化学者・品質・管理者の役割のみ行えます。"
+    },
+    "templates": {
+      "choose": "有効性テンプレートから追加…",
+      "add": "テンプレートから追加",
+      "note": "テンプレートは試験法規格の名称のみを示します。菌株、時点、判定基準はお手元の規格書から入力してください。新しい定義は未検証の状態で作成されます。"
     }
   },
   "stability": {
@@ -2619,7 +2624,8 @@
     "previewDuplicateCount": "{{count}} row(s) skipped as already-imported duplicates.",
     "importUnverifiedNotice": "Imported claims always start draft and unreviewed — the import itself is never a review.",
     "commitImport": "Import",
-    "importRowError": "Row {{row}}: missing a required field."
+    "importRowError": "Row {{row}}: missing a required field.",
+    "suggestedTests": "推奨される根拠試験: {{tests}}"
   },
   "doe": {
     "sections": {

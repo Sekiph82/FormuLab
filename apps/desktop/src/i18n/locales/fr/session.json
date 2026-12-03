@@ -1760,6 +1760,11 @@
       "snapshotInfoBody": "L'enregistrement d'un résultat d'essai peut capturer une copie immuable de la méthode réellement utilisée. Modifier une norme ou une méthode plus tard ne change jamais l'instantané d'un résultat déjà enregistré.",
       "supersededBlockReason": "Cette norme est remplacée. Confirmez-le ci-dessous avant de la définir comme principale.",
       "createInternalHiddenReason": "Seuls les rôles chimiste, qualité ou administrateur peuvent créer une méthode interne."
+    },
+    "templates": {
+      "choose": "Ajouter depuis un modèle d’efficacité…",
+      "add": "Ajouter depuis le modèle",
+      "note": "Les modèles ne citent que la norme de méthode. Saisissez organismes, échéances et critères d’acceptation depuis votre exemplaire de la norme ; les nouvelles définitions démarrent non vérifiées."
     }
   },
   "stability": {
@@ -2619,7 +2624,8 @@
     "previewDuplicateCount": "{{count}} row(s) skipped as already-imported duplicates.",
     "importUnverifiedNotice": "Imported claims always start draft and unreviewed — the import itself is never a review.",
     "commitImport": "Import",
-    "importRowError": "Row {{row}}: missing a required field."
+    "importRowError": "Row {{row}}: missing a required field.",
+    "suggestedTests": "Essais de justification suggérés : {{tests}}"
   },
   "doe": {
     "sections": {

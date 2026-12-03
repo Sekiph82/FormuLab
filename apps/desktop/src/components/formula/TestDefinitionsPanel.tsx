@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, FlaskConical } from "lucide-react";
 import {
+  EFFICACY_TEST_TEMPLATES,
   newId,
   PASS_FAIL_RULES,
+  testDefinitionFromTemplate,
   SEED_TEST_DEFINITIONS,
   TEST_RESULT_TYPES,
   TEST_VERIFICATION_STATUSES,
@@ -21,6 +23,7 @@ export function TestDefinitionsPanel() {
   const [definitions, setDefinitions] = useState<TestDefinition[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [methodDrawerFor, setMethodDrawerFor] = useState<TestDefinition | null>(null);
+  const [templateCode, setTemplateCode] = useState("");
 
   useEffect(() => {
     void listRecordsSeeded("test_definitions", SEED_TEST_DEFINITIONS).then(setDefinitions);
@@ -57,8 +60,30 @@ export function TestDefinitionsPanel() {
     await save(def);
   };
 
+  /** ECO-01.017: an unverified definition from an efficacy/challenge template; criteria come from the standard. */
+  const addFromTemplate = async () => {
+    const template = EFFICACY_TEST_TEMPLATES.find((x) => x.code === templateCode);
+    if (!template) return;
+    const def = testDefinitionFromTemplate(template, newId("TEST"), new Date().toISOString());
+    await save(def);
+    setDefinitions((prev) => (prev.some((d) => d.code === def.code) ? prev : [...prev, def]));
+    setTemplateCode("");
+  };
+
   return (
     <div className="h-full overflow-auto px-4 py-3">
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-2" data-testid="efficacy-templates">
+        <select aria-label={t("tests.templates.choose")} value={templateCode} onChange={(e) => setTemplateCode(e.target.value)} className="rounded-input border border-border bg-surface px-2 py-1 text-[11px] text-text">
+          <option value="">{t("tests.templates.choose")}</option>
+          {EFFICACY_TEST_TEMPLATES.map((x) => (
+            <option key={x.code} value={x.code}>{x.name}</option>
+          ))}
+        </select>
+        <button disabled={!templateCode} onClick={() => void addFromTemplate()} className="rounded-input border border-border px-2 py-1 text-[11px] text-text hover:bg-surface-2 disabled:opacity-40">
+          {t("tests.templates.add")}
+        </button>
+        <span className="w-full text-right text-[11px] text-muted">{t("tests.templates.note")}</span>
+      </div>
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-[13px] font-medium text-text">{t("tests.heading")}</h3>
         <button onClick={() => void addNew()} className="flex items-center gap-1 rounded-input border border-accent px-2 py-1 text-[11px] text-accent hover:bg-accent/10">

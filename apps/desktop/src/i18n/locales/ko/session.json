@@ -1760,6 +1760,11 @@
       "snapshotInfoBody": "시험 결과를 기록할 때 실제로 사용된 방법의 불변 사본을 캡처할 수 있습니다. 이후 표준이나 방법을 수정해도 이미 기록된 결과의 스냅샷은 변경되지 않습니다.",
       "supersededBlockReason": "이 표준은 대체되었습니다. 기본으로 설정하기 전에 아래에서 확인하세요.",
       "createInternalHiddenReason": "내부 방법 생성은 화학자, 품질 또는 관리자 역할만 수행할 수 있습니다."
+    },
+    "templates": {
+      "choose": "효능 템플릿에서 추가…",
+      "add": "템플릿에서 추가",
+      "note": "템플릿은 시험법 표준의 이름만 제시합니다. 균주, 시점, 판정 기준은 보유한 표준 문서에서 입력하세요. 새 정의는 미검증 상태로 시작합니다."
     }
   },
   "stability": {
@@ -2619,7 +2624,8 @@
     "previewDuplicateCount": "{{count}} row(s) skipped as already-imported duplicates.",
     "importUnverifiedNotice": "Imported claims always start draft and unreviewed — the import itself is never a review.",
     "commitImport": "Import",
-    "importRowError": "Row {{row}}: missing a required field."
+    "importRowError": "Row {{row}}: missing a required field.",
+    "suggestedTests": "권장 입증 시험: {{tests}}"
   },
   "doe": {
     "sections": {

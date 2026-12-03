@@ -1760,6 +1760,11 @@
       "snapshotInfoBody": "Bir test sonucu kaydetmek, gerçekte kullanılan yöntemin değiştirilemez bir kopyasını alabilir. Bir standardı veya yöntemi daha sonra düzenlemek, zaten kaydedilmiş bir sonucun anlık görüntüsünü asla değiştirmez.",
       "supersededBlockReason": "Bu standart yerini almış. Birincil yapmadan önce aşağıda onaylayın.",
       "createInternalHiddenReason": "Dahili bir yöntemi yalnızca kimyager, kalite veya yönetici rolleri oluşturabilir."
+    },
+    "templates": {
+      "choose": "Etkinlik şablonundan ekle…",
+      "add": "Şablondan ekle",
+      "note": "Şablonlar yalnızca yöntem standardını adlandırır. Organizmaları, zaman noktalarını ve kabul kriterlerini standardın kendi kopyanızdan girin; yeni tanımlar doğrulanmamış olarak başlar."
     }
   },
   "stability": {
@@ -2619,7 +2624,8 @@
     "previewDuplicateCount": "{{count}} satır zaten içe aktarılmış olduğu için atlandı.",
     "importUnverifiedNotice": "İçe aktarılan iddialar her zaman taslak ve incelenmemiş olarak başlar — içe aktarmanın kendisi asla bir inceleme değildir.",
     "commitImport": "İçe aktar",
-    "importRowError": "Satır {{row}}: gerekli bir alan eksik."
+    "importRowError": "Satır {{row}}: gerekli bir alan eksik.",
+    "suggestedTests": "Önerilen kanıtlama testleri: {{tests}}"
   },
   "doe": {
     "sections": {

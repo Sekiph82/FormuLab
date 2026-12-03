@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-01
 - Current Sprint: ECO-01-S01
-- Current Task: ECO-01.017 — Efficacy and preservative challenge test templates linked to claims
+- Current Task: ECO-01.018 — Engineering scale-up checks against explicit equipment constraints (fixtures until ERP equipment data exists)
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-01.018 — Engineering scale-up checks against explicit equipment constraints (fixtures until ERP equipment data exists)
+- Next Task: ECO-01.019 — Regulatory change records that flag affected rules and formulation versions for re-verification
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 236
-- Remaining Tasks: 25
-- Completion: 90.4%
+- Completed Tasks: 237
+- Remaining Tasks: 24
+- Completion: 90.8%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -433,8 +433,8 @@ Owner mandate (2026-11-30): `docs/ecosystem/POVU_CLAUDE_EXECUTION_HANDOFF.md` (F
 - [x] ECO-01.014 — Patent search through a legitimate public API or an account-gated adapter, feeding the evidence matrix without legal conclusions
 - [x] ECO-01.015 — Laboratory sample register: receipt, location, chain of custody and disposal
 - [x] ECO-01.016 — Electronic lab notebook entries with lock and named reviewer
-- [~] ECO-01.017 — Efficacy and preservative challenge test templates linked to claims
-- [ ] ECO-01.018 — Engineering scale-up checks against explicit equipment constraints (fixtures until ERP equipment data exists)
+- [x] ECO-01.017 — Efficacy and preservative challenge test templates linked to claims
+- [~] ECO-01.018 — Engineering scale-up checks against explicit equipment constraints (fixtures until ERP equipment data exists)
 - [ ] ECO-01.019 — Regulatory change records that flag affected rules and formulation versions for re-verification
 - [!] ECO-01.020 — Licensed full-text (Elsevier/ScienceDirect) adapter — BLOCKED: no institutional entitlement exists; open-access research stays available
 - [ ] ECO-01.021 — ECO-01 closure: regression, real UI checks of signed-in screens with an administrator-created QA identity, release build and push

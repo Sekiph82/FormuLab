@@ -1760,6 +1760,11 @@
       "snapshotInfoBody": "Recording a test result can capture an immutable copy of the method actually used. Editing a standard or method later never changes an already-recorded result's snapshot.",
       "supersededBlockReason": "This standard is superseded. Acknowledge it below before making it primary.",
       "createInternalHiddenReason": "Only research manager, quality manager or administrator roles may create an internal method."
+    },
+    "templates": {
+      "choose": "Add from efficacy template…",
+      "add": "Add from template",
+      "note": "Templates name the method standard only. Enter organisms, time points and acceptance criteria from your copy of the standard; new definitions start unverified."
     }
   },
   "stability": {
@@ -2619,7 +2624,8 @@
     "previewDuplicateCount": "{{count}} row(s) skipped as already-imported duplicates.",
     "importUnverifiedNotice": "Imported claims always start draft and unreviewed — the import itself is never a review.",
     "commitImport": "Import",
-    "importRowError": "Row {{row}}: missing a required field."
+    "importRowError": "Row {{row}}: missing a required field.",
+    "suggestedTests": "Suggested substantiation tests: {{tests}}"
   },
   "doe": {
     "sections": {

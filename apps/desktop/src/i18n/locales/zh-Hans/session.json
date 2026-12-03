@@ -1760,6 +1760,11 @@
       "snapshotInfoBody": "记录测试结果时，可以捕获实际使用的方法的不可变副本。之后对标准或方法的编辑永远不会改变已记录结果的快照。",
       "supersededBlockReason": "该标准已作废。请在下方确认后再将其设为主要。",
       "createInternalHiddenReason": "只有化学师、质量或管理员角色可以创建内部方法。"
+    },
+    "templates": {
+      "choose": "从功效模板添加…",
+      "add": "从模板添加",
+      "note": "模板仅列出方法标准名称。请根据您持有的标准文本录入菌种、时间点和验收标准；新定义初始为未验证。"
     }
   },
   "stability": {
@@ -2619,7 +2624,8 @@
     "previewDuplicateCount": "{{count}} row(s) skipped as already-imported duplicates.",
     "importUnverifiedNotice": "Imported claims always start draft and unreviewed — the import itself is never a review.",
     "commitImport": "Import",
-    "importRowError": "Row {{row}}: missing a required field."
+    "importRowError": "Row {{row}}: missing a required field.",
+    "suggestedTests": "建议的验证试验：{{tests}}"
   },
   "doe": {
     "sections": {

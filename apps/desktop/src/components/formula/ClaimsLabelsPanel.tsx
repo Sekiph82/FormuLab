@@ -96,6 +96,7 @@ import {
   type RegulatoryDossierEvidenceItem,
   type RegulatoryJurisdiction,
   type RegulatoryRule,
+  templatesForClaim,
 } from "@formulab/shared";
 import { listRecords, listRecordsSeeded, upsertRecords } from "@/lib/masterdata";
 import { appendAudit, auditEvent } from "@/lib/formulations";
@@ -1251,6 +1252,11 @@ export function ClaimsLabelsPanel({
                 </button>
                 <span className="text-[12px] font-medium text-text">{selectedClaim.claimCode}</span>
                 <span className="text-[11px] text-muted">{selectedClaim.claimText}</span>
+                {templatesForClaim(selectedClaim.claimCategory).length > 0 && (
+                  <span className="text-[10px] text-muted" data-testid="claim-suggested-tests">
+                    {t("claimsLabels.suggestedTests", { tests: templatesForClaim(selectedClaim.claimCategory).map((x) => x.name).join(", ") })}
+                  </span>
+                )}
                 <span className={cn("rounded px-1.5 py-0.5 text-[9px]", RISK_STYLE[derivedClaimRisk])}>{derivedClaimRisk}</span>
                 <div className="flex-1" />
                 <div className="flex flex-wrap gap-1">
