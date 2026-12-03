@@ -1109,6 +1109,12 @@
     "appendOnlyNote": "These records are append-only. A past cost snapshot points at them, so they are superseded rather than edited.",
     "erpReplacedNote": "Diese Daten werden jetzt im ERP gepflegt und von dort synchronisiert. Die lokale Bearbeitung ist hier eingestellt; schlagen Sie Änderungen über das ERP vor.",
     "erpOwnedNote": "Diese Daten werden künftig vom ERP verwaltet. Hier erfasste Einträge sind vorläufig, bis die ERP-Synchronisierung verbunden ist; bis dahin erhält dieser Bereich keine neuen Funktionen.",
+    "erpRecords": {
+      "description": "Beschreibung",
+      "effectiveFrom": "Gültig ab",
+      "version": "Version",
+      "empty": "Noch keine ERP-Datensätze, oder Server und Offline-Kopie konnten nicht gelesen werden."
+    },
     "identifiers": {
       "invalid_cas": "CAS-Nummer „{{value}}“ ist ungültig: {{reason}}.",
       "invalid_ec": "EG-Nummer „{{value}}“ ist ungültig: {{reason}}.",

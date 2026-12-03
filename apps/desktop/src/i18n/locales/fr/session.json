@@ -1109,6 +1109,12 @@
     "appendOnlyNote": "These records are append-only. A past cost snapshot points at them, so they are superseded rather than edited.",
     "erpReplacedNote": "Ces données sont désormais tenues dans l'ERP et synchronisées depuis celui-ci. La modification locale est retirée ici ; proposez les changements via l'ERP.",
     "erpOwnedNote": "L’ERP sera propriétaire de ces données. Les saisies faites ici sont provisoires jusqu’à la connexion de la synchronisation ERP, et cette zone ne reçoit pas de nouvelles fonctions d’ici là.",
+    "erpRecords": {
+      "description": "Description",
+      "effectiveFrom": "En vigueur depuis",
+      "version": "Version",
+      "empty": "Aucun enregistrement ERP pour l'instant, ou le serveur et la copie hors ligne n'ont pas pu être lus."
+    },
     "identifiers": {
       "invalid_cas": "Le numéro CAS « {{value}} » n’est pas valide : {{reason}}.",
       "invalid_ec": "Le numéro CE « {{value}} » n’est pas valide : {{reason}}.",

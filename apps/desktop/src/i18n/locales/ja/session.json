@@ -1109,6 +1109,12 @@
     "appendOnlyNote": "These records are append-only. A past cost snapshot points at them, so they are superseded rather than edited.",
     "erpReplacedNote": "このデータは現在 ERP で管理され、そこから同期されています。ここでのローカル編集は終了しました。変更は ERP を通じて提案してください。",
     "erpOwnedNote": "このデータは今後ERPが管理します。ERP同期が接続されるまで、ここでの入力は暫定です。その間、この領域に新機能は追加されません。",
+    "erpRecords": {
+      "description": "説明",
+      "effectiveFrom": "適用開始日",
+      "version": "バージョン",
+      "empty": "ERP のレコードはまだないか、サーバーとオフラインコピーを読み取れませんでした。"
+    },
     "identifiers": {
       "invalid_cas": "CAS番号「{{value}}」は無効です: {{reason}}。",
       "invalid_ec": "EC番号「{{value}}」は無効です: {{reason}}。",

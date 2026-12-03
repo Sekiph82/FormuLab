@@ -68,6 +68,8 @@ The production approvals, GHS reviews and SDS reviews used here are **rehearsal 
 3. **SDS reviews with a non-SHA-256 digest were releasable.** The rehearsal fixture had stored `{}`, and v5's SDS PDF read "Document digest [object Object]"; the ERP lead was told to disregard that artifact. Such reviews are now refused.
 4. **Company sign-in sends `audience` at the token endpoint too** (the stand-in IdP reads it there).
 5. **Decisions on pending commands were never learned.** The server now replays `pending_approval` commands, each at most once per `FORMULAB_ERP_DECISION_SECONDS`, to pick up the ERP staff decision.
+6. **Replaced collections showed no ERP records (GUI run).** Once suppliers and prices were replaced, the Suppliers and Price history tabs still showed the retired local table, empty on a fresh desktop, and still offered Import. A replaced tab now shows the ERP's own records read-only: code, description, effective date and version, from the server or its offline copy. Import and templates are hidden; the storage layer already refused those writes.
+7. **Open: an idle-expired desktop session is not shown.** After an hour without activity the local session ends (`SESSION_IDLE_TIMEOUT_SECS`), but the screen still looks signed in while every call is refused. For example, the FormuLab Server card silently disappears. The person has to sign out and in again.
 
 **ERP (fixed by the ERP lead the same day):**
 
@@ -78,7 +80,36 @@ The production approvals, GHS reviews and SDS reviews used here are **rehearsal 
 - `/authorize` without `login_hint` now shows an account chooser.
 - A replay of a decided command returned the stored first answer (`pending_approval`) forever. Fixed in ERP `ebfdd7ee`: the staff decision now replaces the stored result.
 
+## GUI run on the owner's desktop (second stack)
+
+Run later on 2026-12-03 against the ERP lead's rebuilt gate stack: the same ports, new ERP company `49d23532-…`, and a new service secret read from the gate file. The FormuLab Server was started again from the built bundle against a fresh throwaway PostgreSQL.
+
+- The owner signed in to the desktop locally themselves. The owner then picked the approver account at the stand-in IdP chooser.
+- Every other step was driven on screen.
+- No owner data was changed or moved to the server: "Move to server" was not used.
+
+**Two directions, client code:**
+
+| # | Direction | Step | Result |
+|---|---|---|---|
+| G1 | ERP → FormuLab | First load on the new company | Snapshot: 21 records, sequence 21. |
+| G2 | FormuLab → ERP | Buyer proposal `df1a4704-…` | supplier_price `38d27a49-…` at `expected_version` 1, 179.00 KES per 1 kg from 2026-12-10 → `pending_approval`. |
+| G3 | ERP → FormuLab | ERP decision (`m52_coo`) | The server replayed it → `applied`, record `38d27a49`. The feed delivered sequence 22 (version 2). |
+| G4 | Negative | Contract check before sending | A proposal with `per.value` as a number was refused by FormuLab's own contract check ("expected string") and never reached the ERP. |
+
+**Screens** (`docs/screenshots/ECO-03.011-Rehearsal/`):
+
+| Screenshot | Shows |
+|---|---|
+| `01-server-address-saved.png` | Settings > General > FormuLab Server with the address saved, offering company sign-in or a server account |
+| `02-stand-in-idp-chooser.png` | The stand-in IdP's account chooser, opened by the desktop's PKCE sign-in in the system browser |
+| `03-signed-in-erp-status.png` | Signed in as the approver (production_manager, povu). The ERP read-only status shows the last synchronization and the counts: crosswalk 8, material 7, product 3, supplier 1, supplier_price 1, warehouse 1. |
+| `04-suppliers-erp-replaced.png` | Suppliers with the ERP-replaced note and no local "New supplier". The table was still the local one (empty); see defect 6. |
+| `05-approval-release-panel.png` | Approval > "Release to the ERP": no version has a production approval yet (honest empty state on owner data) |
+
+A first company sign-in timed out after the desktop's 5-minute loopback limit, because the person had not picked an account in time. It was shown as "Company sign-in timed out."; the second attempt succeeded.
+
 ## Not covered by this rehearsal
 
-- **GUI captures.** Local desktop sign-in needs the owner's password, and the desktop runs as a single instance. Both workstations here ran the desktop's client code, not its screens. The gate run captures the Settings server card, the outbox and the Approval "Release to the ERP" panel on the owner's signed-in desktop.
+- **GUI of a release and of the outbox.** The owner's data has no production-approved version, and none was created for the rehearsal, so the Approval panel shows its empty state. The buyer's price proposals came from the buyer workstation's client code, so the outbox was not shown on screen.
 - **Real company IdP and PackLab PL-0503..0506.** Owner and PackLab dependencies.

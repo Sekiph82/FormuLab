@@ -1111,6 +1111,12 @@
     "appendOnlyNote": "Bu kayıtlar yalnızca eklenebilir. Geçmiş bir maliyet anlık görüntüsü bunlara işaret ettiği için düzenlenmez, yerlerine yenisi eklenir.",
     "erpReplacedNote": "Bu veriler artık ERP'de tutuluyor ve oradan eşitleniyor. Burada yerel düzenleme kapatıldı; değişiklikleri ERP üzerinden önerin.",
     "erpOwnedNote": "Bu verilerin sahibi ERP olacak. ERP senkronizasyonu bağlanana kadar burada girilen kayıtlar geçicidir ve bu alana bu süre içinde yeni özellik eklenmez.",
+    "erpRecords": {
+      "description": "Açıklama",
+      "effectiveFrom": "Geçerlilik başlangıcı",
+      "version": "Sürüm",
+      "empty": "Henüz ERP kaydı yok ya da sunucu ve çevrimdışı kopya okunamadı."
+    },
     "identifiers": {
       "invalid_cas": "CAS numarası “{{value}}” geçersiz: {{reason}}.",
       "invalid_ec": "EC numarası “{{value}}” geçersiz: {{reason}}.",

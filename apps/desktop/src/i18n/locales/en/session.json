@@ -1111,6 +1111,12 @@
     "appendOnlyNote": "These records are append-only. A past cost snapshot points at them, so they are superseded rather than edited.",
     "erpReplacedNote": "This data is maintained in the ERP now and synchronized from it. Local editing is retired here; propose changes through the ERP.",
     "erpOwnedNote": "ERP will own this data. Entries made here are provisional until ERP synchronization is connected, and this area gets no new features meanwhile.",
+    "erpRecords": {
+      "description": "Description",
+      "effectiveFrom": "Effective from",
+      "version": "Version",
+      "empty": "No ERP records yet, or the server and the offline copy could not be read."
+    },
     "identifiers": {
       "invalid_cas": "CAS number “{{value}}” is not valid: {{reason}}.",
       "invalid_ec": "EC number “{{value}}” is not valid: {{reason}}.",

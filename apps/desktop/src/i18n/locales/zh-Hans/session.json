@@ -1109,6 +1109,12 @@
     "appendOnlyNote": "These records are append-only. A past cost snapshot points at them, so they are superseded rather than edited.",
     "erpReplacedNote": "这些数据现在由 ERP 维护并从 ERP 同步。此处已停用本地编辑；请通过 ERP 提出更改。",
     "erpOwnedNote": "这些数据将由 ERP 管理。在连接 ERP 同步之前，此处录入的内容均为临时数据，期间此区域不会增加新功能。",
+    "erpRecords": {
+      "description": "说明",
+      "effectiveFrom": "生效日期",
+      "version": "版本",
+      "empty": "尚无 ERP 记录，或无法读取服务器和离线副本。"
+    },
     "identifiers": {
       "invalid_cas": "CAS 号“{{value}}”无效：{{reason}}。",
       "invalid_ec": "EC 号“{{value}}”无效：{{reason}}。",

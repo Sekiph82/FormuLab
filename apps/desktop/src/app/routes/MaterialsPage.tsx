@@ -26,6 +26,7 @@ import {
   type RawMaterial,
   type Supplier,
   isErpOwnedCommercialCollection,
+  ERP_REPLACEMENTS,
 } from "@formulab/shared";
 import { ImportDialog } from "@/components/formula/ImportDialog";
 import { MaterialEditor } from "@/components/formula/MaterialEditor";
@@ -99,6 +100,9 @@ export function MaterialsPage() {
       .then((r) => setErpReplaced(r?.records?.verifiedReplacements ?? []))
       .catch(() => setErpReplaced([]));
   }, []);
+  // The ERP's own records for the open tab once its collection is replaced (null: not replaced; [] also
+  // when the server and the offline copy both fail — the note above still says where the data lives).
+  const [erpRows, setErpRows] = useState<ErpProjectionRow[] | null>(null);
   const [materials, setMaterials] = useState<RawMaterial[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [prices, setPrices] = useState<MaterialPrice[]>([]);
@@ -188,6 +192,22 @@ export function MaterialsPage() {
   }, [inventory]);
 
   const config = TAB_CONFIG[tab];
+  const erpEntity =
+    isErpOwnedCommercialCollection(config.collection) && erpReplaced.includes(config.collection)
+      ? ERP_REPLACEMENTS[config.collection]
+      : null;
+  useEffect(() => {
+    if (!erpEntity) return setErpRows(null);
+    let live = true;
+    setErpRows([]);
+    void Promise.resolve()
+      .then(() => serverClientReadErp<ErpProjectionRow[]>(erpEntity))
+      .then((r) => live && setErpRows(Array.isArray(r?.records) ? r.records : []))
+      .catch(() => live && setErpRows([]));
+    return () => {
+      live = false;
+    };
+  }, [erpEntity]);
 
   const currentRows = (): Record<string, unknown>[] => {
     switch (tab) {
@@ -392,7 +412,7 @@ export function MaterialsPage() {
             <Plus size={13} /> {t("factoryProfile.newProfile")}
           </button>
         )}
-        {config.fields.length > 0 && (
+        {config.fields.length > 0 && !erpEntity && (
           <>
             <button
               onClick={downloadTemplate}
@@ -487,6 +507,7 @@ export function MaterialsPage() {
       )}
 
       <div className="min-h-0 flex-1 overflow-auto">
+        {erpRows !== null && <ErpRecordTable rows={erpRows} />}
         {tab === "materials" && (
           <MaterialTable
             materials={filteredMaterials}
@@ -495,11 +516,11 @@ export function MaterialsPage() {
             onEdit={setEditing}
           />
         )}
-        {tab === "suppliers" && <SupplierTable suppliers={suppliers} onEdit={setEditingSupplier} />}
-        {tab === "prices" && <PriceTable prices={prices} />}
+        {erpRows === null && tab === "suppliers" && <SupplierTable suppliers={suppliers} onEdit={setEditingSupplier} />}
+        {erpRows === null && tab === "prices" && <PriceTable prices={prices} />}
         {tab === "inventory" && <InventoryTable inventory={inventory} />}
-        {tab === "rates" && <RateTable rates={rates} />}
-        {tab === "packagingComponents" && (
+        {erpRows === null && tab === "rates" && <RateTable rates={rates} />}
+        {erpRows === null && tab === "packagingComponents" && (
           <PackagingComponentTable components={packagingComponents} onEdit={setEditingComponent} />
         )}
         {tab === "packagingBoms" && <PackagingBomTable boms={packagingBoms} onEdit={setEditingBom} />}
@@ -649,6 +670,73 @@ function MaterialTable({
           <tr>
             <td colSpan={7} className="py-10 text-center text-muted">
               {t("materials.empty")}
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  );
+}
+
+/** One ERP master record as the server's projection returns it (`GET /v1/erp/:entity`). */
+interface ErpProjectionRow {
+  recordId: string;
+  version: number;
+  committedAt?: string;
+  data?: Record<string, unknown> | null;
+}
+
+const refCode = (v: unknown) => (v && typeof v === "object" && typeof (v as { code?: unknown }).code === "string" ? (v as { code: string }).code : null);
+const amountOf = (v: unknown, a: "amount" | "value", b: "currency" | "unit") => {
+  const o = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+  return o && o[a] != null && o[b] != null ? `${String(o[a])} ${String(o[b])}` : null;
+};
+
+/** Code and description of an ERP record. Only what the record carries is shown; nothing is filled in. */
+export function describeErpRecord(row: ErpProjectionRow): { code: string; description: string; effectiveFrom: string | null } {
+  const d = row.data ?? {};
+  const supplier = refCode(d.supplier);
+  const item = refCode(d.item);
+  const code = typeof d.code === "string" ? d.code : supplier && item ? `${supplier} · ${item}` : row.recordId;
+  const price = amountOf(d.price, "amount", "currency");
+  const per = amountOf(d.per, "value", "unit");
+  const parts = [
+    typeof d.name === "string" ? d.name : null,
+    price ? (per ? `${price} / ${per}` : price) : null,
+    typeof d.status === "string" ? d.status : null,
+  ].filter((p): p is string => p !== null);
+  return { code, description: parts.length ? parts.join(" · ") : "—", effectiveFrom: typeof d.effective_from === "string" ? d.effective_from : null };
+}
+
+/** ECO-03.009: read-only view of the ERP's records for a collection the ERP now maintains. */
+function ErpRecordTable({ rows }: { rows: ErpProjectionRow[] }) {
+  const { t } = useTranslation("session");
+  return (
+    <table data-testid="erp-records" className="w-full border-collapse text-[12px]">
+      <thead className="sticky top-0 bg-surface">
+        <tr className="border-b border-border text-left text-muted">
+          <th className="px-3 py-1.5 font-medium">{t("materials.code")}</th>
+          <th className="px-3 py-1.5 font-medium">{t("materials.erpRecords.description")}</th>
+          <th className="px-3 py-1.5 font-medium">{t("materials.erpRecords.effectiveFrom")}</th>
+          <th className="px-3 py-1.5 text-right font-medium">{t("materials.erpRecords.version")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => {
+          const { code, description, effectiveFrom } = describeErpRecord(r);
+          return (
+            <tr key={r.recordId} className="border-b border-border-faint">
+              <td className="px-3 py-1.5 font-mono text-[11px] text-text">{code}</td>
+              <td className="px-3 py-1.5 text-text">{description}</td>
+              <td className="px-3 py-1.5 text-muted">{effectiveFrom ?? "—"}</td>
+              <td className="px-3 py-1.5 text-right text-muted">v{r.version}</td>
+            </tr>
+          );
+        })}
+        {rows.length === 0 && (
+          <tr>
+            <td colSpan={4} className="py-10 text-center text-muted">
+              {t("materials.erpRecords.empty")}
             </td>
           </tr>
         )}

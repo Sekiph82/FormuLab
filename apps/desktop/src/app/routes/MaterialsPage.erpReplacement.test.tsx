@@ -31,6 +31,29 @@ describe("MaterialsPage — ERP replacement", () => {
     expect(bridge.erp).toHaveBeenCalledWith("status");
   });
 
+  it("shows the ERP's own records read-only in place of the retired local table", async () => {
+    const status = { source: "server", fetchedAt: 1, records: { configured: true, verifiedReplacements: ["suppliers", "material_prices"] } };
+    const rows: Record<string, unknown[]> = {
+      supplier: [{ recordId: "s1", version: 1, data: { id: "s1", code: "M52-SUP-01", name: "POVU rehearsal supplier" } }],
+      supplier_price: [{ recordId: "p1", version: 2, data: { supplier: { id: "s1", code: "M52-SUP-01" }, item: { id: "m1", code: "M52-MAT-LABSA" }, price: { amount: "179.00", currency: "KES" }, per: { value: "1", unit: "kg" }, effective_from: "2026-12-10" } }],
+    };
+    bridge.erp.mockImplementation(async (e: string) => (e === "status" ? status : { source: "server", fetchedAt: 2, records: rows[e] }));
+    bridge.listRecords.mockImplementation(async (c: string) => (c === "suppliers" ? [{ code: "LOCAL-SUP", displayName: "Old local", currency: "KES", qualityStatus: "approved", active: true }] : []));
+    const user = userEvent.setup();
+    render(<MaterialsPage />);
+    await user.click(await screen.findByRole("button", { name: "Suppliers" }));
+    expect(await screen.findByText("M52-SUP-01")).toBeInTheDocument();
+    expect(screen.getByText("POVU rehearsal supplier")).toBeInTheDocument();
+    expect(screen.queryByText("LOCAL-SUP")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Import/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Price history" }));
+    expect(await screen.findByText("M52-SUP-01 · M52-MAT-LABSA")).toBeInTheDocument();
+    expect(screen.getByText("179.00 KES / 1 kg")).toBeInTheDocument();
+    expect(screen.getByText("2026-12-10")).toBeInTheDocument();
+    expect(screen.getByText("v2")).toBeInTheDocument();
+    expect(bridge.erp).toHaveBeenCalledWith("supplier_price");
+  });
+
   it("keeps local editing while no verified replacement exists", async () => {
     bridge.erp.mockRejectedValue(new Error("not-desktop"));
     const user = userEvent.setup();
