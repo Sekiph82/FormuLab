@@ -46,6 +46,21 @@ internal evidence, not a legal e-signature.
   input digest and output digest are stored with every result, so a result can be traced and re-run.
 - Jobs run without any desktop connected; desktops and the ERP only submit and read.
 
+Implemented in ECO-02.002 (`apps/server/src/jobs`):
+- Kinds: `optimize.advanced` (runtime/formulation/advanced_optimizer.py), `discover.formulation`
+  (runtime/pipeline/run_cli.py; the server sets `library_dir`, `materials_dir` and `out_dir` and refuses
+  caller-supplied paths), `check.scale_up` and `check.ghs` (shared TypeScript engines, in-process).
+- Python engines run as `python -I <script>` from the repository root with one JSON on stdin and one on
+  stdout; stderr lines are stored as progress (last 200, 500 characters each); output is capped at 64 MB.
+- Time limits: optimizer 10 minutes, discovery 30 minutes, TypeScript checks 1 minute; a timed-out job
+  fails with "timed out". Cancelling a queued job cancels it at once; cancelling a running job kills its
+  process and records `cancelled`.
+- Each result stores the output, its SHA-256 (canonical JSON), and the engine identity: script path and
+  its SHA-256, the Python lock SHA-256, and the shared engine scope.
+- HTTP: `POST /v1/jobs` `{kind, input}` → 202 with the job; `GET /v1/jobs/{id}`; `POST /v1/jobs/{id}/cancel`
+  (409 when already finished). Served on 127.0.0.1 only and with an in-memory store until ECO-02.003
+  (PostgreSQL store, `FOR UPDATE SKIP LOCKED`) and ECO-02.004 (bearer authentication, roles).
+
 ## 4. Identity and access (ECO-02.004, ECO-03.002)
 
 - The target is the company identity provider: desktops use authorization code + PKCE with audience
