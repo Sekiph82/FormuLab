@@ -76,3 +76,21 @@ FormuLab order is unchanged: ECO-01 closure, then the server (ECO-02), then comp
 10. **Company identity provider (2026-12-03).** ERP gate E3 is complete on the ERP side: the ERP is an OIDC client that accepts RS256/ES256 tokens from the configured company IdP with audience `povu-erp-api` and maps the token's client to a service account (company, scopes such as `feed.read`). What is missing is a real company IdP, which the owner provides; until then FormuLab builds and tests against a mock IdP that issues the same kind of tokens. Acceptance against the real IdP waits on the owner.
 11. **FormuLab-owned chemical data and approval events — decided by the ERP lead (2026-12-03).** Contract v1 keeps the ERP as the only hub: the ERP will not pull a FormuLab feed in v1 (a FormuLab feed is a v2 candidate). Hazard and SDS data reach the ERP with the formula release: the approved SDS as `artifacts[]` kind `sds`; the approval in `formula_release.approval` (approver IdP subject, role, content digest). No separate approval command: revocation or supersession is a new release revision. If an ERP acceptance step needs a hazard summary inside the ERP before v2, the ERP lead scopes a contract minor bump; the fields it would need are GHS pictogram codes (GHS01–09), H- and P-statements, signal word (Danger/Warning/none), UN number, transport hazard class, packing group, flash point if relevant, SDS revision date and language, the deciding person and source evidence references. FormuLab already computes this summary from its approved reviews (`hazardSummary`, missing fields left out), synthetic data only.
 12. **Pilot feedback, PackLab revisions and release revocation — decided by the ERP lead (2026-12-03).** Out of contract v1: PackLab's `packaging_spec_release` is not in the ERP feed (no service read path; the record links only to `packaging_item` and supplier, with no product/SKU or previous-revision field), and there is no feed entity or endpoint for pilot feedback or for the ERP staff's decision on an imported draft recipe. FormuLab therefore sees packaging changes only as `packaging_item` versions plus crosswalks, and people record pilot feedback and the ERP decision by hand on the release. Revoking a release without a replacement stays FormuLab-only. All three are v2 candidates; none is needed for the S04 three-app gate as scoped.
+13. **ECO-03.011 rehearsal (2026-12-03, stand-in IdP).** Every leg passed against the ERP lead's gate stack. Evidence is in `FORMULAB_ECO03_REHEARSAL.md`.
+   - **Legs:**
+     - feed snapshot and incremental sync;
+     - company sign-in from two workstations;
+     - releases v1–v6 imported as DRAFT, with supersession and an SDS artifact on v6;
+     - price proposals → `pending_approval` → ERP decision → `applied` / `rejected` back in FormuLab;
+     - the new price version arriving in the feed.
+   - **ERP-side findings, all fixed the same day:**
+     - upload grant on a placeholder host;
+     - signed upload PUT also demanding a bearer (`5c2f23ca`);
+     - detergents seeded as `FOOD`;
+     - buyer lacking `procurement.create` (relinked to `m52_procurement_officer`);
+     - `/authorize` needing `login_hint` (now shows a chooser);
+     - replay never returning the staff decision (`ebfdd7ee`).
+   - **Gate closure still needs:**
+     - the real company IdP;
+     - PackLab PL-0503..0506;
+     - GUI captures on the owner's signed-in desktop.

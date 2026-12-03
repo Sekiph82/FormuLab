@@ -15,7 +15,7 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
 - Canonical Tasks URL: https://github.com/Sekiph82/FormuLab/blob/main/TASKS.md
-- Blockers/Waits: ECO-03.011 waits on the ERP lead's joint-test environment (dev ERP URL, mock IdP, FormuLab service account, two linked synthetic users, synthetic crosswalks; requested 2026-12-03, Q-ECO-03.011-1); FormuLab side complete up to d473a1f; acceptance against the real company IdP waits on the owner providing it (ERP gate E3 is done on the ERP side; FormuLab builds against a mock IdP); stock and BOM are not in ERP contract v1
+- Blockers/Waits: ECO-03.011 rehearsal against the ERP lead's gate stack passed in both directions on 2026-12-03 (stand-in IdP; evidence docs/ecosystem/FORMULAB_ECO03_REHEARSAL.md); closing the gate waits on the owner's real company IdP, PackLab PL-0503..0506 and GUI captures on the owner's signed-in desktop (local sign-in is the owner's password); stock and BOM are not in ERP contract v1
 
 ## Progress
 
@@ -63,7 +63,8 @@ H!veAI derives metrics from the checkbox rows below. These summary numbers are h
 ## Questions for Şekip
 
 <!-- Add one line per genuine owner decision: Q-<task-id>-<sequence> | <question> | TASK: <task-id>. The dashboard answer panel reads these entries. -->
-- Q-ECO-03.011-1 | ECO-03 joint acceptance needs the ERP dev environment reachable from this computer plus, entered by you (not in chat): the mock IdP token URL and a FormuLab service account (feed.read, commands.write, artifacts.write, formula_release.import) and two synthetic ERP users linked to IdP subjects. The ERP lead will say when the gate stack is up. | TASK: ECO-03.011
+- Q-ECO-03.011-1 | ECO-03 joint acceptance needs the ERP dev environment reachable from this computer plus, entered by you (not in chat): the mock IdP token URL and a FormuLab service account (feed.read, commands.write, artifacts.write, formula_release.import) and two synthetic ERP users linked to IdP subjects. The ERP lead will say when the gate stack is up. Answered 2026-12-03: the ERP lead brought up the gate stack; rehearsal passed (FORMULAB_ECO03_REHEARSAL.md). | TASK: ECO-03.011
+- Q-ECO-03.011-2 | To close the ECO-03 gate: connect FormuLab to your real company identity provider, and when PackLab PL-0503..0506 are ready, sign in to the FormuLab desktop yourself so the acceptance screens (Settings > FormuLab Server, outbox, Approval > Release to the ERP) can be captured. | TASK: ECO-03.011
 
 
 ## Owner Decisions
