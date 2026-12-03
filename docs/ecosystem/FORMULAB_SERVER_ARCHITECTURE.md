@@ -318,6 +318,22 @@ Contract v1 carries neither (handoff status, item 12), so:
   production, laboratory or production-approval people on the release's append-only event log (a reason
   is required unless the outcome is passed/approved). They do not change the release's state.
 
+## 4i. Retiring duplicate commercial editing (ECO-03.009)
+
+The ERP owns eight commercial collections FormuLab used to edit locally (`ERP_OWNED_COMMERCIAL_COLLECTIONS`,
+ECO-01.009). Local editing of one retires only after a verified synchronized replacement:
+
+- Replacements in contract v1 (`ERP_REPLACEMENTS`): suppliers → `supplier`, material prices →
+  `supplier_price`, exchange rates → `fx_rate`, packaging components → `packaging_item`. Inventory,
+  factory profiles, packaging BOMs and label artwork have no v1 replacement and stay editable.
+- Verified (`verifiedReplacements`): the replacing ERP entity has active records, the last successful feed
+  synchronization is at most 24 hours old, and no error has happened since. `GET /v1/erp/status` reports
+  the list; a failing or stale feed makes it empty again, so local editing comes back.
+- The desktop remembers the list from each fresh server answer (an offline copy never changes it) and
+  its backend refuses creating, changing or deleting records of a retired collection, pointing the person
+  to the ERP. The Materials workspace says the data is maintained in the ERP and hides the "new" button.
+- Desktops that never connected to a server are unaffected.
+
 ## 5. Dependency and build policy
 
 - **No runtime package installation.** The server never runs `pip`, `uv pip` or `ensurepip`. Python

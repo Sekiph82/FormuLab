@@ -24,3 +24,39 @@ export type ErpOwnedCommercialCollection = (typeof ERP_OWNED_COMMERCIAL_COLLECTI
 export function isErpOwnedCommercialCollection(collection: string): collection is ErpOwnedCommercialCollection {
   return (ERP_OWNED_COMMERCIAL_COLLECTIONS as readonly string[]).includes(collection);
 }
+
+/**
+ * ECO-03.009 — the ERP feed entity that replaces each ERP-owned collection in contract v1. Collections
+ * without one (stock, factory profiles, BOMs, label artwork are not in the v1 feed) keep local editing.
+ */
+export const ERP_REPLACEMENTS: Record<ErpOwnedCommercialCollection, string | null> = {
+  suppliers: "supplier",
+  material_prices: "supplier_price",
+  exchange_rates: "fx_rate",
+  packaging_components: "packaging_item",
+  inventory: null,
+  factory_profiles: null,
+  packaging_boms: null,
+  label_artworks: null,
+};
+
+/** How old the last successful ERP synchronization may be for a replacement to count as verified. */
+export const ERP_REPLACEMENT_MAX_AGE_HOURS = 24;
+
+export interface ErpSyncStatusForReplacement {
+  state?: { last_success_at?: string | null; last_error_at?: string | null } | null;
+  entities?: Array<{ entity: string; active: number }>;
+}
+
+/** Collections whose local editing is retired: the replacing ERP entity has records and the feed was
+ *  synchronized successfully within the allowed age, with no error since. */
+export function verifiedReplacements(status: ErpSyncStatusForReplacement, now: Date = new Date()): ErpOwnedCommercialCollection[] {
+  const ok = status.state?.last_success_at ? new Date(status.state.last_success_at) : undefined;
+  if (!ok || now.getTime() - ok.getTime() > ERP_REPLACEMENT_MAX_AGE_HOURS * 3_600_000) return [];
+  if (status.state?.last_error_at && new Date(status.state.last_error_at) > ok) return [];
+  const active = new Map((status.entities ?? []).map((e) => [e.entity, e.active]));
+  return ERP_OWNED_COMMERCIAL_COLLECTIONS.filter((c) => {
+    const entity = ERP_REPLACEMENTS[c];
+    return entity !== null && (active.get(entity) ?? 0) > 0;
+  });
+}

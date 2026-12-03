@@ -920,6 +920,41 @@ pub(crate) fn read_through(conn: &Connection, s: &Session, key: &[u8; 32], path:
     }
 }
 
+/// ECO-03.009: local collections whose editing is retired because a verified ERP synchronization replaces
+/// them (as the server last reported). Empty when the desktop has never seen such a report.
+pub(crate) fn erp_replaced(app: &AppHandle) -> Vec<String> {
+    // A desktop that never connected to a server has no client store; do not create one here.
+    let exists = tauri::Manager::path(app).app_data_dir().map(|d| d.join("server_client").join("client.db").exists()).unwrap_or(false);
+    if !exists {
+        return Vec::new();
+    }
+    db(app)
+        .ok()
+        .and_then(|conn| get_cfg(&conn, "erp_replaced").ok().flatten())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+/// Refusal for a local write to a collection the ERP now maintains.
+pub(crate) fn ensure_not_replaced_by_erp(app: &AppHandle, collection: &str) -> Result<(), String> {
+    if erp_replaced(app).iter().any(|c| c == collection) {
+        return Err(format!(
+            "{collection} is maintained in the ERP now. FormuLab shows the ERP's records; propose changes through the ERP (Settings > FormuLab Server)."
+        ));
+    }
+    Ok(())
+}
+
+fn remember_replacements(conn: &Connection, read: &CollectionRead) -> Result<(), String> {
+    // Only a fresh server answer changes what is retired; an offline copy keeps the last known state.
+    if read.source == "server" {
+        if let Some(list) = read.records.get("verifiedReplacements").and_then(|v| v.as_array()) {
+            set_cfg(conn, "erp_replaced", Some(&Value::Array(list.clone()).to_string()))?;
+        }
+    }
+    Ok(())
+}
+
 fn read_command(app: &AppHandle, path: &str, cache_name: &str) -> Result<CollectionRead, String> {
     let conn = db(app)?;
     let url = get_cfg(&conn, "server_url")?.ok_or("Set the server address first.")?;
@@ -929,6 +964,9 @@ fn read_command(app: &AppHandle, path: &str, cache_name: &str) -> Result<Collect
     let version = client_version(app);
     let s = Session { base_url: &url, token: Some(&t), device_id: &device, client_version: &version };
     if let Some(read) = read_through(&conn, &s, &key, path, cache_name, now_secs())? {
+        if path == "/v1/erp/status" {
+            remember_replacements(&conn, &read)?;
+        }
         return Ok(read);
     }
     if try_refresh(&conn)? {
@@ -1179,6 +1217,21 @@ mod tests {
         let refreshed = token_request(&info.token_endpoint, &[("grant_type", "refresh_token"), ("refresh_token", tokens.refresh_token.as_deref().unwrap()), ("client_id", &info.client_id)]).unwrap();
         assert!(matches!(me(&refreshed.access_token), Outcome::Accepted(_)));
         assert_eq!(me("not-a-token"), Outcome::SignInRequired);
+    }
+
+    #[test]
+    fn only_a_fresh_server_status_changes_which_collections_the_erp_replaces() {
+        let (_dir, conn) = temp_db();
+        let fresh = CollectionRead { records: serde_json::json!({ "configured": true, "verifiedReplacements": ["suppliers", "material_prices"] }), source: "server".into(), fetched_at: 1 };
+        remember_replacements(&conn, &fresh).unwrap();
+        assert_eq!(get_cfg(&conn, "erp_replaced").unwrap().as_deref(), Some(r#"["suppliers","material_prices"]"#));
+        // An offline copy does not change it; a fresh empty answer clears it.
+        let cached = CollectionRead { records: serde_json::json!({ "verifiedReplacements": [] }), source: "cache".into(), fetched_at: 2 };
+        remember_replacements(&conn, &cached).unwrap();
+        assert_eq!(get_cfg(&conn, "erp_replaced").unwrap().as_deref(), Some(r#"["suppliers","material_prices"]"#));
+        let cleared = CollectionRead { records: serde_json::json!({ "verifiedReplacements": [] }), source: "server".into(), fetched_at: 3 };
+        remember_replacements(&conn, &cleared).unwrap();
+        assert_eq!(get_cfg(&conn, "erp_replaced").unwrap().as_deref(), Some("[]"));
     }
 
     #[test]

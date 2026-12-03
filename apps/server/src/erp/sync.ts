@@ -10,7 +10,7 @@
  * - The ERP company of every page must be the one this FormuLab company is bound to.
  */
 import type { Pool, PoolClient } from "pg";
-import { isErpFeedEntity } from "@formulab/shared";
+import { isErpFeedEntity, verifiedReplacements } from "@formulab/shared";
 import type { ErpClient } from "./client";
 import { tx } from "../db/stores";
 
@@ -167,7 +167,11 @@ export class ErpSync {
   async status() {
     const st = await this.pool.query("SELECT erp_company_id, last_sequence, last_snapshot, last_success_at, last_error, last_error_at FROM erp_sync_state WHERE company_id=$1", [this.companyId]);
     const counts = await this.pool.query("SELECT entity, count(*) FILTER (WHERE op='upsert')::int AS active, count(*) FILTER (WHERE op='tombstone')::int AS tombstoned FROM erp_projections WHERE company_id=$1 GROUP BY entity ORDER BY entity", [this.companyId]);
-    return { state: st.rows[0] ?? null, entities: counts.rows };
+    const state = st.rows[0] ?? null;
+    const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+    // ECO-03.009: which duplicate local collections the ERP now replaces (verified, fresh, error-free).
+    const replaced = verifiedReplacements({ state: state && { last_success_at: iso(state.last_success_at), last_error_at: iso(state.last_error_at) }, entities: counts.rows });
+    return { state, entities: counts.rows, verifiedReplacements: replaced };
   }
 }
 

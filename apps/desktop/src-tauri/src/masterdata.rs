@@ -721,6 +721,7 @@ pub async fn upsert_master_records(
 ) -> Result<serde_json::Value, String> {
     let (name, append_only) = collection_spec(&collection)?;
     ensure_generic_collection_write_allowed(name)?;
+    crate::server_client::ensure_not_replaced_by_erp(&app, name)?;
     let area = area_for_collection(name)
         .ok_or_else(|| format!("{name} has no policy area mapping and cannot be written"))?;
     let path = collection_path(&app, name)?;
@@ -3171,6 +3172,7 @@ pub async fn delete_master_record(
     let (name, append_only) = collection_spec(&collection)?;
     authz::authorize_app(&app, &token, "projects", "delete")?;
     ensure_master_delete_allowed(name, append_only)?;
+    crate::server_client::ensure_not_replaced_by_erp(&app, name)?;
     let path = collection_path(&app, name)?;
     let mut rows = read_array(&path)?;
     backup_collection(&app, name)?;
@@ -3230,6 +3232,7 @@ pub async fn write_master_collection_raw(
 ) -> Result<(), String> {
     let (name, _) = collection_spec(&collection)?;
     ensure_generic_collection_write_allowed(name)?;
+    crate::server_client::ensure_not_replaced_by_erp(&app, name)?;
     let area = area_for_collection(name)
         .ok_or_else(|| format!("{name} has no policy area mapping and cannot be written"))?;
     let actor = authz::authorize_any_app(&app, &token, area, &WRITE_CAPABILITIES)?;

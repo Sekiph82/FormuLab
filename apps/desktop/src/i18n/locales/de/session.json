@@ -1107,6 +1107,7 @@
     "import": "Import",
     "export": "Export",
     "appendOnlyNote": "These records are append-only. A past cost snapshot points at them, so they are superseded rather than edited.",
+    "erpReplacedNote": "Diese Daten werden jetzt im ERP gepflegt und von dort synchronisiert. Die lokale Bearbeitung ist hier eingestellt; schlagen Sie Änderungen über das ERP vor.",
     "erpOwnedNote": "Diese Daten werden künftig vom ERP verwaltet. Hier erfasste Einträge sind vorläufig, bis die ERP-Synchronisierung verbunden ist; bis dahin erhält dieser Bereich keine neuen Funktionen.",
     "identifiers": {
       "invalid_cas": "CAS-Nummer „{{value}}“ ist ungültig: {{reason}}.",

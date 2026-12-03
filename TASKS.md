@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-03
 - Current Sprint: ECO-03-S01
-- Current Task: ECO-03.009 — Deprecate duplicate commercial editing after verified synchronized replacements
+- Current Task: ECO-03.010 — Enterprise installer and update, private deployment and GitHub-blocked tests
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-03.010 — Enterprise installer and update, private deployment and GitHub-blocked tests
+- Next Task: ECO-03.011 — ECO-03 acceptance: ERP plus two FormuLab clients, both directions, GUI evidence
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 257
-- Remaining Tasks: 4
-- Completion: 98.5%
+- Completed Tasks: 258
+- Remaining Tasks: 3
+- Completion: 98.9%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -462,8 +462,8 @@ Consumes the ERP lead's pinned contract v1 (fmcg-erp-system `contracts/`, `docs/
 - [x] ECO-03.006 — ERP-callable specialist services with service tokens: discovery, search, optimization, compatibility, safety, substitution, research, laboratory, stability, regulatory
 - [x] ECO-03.007 — Formulation release package: stable IDs, canonical content hash, evidence, named human approval, revocation and supersession
 - [x] ECO-03.008 — ERP pilot feedback and PackLab approved packaging revisions (via ERP) with impact flags on stability and claims — per the ERP lead both are outside contract v1: impact flags from ERP packaging_item versions, pilot feedback and ERP decisions recorded by hand (v2 candidates)
-- [~] ECO-03.009 — Deprecate duplicate commercial editing after verified synchronized replacements
-- [ ] ECO-03.010 — Enterprise installer and update, private deployment and GitHub-blocked tests
+- [x] ECO-03.009 — Deprecate duplicate commercial editing after verified synchronized replacements
+- [~] ECO-03.010 — Enterprise installer and update, private deployment and GitHub-blocked tests
 - [ ] ECO-03.011 — ECO-03 acceptance: ERP plus two FormuLab clients, both directions, GUI evidence
 
 ## Historical Detail & Evidence

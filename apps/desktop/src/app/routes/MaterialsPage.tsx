@@ -43,6 +43,8 @@ import {
   type Collection,
 } from "@/lib/masterdata";
 import { cn } from "@/lib/cn";
+import { serverClientReadErp } from "@/lib/serverClient";
+import { isTauri } from "@/lib/tauri";
 
 type Tab =
   | "materials"
@@ -88,6 +90,15 @@ const TAB_CONFIG: Record<
 export function MaterialsPage() {
   const { t } = useTranslation(["session", "common"]);
   const [tab, setTab] = useState<Tab>("materials");
+  // ECO-03.009: collections the ERP now maintains (verified, synchronized); local editing is retired for them.
+  const [erpReplaced, setErpReplaced] = useState<string[]>([]);
+  useEffect(() => {
+    if (!isTauri) return;
+    void Promise.resolve()
+      .then(() => serverClientReadErp<{ verifiedReplacements?: string[] }>("status"))
+      .then((r) => setErpReplaced(r?.records?.verifiedReplacements ?? []))
+      .catch(() => setErpReplaced([]));
+  }, []);
   const [materials, setMaterials] = useState<RawMaterial[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [prices, setPrices] = useState<MaterialPrice[]>([]);
@@ -349,7 +360,7 @@ export function MaterialsPage() {
             <Plus size={13} /> {t("materials.newMaterial")}
           </button>
         )}
-        {tab === "suppliers" && (
+        {tab === "suppliers" && !erpReplaced.includes("suppliers") && (
           <button
             onClick={createSupplier}
             className="flex items-center gap-1.5 rounded-input bg-accent px-2.5 py-1 text-xs font-medium text-accent-fg hover:opacity-90"
@@ -357,7 +368,7 @@ export function MaterialsPage() {
             <Plus size={13} /> {t("materials.newSupplier")}
           </button>
         )}
-        {tab === "packagingComponents" && (
+        {tab === "packagingComponents" && !erpReplaced.includes("packaging_components") && (
           <button
             onClick={createComponent}
             className="flex items-center gap-1.5 rounded-input bg-accent px-2.5 py-1 text-xs font-medium text-accent-fg hover:opacity-90"
@@ -427,7 +438,7 @@ export function MaterialsPage() {
 
       {isErpOwnedCommercialCollection(config.collection) && (
         <p data-testid="erp-owned-note" className="shrink-0 border-b border-border-faint px-5 py-1.5 text-[11px] text-muted">
-          {t("materials.erpOwnedNote")}
+          {erpReplaced.includes(config.collection) ? t("materials.erpReplacedNote") : t("materials.erpOwnedNote")}
         </p>
       )}
       {config.appendOnly && (
