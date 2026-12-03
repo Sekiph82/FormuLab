@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-02
 - Current Sprint: ECO-02-S01
-- Current Task: ECO-02.003 — Central database for formulations, versions, laboratory, samples, ELN, stability and regulatory records with migrations
+- Current Task: ECO-02.004 — Secure server API: bearer authentication, server-enforced roles, company scope, access log
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-02.004 — Secure server API: bearer authentication, server-enforced roles, company scope, access log
+- Next Task: ECO-02.005 — Shared validation used by both desktop and server (extract only what the server needs)
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 242
-- Remaining Tasks: 19
-- Completion: 92.7%
+- Completed Tasks: 243
+- Remaining Tasks: 18
+- Completion: 93.1%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -443,8 +443,8 @@ Owner mandate (2026-11-30): `docs/ecosystem/POVU_CLAUDE_EXECUTION_HANDOFF.md` (F
 Company-hosted specialist service and central store reusing the existing headless engines (Python `run_cli.py`, PuLP optimizer, UI-independent `packages/shared` engines). No shared writable folders, no duplicate engines, no runtime dependency installs.
 - [x] ECO-02.001 — Server architecture, logical data ownership and pinned dependencies (no runtime pip installs; reproducible build)
 - [x] ECO-02.002 — Headless job runner around the existing engines: queue, progress, cancellation, versioned results, runs with every desktop off
-- [~] ECO-02.003 — Central database for formulations, versions, laboratory, samples, ELN, stability and regulatory records with migrations
-- [ ] ECO-02.004 — Secure server API: bearer authentication, server-enforced roles, company scope, access log
+- [x] ECO-02.003 — Central database for formulations, versions, laboratory, samples, ELN, stability and regulatory records with migrations
+- [~] ECO-02.004 — Secure server API: bearer authentication, server-enforced roles, company scope, access log
 - [ ] ECO-02.005 — Shared validation used by both desktop and server (extract only what the server needs)
 - [ ] ECO-02.006 — Desktop client mode: device and user identity, protected local cache, durable command queue, safe reconnection
 - [ ] ECO-02.007 — Multi-user collaboration: immutable revisions, conflict branches, draft permissions

@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { POLICY_AREAS } from "./rolePolicy";
 import {
+  MASTERDATA_APPEND_ONLY_COLLECTIONS,
   MASTERDATA_COLLECTIONS,
   MASTERDATA_COLLECTION_POLICY_AREAS,
   isKnownPolicyArea,
@@ -62,5 +63,17 @@ describe("masterdataPolicyAreas — Rust/TypeScript parity", () => {
       expect(isKnownPolicyArea(area), `${collection} -> ${area} is not a real PolicyArea`).toBe(true);
       expect(POLICY_AREAS).toContain(area);
     }
+  });
+});
+
+describe("append-only flags — Rust/TypeScript parity (ECO-02.003)", () => {
+  it("MASTERDATA_APPEND_ONLY_COLLECTIONS equals the `true` flags of masterdata.rs COLLECTIONS", () => {
+    const rs = readFileSync(fileURLToPath(new URL("../../../../apps/desktop/src-tauri/src/masterdata.rs", import.meta.url)), "utf-8");
+    const start = rs.indexOf("const COLLECTIONS:");
+    const block = rs.slice(start, rs.indexOf("];", start));
+    const pairs = [...block.matchAll(/\("([a-z0-9_]+)",\s*(true|false)\)/g)];
+    // Same members; the two lists are ordered differently.
+    expect(pairs.map((m) => m[1]).sort()).toEqual([...MASTERDATA_COLLECTIONS].sort());
+    expect(pairs.filter((m) => m[2] === "true").map((m) => m[1]).sort()).toEqual([...MASTERDATA_APPEND_ONLY_COLLECTIONS].sort());
   });
 });

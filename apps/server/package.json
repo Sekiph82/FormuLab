@@ -5,16 +5,18 @@
   "type": "module",
   "description": "FormuLab Server: company-hosted specialist service reusing the shared engines and the Python pipeline (ECO-02).",
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/server.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/server.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\" && node -e \"require('fs').cpSync('src/db/migrations','dist/migrations',{recursive:true})\"",
     "start": "node dist/server.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@formulab/shared": "workspace:*"
+    "@formulab/shared": "workspace:*",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@types/node": "26.1.0",
+    "@types/pg": "8.23.1",
     "esbuild": "0.28.1",
     "typescript": "5.9.3",
     "vitest": "3.2.7"

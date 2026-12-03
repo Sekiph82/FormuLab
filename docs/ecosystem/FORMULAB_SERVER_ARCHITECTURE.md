@@ -61,6 +61,22 @@ Implemented in ECO-02.002 (`apps/server/src/jobs`):
   (409 when already finished). Served on 127.0.0.1 only and with an in-memory store until ECO-02.003
   (PostgreSQL store, `FOR UPDATE SKIP LOCKED`) and ECO-02.004 (bearer authentication, roles).
 
+## 3a. Central store (ECO-02.003)
+
+`apps/server/src/db`: PostgreSQL schema `001_initial.sql`, applied by `migrate()` at start-up (each
+migration in its own transaction, recorded with its SHA-256; a changed applied migration is refused).
+- `records` (current state of every desktop masterdata collection) plus `record_revisions` (every revision,
+  never changed). The 60 append-only collections — the same list as the desktop backend, parity-tested
+  against `masterdata.rs` — refuse a second write in code and through a database trigger.
+- `formulations`, `formulation_versions` (write-once; inserted only when the version's
+  `formulab.version-content.v1` digest verifies), `approval_records` (bound to the stored version digest,
+  never the caller's), `audit_events`; versions, approvals, audit and record revisions are protected by
+  `BEFORE UPDATE OR DELETE` triggers.
+- `jobs`: the queue; several server processes claim with `FOR UPDATE SKIP LOCKED`.
+- Every row has `company_id`. The server starts with PostgreSQL when `DATABASE_URL` is set; without it the
+  job store stays in memory (development only).
+- Tests start a throwaway PostgreSQL cluster (initdb, trust auth on 127.0.0.1, random port) and delete it.
+
 ## 4. Identity and access (ECO-02.004, ECO-03.002)
 
 - The target is the company identity provider: desktops use authorization code + PKCE with audience
