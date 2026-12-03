@@ -652,6 +652,8 @@ pub(crate) fn pkce_sign_in(info: &OidcInfo, open: &dyn Fn(&str) -> Result<(), St
         ("redirect_uri", redirect.as_str()),
         ("client_id", info.client_id.as_str()),
         ("code_verifier", verifier.as_str()),
+        // Some identity providers take the audience at the token endpoint rather than at /authorize.
+        ("audience", info.audience.as_str()),
     ])?;
     // The ID token, when given, must answer this request (nonce), so a replayed token cannot be injected.
     if let Some(id) = &tokens.id_token {
@@ -1004,6 +1006,30 @@ fn read_command(app: &AppHandle, path: &str, cache_name: &str) -> Result<Collect
     }
     forget_token(&conn)?;
     Err("The server sign-in has expired. Sign in again.".into())
+}
+
+/// ECO-03.011: publish a production-approved version with its approval to the server, then release it
+/// to the ERP. The server re-checks the signed-in person's production-approval authority and records
+/// them as the approver of record; the release state comes back (imported, pending or refused).
+#[tauri::command]
+pub async fn server_client_release_formula(app: AppHandle, token: String, formulation: Value, version: Value, approval: Value) -> Result<Value, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    blocking(move || {
+        let version_id = version["id"].as_str().ok_or("The version has no id.")?.to_string();
+        let publish = serde_json::json!({ "formulation": formulation, "version": version, "approval": approval }).to_string();
+        admin_call(&app, reqwest::Method::POST, "/v1/formulations/publish", Some(&publish))?;
+        admin_call(&app, reqwest::Method::POST, "/v1/erp/releases", Some(&serde_json::json!({ "versionId": version_id }).to_string()))
+    })
+    .await
+}
+
+/// ECO-03.011: the formulation's ERP releases on the server (fresh, or the offline copy).
+#[tauri::command]
+pub async fn server_client_releases(app: AppHandle, token: String, formulation_id: String) -> Result<CollectionRead, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    let path = reqwest::Url::parse_with_params("http://x.invalid/v1/erp/releases", &[("formulationId", formulation_id.as_str())]).map_err(|e| e.to_string())?;
+    let path = format!("{}?{}", path.path(), path.query().unwrap_or_default());
+    blocking(move || read_command(&app, &path, &format!("releases:{formulation_id}"))).await
 }
 
 fn plain_name(s: &str) -> bool {

@@ -4196,5 +4196,24 @@
       "still_compliant": "Weiterhin konform",
       "action_required": "Handlungsbedarf"
     }
+  },
+  "erpRelease": {
+    "title": "An das ERP freigeben",
+    "hint": "Sendet eine für die Produktion freigegebene Version als Rezeptentwurf an das ERP. Das ERP braucht weiterhin seine eigene Produktionsfreigabe.",
+    "signIn": "Melden Sie sich beim FormuLab Server an (Einstellungen), um an das ERP freizugeben.",
+    "none": "Noch keine Version hat eine Produktionsfreigabe.",
+    "offline": "Offline: zuletzt bekannte Freigabestände.",
+    "version": "Version {{number}}",
+    "approvedAt": "freigegeben {{at}}",
+    "release": "An ERP freigeben",
+    "sending": "Wird freigegeben…",
+    "releaseId": "Freigabe {{id}}",
+    "digest": "Digest {{digest}}…",
+    "state": {
+      "pending": "Ausstehend (wird wiederholt)",
+      "imported": "Vom ERP importiert",
+      "refused": "Vom ERP abgelehnt",
+      "revoked": "Widerrufen"
+    }
   }
 }

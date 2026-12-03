@@ -4196,5 +4196,24 @@
       "still_compliant": "Hâlâ uygun",
       "action_required": "İşlem gerekli"
     }
+  },
+  "erpRelease": {
+    "title": "ERP'ye yayınla",
+    "hint": "Üretim onaylı sürümü ERP'ye taslak reçete olarak gönderir. ERP'nin kendi üretim onayı yine gerekir.",
+    "signIn": "ERP'ye yayınlamak için FormuLab Server'a giriş yapın (Ayarlar).",
+    "none": "Henüz üretim onayı olan sürüm yok.",
+    "offline": "Çevrimdışı: bilinen son yayın durumları gösteriliyor.",
+    "version": "Sürüm {{number}}",
+    "approvedAt": "onay {{at}}",
+    "release": "ERP'ye yayınla",
+    "sending": "Yayınlanıyor…",
+    "releaseId": "Yayın {{id}}",
+    "digest": "özet {{digest}}…",
+    "state": {
+      "pending": "Beklemede (yeniden denenecek)",
+      "imported": "ERP içe aktardı",
+      "refused": "ERP reddetti",
+      "revoked": "Geri çekildi"
+    }
   }
 }

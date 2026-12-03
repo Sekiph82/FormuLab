@@ -28,6 +28,7 @@ let base = "";
 const stored = new Map<string, Buffer>();
 const requests: Array<Record<string, unknown>> = [];
 let erpBase = "";
+let unreachableStorage = false;
 const erp = createServer(async (req, res) => {
   const chunks: Buffer[] = [];
   for await (const c of req) chunks.push(c as Buffer);
@@ -39,7 +40,9 @@ const erp = createServer(async (req, res) => {
     requests.push(r);
     const id = `00000000-0000-4000-8000-${String(requests.length).padStart(12, "0")}`;
     if (stored.has(r.content_sha256)) return send(200, { artifact_id: id, upload_url: `${erpBase}/never`, expires_at: "2099-01-01T00:00:00Z", already_stored: true });
-    return send(201, { artifact_id: id, upload_url: `${erpBase}/upload/${r.content_sha256}`, expires_at: "2099-01-01T00:00:00Z" });
+    // ECO-03.011: the rehearsal ERP handed out a storage link on a host this server cannot reach.
+    const host = unreachableStorage ? "http://127.0.0.1:9" : erpBase;
+    return send(201, { artifact_id: id, upload_url: `${host}/upload/${r.content_sha256}`, expires_at: "2099-01-01T00:00:00Z" });
   }
   const up = req.url?.match(/^\/upload\/([0-9a-f]{64})$/);
   if (up && req.method === "PUT") {
@@ -59,9 +62,10 @@ beforeAll(async () => {
   await new Promise<void>((r) => erp.listen(0, "127.0.0.1", r));
   erpBase = `http://127.0.0.1:${(erp.address() as AddressInfo).port}`;
   const records = new RecordStore(pg.pool, "co");
-  for (const v of ["v3", "v4"]) await records.put("ghs_classification_reviews", `ghs-${v}`, ghs(v), "seed");
+  for (const v of ["v3", "v4", "v5"]) await records.put("ghs_classification_reviews", `ghs-${v}`, ghs(v), "seed");
   await records.put("sds_reviews", "sds-v3", sds("v3"), "seed");
   await records.put("sds_reviews", "sds-v4", sds("v4", "rejected"), "seed");
+  await records.put("sds_reviews", "sds-v5", { ...sds("v5"), justification: "Checked again." }, "seed");
   const auth = new AuthService(pg.pool);
   await auth.createUser({ companyId: "co", username: "reg", displayName: "Reg", role: "regulatory", password: "reg-password-1234" });
   await auth.createUser({ companyId: "co", username: "res", displayName: "Res", role: "researcher", password: "res-password-1234" });
@@ -111,5 +115,17 @@ describe("SDS as a release artifact", () => {
     expect((await publish("reg", "v4")).json.error).toMatchObject({ code: "sds_not_releasable" });
     expect((await publish("reg", "v9")).json.error.message).toBe("This version has no reviewed SDS.");
     expect((await publish("res", "v3")).status).toBe(403);
+  });
+
+  it("answers 502 with the storage host when ERP storage cannot be reached (ECO-03.011)", async () => {
+    unreachableStorage = true;
+    try {
+      const r = await publish("reg", "v5");
+      expect(r.status).toBe(502);
+      expect(r.json.error).toMatchObject({ code: "erp_refused", message: "ERP storage at 127.0.0.1:9 could not be reached for the SDS upload." });
+      expect(await new ErpArtifacts(pg!.pool, "co").forVersion("v5")).toEqual([]);
+    } finally {
+      unreachableStorage = false;
+    }
   });
 });

@@ -4156,5 +4156,24 @@
       "still_compliant": "Still compliant",
       "action_required": "Action required"
     }
+  },
+  "erpRelease": {
+    "title": "Release to the ERP",
+    "hint": "Sends a production-approved version to the ERP as a draft recipe. The ERP still needs its own production approval.",
+    "signIn": "Sign in to FormuLab Server (Settings) to release to the ERP.",
+    "none": "No version has a production approval yet.",
+    "offline": "Offline: showing the last known release states.",
+    "version": "Version {{number}}",
+    "approvedAt": "approved {{at}}",
+    "release": "Release to ERP",
+    "sending": "Releasing…",
+    "releaseId": "Release {{id}}",
+    "digest": "digest {{digest}}…",
+    "state": {
+      "pending": "Pending (will retry)",
+      "imported": "Imported by the ERP",
+      "refused": "Refused by the ERP",
+      "revoked": "Revoked"
+    }
   }
 }

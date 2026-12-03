@@ -4196,5 +4196,24 @@
       "still_compliant": "여전히 적합",
       "action_required": "조치 필요"
     }
+  },
+  "erpRelease": {
+    "title": "ERP로 릴리스",
+    "hint": "생산 승인된 버전을 초안 레시피로 ERP에 보냅니다. ERP 자체의 생산 승인은 별도로 필요합니다.",
+    "signIn": "ERP로 릴리스하려면 FormuLab Server에 로그인하세요(설정).",
+    "none": "아직 생산 승인된 버전이 없습니다.",
+    "offline": "오프라인: 마지막으로 알려진 릴리스 상태를 표시합니다.",
+    "version": "버전 {{number}}",
+    "approvedAt": "승인 {{at}}",
+    "release": "ERP로 릴리스",
+    "sending": "릴리스 중…",
+    "releaseId": "릴리스 {{id}}",
+    "digest": "다이제스트 {{digest}}…",
+    "state": {
+      "pending": "대기 중(재시도 예정)",
+      "imported": "ERP가 가져옴",
+      "refused": "ERP가 거부함",
+      "revoked": "철회됨"
+    }
   }
 }

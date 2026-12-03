@@ -4196,5 +4196,24 @@
       "still_compliant": "Sigue conforme",
       "action_required": "Requiere acción"
     }
+  },
+  "erpRelease": {
+    "title": "Liberar al ERP",
+    "hint": "Envía una versión aprobada para producción al ERP como receta borrador. El ERP sigue necesitando su propia aprobación de producción.",
+    "signIn": "Inicie sesión en FormuLab Server (Ajustes) para liberar al ERP.",
+    "none": "Ninguna versión tiene aprobación de producción todavía.",
+    "offline": "Sin conexión: se muestran los últimos estados conocidos.",
+    "version": "Versión {{number}}",
+    "approvedAt": "aprobada {{at}}",
+    "release": "Liberar al ERP",
+    "sending": "Liberando…",
+    "releaseId": "Liberación {{id}}",
+    "digest": "resumen {{digest}}…",
+    "state": {
+      "pending": "Pendiente (se reintentará)",
+      "imported": "Importada por el ERP",
+      "refused": "Rechazada por el ERP",
+      "revoked": "Revocada"
+    }
   }
 }

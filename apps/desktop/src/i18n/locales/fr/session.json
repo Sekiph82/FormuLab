@@ -4196,5 +4196,24 @@
       "still_compliant": "Toujours conforme",
       "action_required": "Action requise"
     }
+  },
+  "erpRelease": {
+    "title": "Publier vers l'ERP",
+    "hint": "Envoie une version approuvée pour la production à l'ERP comme recette brouillon. L'ERP doit encore donner sa propre approbation de production.",
+    "signIn": "Connectez-vous à FormuLab Server (Paramètres) pour publier vers l'ERP.",
+    "none": "Aucune version n'a encore d'approbation de production.",
+    "offline": "Hors ligne : derniers états connus.",
+    "version": "Version {{number}}",
+    "approvedAt": "approuvée le {{at}}",
+    "release": "Publier vers l'ERP",
+    "sending": "Publication…",
+    "releaseId": "Publication {{id}}",
+    "digest": "empreinte {{digest}}…",
+    "state": {
+      "pending": "En attente (nouvel essai)",
+      "imported": "Importée par l'ERP",
+      "refused": "Refusée par l'ERP",
+      "revoked": "Révoquée"
+    }
   }
 }

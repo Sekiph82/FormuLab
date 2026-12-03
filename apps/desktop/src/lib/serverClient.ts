@@ -109,3 +109,23 @@ export function serverClientQueueErpCommand(command: ErpCommandInput) {
   if (!check.ok) throw new Error(`The ERP command is not valid: ${check.issues.join("; ")}`);
   return call<ServerClientStatus>("server_client_queue_erp_command", { command });
 }
+
+export interface ErpRelease {
+  releaseId: string;
+  formulationId: string;
+  versionId: string;
+  supersedes: string | null;
+  supersededBy: string | null;
+  releaseSha256: string;
+  state: "pending" | "imported" | "refused" | "revoked";
+  events: Array<{ event: string; detail: unknown; actor: string; at: string }>;
+}
+
+/** ECO-03.011: publish a production-approved version with its approval to the server and release it to
+ *  the ERP. The server re-checks the signed-in person's production-approval authority. */
+export const serverClientReleaseFormula = (formulation: { id: string; code: string; name: string }, version: unknown, approval: unknown) =>
+  call<ErpRelease>("server_client_release_formula", { formulation, version, approval });
+
+/** ECO-03.011: the formulation's ERP releases on the server, or the offline copy. */
+export const serverClientReleases = (formulationId: string) =>
+  call<{ records: ErpRelease[]; source: "server" | "cache"; fetchedAt: number }>("server_client_releases", { formulationId });

@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ApprovalPanel } from "@/components/formula/ApprovalPanel";
+import { ErpReleaseCard } from "@/components/formula/ErpReleaseCard";
 import { useFormulationWorkspace } from "@/hooks/useFormulationWorkspace";
 import { useProjectParam } from "@/hooks/useProjectParam";
 import { ProjectPicker } from "@/components/workspace/ProjectContextBar";
@@ -65,6 +66,7 @@ export function ApprovalPage() {
         onNavigate={onNavigate}
         onAuditChanged={ws.refreshAuditLog}
       />
+      <ErpReleaseCard formulation={active} versions={ws.versions} />
     </div>
   );
 }

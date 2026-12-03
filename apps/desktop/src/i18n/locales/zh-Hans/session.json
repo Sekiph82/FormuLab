@@ -4196,5 +4196,24 @@
       "still_compliant": "仍然合规",
       "action_required": "需要处理"
     }
+  },
+  "erpRelease": {
+    "title": "发布到 ERP",
+    "hint": "将已获生产批准的版本作为草稿配方发送到 ERP。ERP 仍需自行进行生产批准。",
+    "signIn": "请登录 FormuLab Server（设置）以发布到 ERP。",
+    "none": "尚无已获生产批准的版本。",
+    "offline": "离线：显示最后已知的发布状态。",
+    "version": "版本 {{number}}",
+    "approvedAt": "批准于 {{at}}",
+    "release": "发布到 ERP",
+    "sending": "正在发布…",
+    "releaseId": "发布 {{id}}",
+    "digest": "摘要 {{digest}}…",
+    "state": {
+      "pending": "待处理（将重试）",
+      "imported": "ERP 已导入",
+      "refused": "ERP 已拒绝",
+      "revoked": "已撤销"
+    }
   }
 }

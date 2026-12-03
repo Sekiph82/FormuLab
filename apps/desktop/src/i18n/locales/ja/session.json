@@ -4196,5 +4196,24 @@
       "still_compliant": "引き続き適合",
       "action_required": "対応が必要"
     }
+  },
+  "erpRelease": {
+    "title": "ERP へリリース",
+    "hint": "生産承認済みのバージョンを下書きレシピとして ERP に送ります。ERP 側の生産承認は別途必要です。",
+    "signIn": "ERP へリリースするには FormuLab Server にサインインしてください（設定）。",
+    "none": "生産承認済みのバージョンはまだありません。",
+    "offline": "オフライン：最後に確認したリリース状態を表示しています。",
+    "version": "バージョン {{number}}",
+    "approvedAt": "承認 {{at}}",
+    "release": "ERP へリリース",
+    "sending": "リリース中…",
+    "releaseId": "リリース {{id}}",
+    "digest": "ダイジェスト {{digest}}…",
+    "state": {
+      "pending": "保留中（再試行します）",
+      "imported": "ERP が取り込み済み",
+      "refused": "ERP が拒否",
+      "revoked": "取り消し済み"
+    }
   }
 }

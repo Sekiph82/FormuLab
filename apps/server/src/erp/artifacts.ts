@@ -109,7 +109,9 @@ export class ErpArtifacts {
       const url = new URL(grant.upload_url ?? "");
       const loopback = url.hostname === "127.0.0.1" || url.hostname === "localhost";
       if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) throw new StoreError("erp_refused", "The ERP upload link is not https.");
-      const put = await fetch(url, { method: "PUT", headers: { "content-type": "application/pdf", "content-length": String(pdf.byteLength) }, body: pdf, redirect: "error", signal: AbortSignal.timeout(120_000) });
+      const put = await fetch(url, { method: "PUT", headers: { "content-type": "application/pdf", "content-length": String(pdf.byteLength) }, body: pdf, redirect: "error", signal: AbortSignal.timeout(120_000) }).catch(() => {
+        throw new StoreError("erp_refused", `ERP storage at ${url.host} could not be reached for the SDS upload.`);
+      });
       if (!put.ok) throw new StoreError("erp_refused", `ERP storage refused the SDS file (${put.status}).`);
       uploaded = true;
     }

@@ -72,7 +72,7 @@ beforeAll(async () => {
   await saveVersion(store, 3, [line(1, "MAT-SLES", "12"), line(2, "MAT-NACL", "1"), line(3, "MAT-WATER", "87")]);
   const client = new ErpClient({ baseUrl: erpBase, tokenUrl: `${erpBase}/token`, clientId: "fl", clientSecret: "s", scope: "formula_release.import", clientVersion: "formulab/0.1.0" });
   releases = new FormulaReleases(pg.pool, "co", client);
-  app = createApp({ auth, releases: (c) => new FormulaReleases(pg!.pool, c, client) });
+  app = createApp({ auth, pool: pg.pool, releases: (c) => new FormulaReleases(pg!.pool, c, client) });
   await new Promise<void>((r) => app.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
   for (const u of ["qm", "res"]) tokens[u] = ((await (await fetch(`${base}/v1/auth/login`, { method: "POST", body: JSON.stringify({ username: u, password: `${u}-password-1234` }) })).json()) as { token: string }).token;
@@ -152,5 +152,26 @@ describe("formula release packages", () => {
     expect((await call("qm", "POST", `/v1/erp/releases/${id}/erp-decision`, { outcome: "maybe" })).status).toBe(400);
     // Laboratory people (who can create laboratory records) may record pilot results too.
     expect((await call("res", "POST", `/v1/erp/releases/${id}/pilot-feedback`, { outcome: "passed" })).status).toBe(200);
+  });
+
+  it("publishes a desktop-approved version with the server approver of record, then releases it (ECO-03.011)", async () => {
+    if (!pg) throw new Error("PostgreSQL binaries not found (set FORMULAB_PG_BIN).");
+    const version = { schemaVersion: "1.0", id: "ver-pub", formulationId: "form-pub", versionNumber: 1, basisBatchKg: "1000", lines: [line(1, "MAT-SLES", "14"), line(2, "MAT-WATER", "86")], createdAt: "2026-12-03T00:00:00Z" } as Record<string, any>;
+    version.contentHash = await computeVersionContentHash(version as never);
+    const approval = { schemaVersion: "1.0", id: "appr-pub", formulationId: "form-pub", versionId: "ver-pub", status: "production_approved", decision: "approved", approvedBy: "Local QM", approvedByRole: "quality_manager", approvedAt: "2026-12-03T09:00:00Z", justification: "Pilot passed (synthetic)." };
+    const body = { formulation: { id: "form-pub", code: "FL-DISH-01", name: "POVU Dish Liquid (synthetic)" }, version, approval };
+    expect((await call("res", "POST", "/v1/formulations/publish", body)).status).toBe(403);
+    expect((await call("qm", "POST", "/v1/formulations/publish", { ...body, approval: { ...approval, status: "pilot_approved" } })).status).toBe(409);
+    const first = await call("qm", "POST", "/v1/formulations/publish", body);
+    expect(first.status).toBe(200);
+    expect(first.json.published).toBe(true);
+    expect(first.json.approval).toMatchObject({ approvedBy: approverId, approvedByRole: "quality_manager", localApproval: { approvedBy: "Local QM" }, versionContentHash: { digest: version.contentHash.digest } });
+    expect((await call("qm", "POST", "/v1/formulations/publish", body)).json.published).toBe(false);
+    const changed = { ...version, lines: [line(1, "MAT-SLES", "15"), line(2, "MAT-WATER", "85")] };
+    changed.contentHash = await computeVersionContentHash(changed as never);
+    expect((await call("qm", "POST", "/v1/formulations/publish", { ...body, version: changed })).status).toBe(409);
+    const r = await call("qm", "POST", "/v1/erp/releases", { versionId: "ver-pub" });
+    expect(r.status).toBe(201);
+    expect(r.json.release.approval.approver.user_id).toBe(SUBJECT);
   });
 });

@@ -301,6 +301,17 @@ grant `production_approved` (`APPROVAL_AUTHORITY`); built by the shared `buildFo
 - Revocation is recorded in FormuLab with a reason. Contract v1 has no revocation message: the ERP learns
   of it from a superseding release or from its own staff (ERP lead, handoff status item 11).
 - The ERP imports a release as a DRAFT recipe and requires its own independent production approval.
+- How a version gets to the server (added in ECO-03.011, found missing by the rehearsal):
+  `POST /v1/formulations/publish {formulation:{id,code,name}, version, approval}`, by a production approver.
+  The version is write-once and its digest must verify. Publishing it again is a no-op, and a different
+  version under the same id gets 409. The approval must grant `production_approved` for that version. The
+  server records the signed-in person (and so their IdP subject) as approver of record and keeps the
+  desktop's approval as `localApproval`.
+- Desktop: the Approval workspace has a "Release to the ERP" panel. It lists versions whose latest local
+  decision grants production approval, publishes them, releases them, and shows each release's state and
+  events (`server_client_release_formula`, `server_client_releases`).
+- If ERP storage cannot be reached for an SDS upload, the server answers 502 `erp_refused` and names the
+  storage host.
 
 ## 4h. Pilot feedback and packaging changes (ECO-03.008)
 

@@ -110,6 +110,8 @@ pub fn run() {
             server_client::server_client_queue_record,
             server_client::server_client_queue_erp_command,
             server_client::server_client_read_erp,
+            server_client::server_client_release_formula,
+            server_client::server_client_releases,
             server_client::server_client_migrate,
             server_client::server_client_migration_rollback,
             server_client::server_client_flush,
