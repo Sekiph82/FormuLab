@@ -385,6 +385,9 @@ pub struct ServerUser {
     pub username: String,
     pub display_name: String,
     pub role: String,
+    /// Company IdP subject when the server account is linked (ECO-03.002).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idp_subject: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -460,10 +463,192 @@ fn status_of(conn: &Connection, app: &AppHandle) -> Result<ClientStatus, String>
 }
 
 fn forget_token(conn: &Connection) -> Result<(), String> {
-    if let Some(r) = get_cfg(conn, "token_ref")? {
-        let _ = crate::credential_store::delete_internal_secret(&r);
+    for k in ["token_ref", "refresh_ref"] {
+        if let Some(r) = get_cfg(conn, k)? {
+            let _ = crate::credential_store::delete_internal_secret(&r);
+        }
+        set_cfg(conn, k, None)?;
     }
-    set_cfg(conn, "token_ref", None)
+    Ok(())
+}
+
+/// Store a new server session for `user`; the cache belongs to the previous server/company/user and is
+/// dropped when that changes.
+fn adopt_session(conn: &Connection, url: &str, user: &ServerUser, bearer: &str, refresh: Option<&str>) -> Result<(), String> {
+    let previous = current_user(conn)?.map(|u| owner_of(url, &u));
+    if previous.as_deref() != Some(owner_of(url, user).as_str()) {
+        conn.execute("DELETE FROM cache", []).map_err(|e| e.to_string())?;
+    }
+    forget_token(conn)?;
+    set_cfg(conn, "token_ref", Some(&crate::credential_store::store_internal_secret(bearer)?))?;
+    if let Some(r) = refresh {
+        set_cfg(conn, "refresh_ref", Some(&crate::credential_store::store_internal_secret(r)?))?;
+    }
+    set_cfg(conn, "user", Some(&serde_json::to_string(user).map_err(|e| e.to_string())?))
+}
+
+/// Company sign-in: replace an expired access token using the refresh token. False when not possible.
+fn try_refresh(conn: &Connection) -> Result<bool, String> {
+    let (Some(r), Some(endpoint), Some(client_id)) = (get_cfg(conn, "refresh_ref")?, get_cfg(conn, "idp_token_endpoint")?, get_cfg(conn, "idp_client_id")?) else {
+        return Ok(false);
+    };
+    let refresh = crate::credential_store::read_internal_secret(&r)?;
+    let Ok(tokens) = token_request(&endpoint, &[("grant_type", "refresh_token"), ("refresh_token", refresh.as_str()), ("client_id", client_id.as_str())]) else {
+        return Ok(false);
+    };
+    for k in ["token_ref", "refresh_ref"] {
+        if let Some(old) = get_cfg(conn, k)? {
+            let _ = crate::credential_store::delete_internal_secret(&old);
+        }
+    }
+    set_cfg(conn, "token_ref", Some(&crate::credential_store::store_internal_secret(&tokens.access_token)?))?;
+    let next_refresh = tokens.refresh_token.as_deref().unwrap_or(refresh.as_str()).to_string();
+    set_cfg(conn, "refresh_ref", Some(&crate::credential_store::store_internal_secret(&next_refresh)?))?;
+    Ok(true)
+}
+
+// ------------------------------------------------- company sign-in (PKCE) ---
+
+/// ECO-03.002: what the server publishes for company sign-in (`GET /v1/auth/oidc`).
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct OidcInfo {
+    pub client_id: String,
+    pub audience: String,
+    pub scopes: String,
+    pub authorization_endpoint: String,
+    pub token_endpoint: String,
+}
+
+#[derive(Deserialize, Debug)]
+pub(crate) struct IdpTokens {
+    pub access_token: String,
+    pub refresh_token: Option<String>,
+    pub id_token: Option<String>,
+}
+
+pub(crate) fn b64url(bytes: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::with_capacity(bytes.len() * 4 / 3 + 2);
+    for chunk in bytes.chunks(3) {
+        let n = chunk.iter().enumerate().fold(0u32, |acc, (i, b)| acc | (*b as u32) << (16 - 8 * i));
+        for i in 0..=chunk.len() {
+            out.push(A[((n >> (18 - 6 * i)) & 63) as usize] as char);
+        }
+    }
+    out
+}
+
+fn b64url_decode(s: &str) -> Option<Vec<u8>> {
+    let val = |c: u8| match c {
+        b'A'..=b'Z' => Some(c - b'A'),
+        b'a'..=b'z' => Some(c - b'a' + 26),
+        b'0'..=b'9' => Some(c - b'0' + 52),
+        b'-' => Some(62),
+        b'_' => Some(63),
+        _ => None,
+    };
+    let mut out = Vec::new();
+    for chunk in s.as_bytes().chunks(4) {
+        let mut n = 0u32;
+        for (i, c) in chunk.iter().enumerate() {
+            n |= (val(*c)? as u32) << (18 - 6 * i);
+        }
+        for i in 0..chunk.len().saturating_sub(1) {
+            out.push((n >> (16 - 8 * i)) as u8);
+        }
+    }
+    Some(out)
+}
+
+/// RFC 7636: a random verifier and its S256 challenge.
+pub(crate) fn pkce_pair() -> Result<(String, String), String> {
+    use sha2::Digest;
+    let mut buf = [0u8; 32];
+    getrandom::fill(&mut buf).map_err(|_| "no secure random source".to_string())?;
+    let verifier = b64url(&buf);
+    let challenge = b64url(&sha2::Sha256::digest(verifier.as_bytes()));
+    Ok((verifier, challenge))
+}
+
+fn token_request(endpoint: &str, form: &[(&str, &str)]) -> Result<IdpTokens, String> {
+    // application/x-www-form-urlencoded, encoded by the URL parser (reqwest's form feature is not enabled).
+    let encoded = reqwest::Url::parse_with_params("http://form.invalid/", form).map_err(|e| e.to_string())?.query().unwrap_or_default().to_string();
+    let res = http(HTTP_TIMEOUT)?.post(endpoint).header("content-type", "application/x-www-form-urlencoded").body(encoded).send().map_err(|_| "The company sign-in service could not be reached.".to_string())?;
+    let status = res.status();
+    let body: Value = res.bytes().ok().and_then(|b| serde_json::from_slice(&b).ok()).ok_or(()).map_err(|_| "The company sign-in service answer was not understood.".to_string())?;
+    if !status.is_success() {
+        return Err(format!("The company sign-in service refused: {}", body["error"].as_str().unwrap_or("unknown error")));
+    }
+    serde_json::from_value(body).map_err(|_| "The company sign-in service answer was not understood.".to_string())
+}
+
+/// Authorization code + PKCE with a loopback redirect (RFC 8252): `open` shows the IdP page in the
+/// system browser; the IdP sends the browser back to 127.0.0.1 with the code.
+pub(crate) fn pkce_sign_in(info: &OidcInfo, open: &dyn Fn(&str) -> Result<(), String>, timeout: Duration) -> Result<IdpTokens, String> {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    let redirect = format!("http://127.0.0.1:{}/callback", listener.local_addr().map_err(|e| e.to_string())?.port());
+    let (verifier, challenge) = pkce_pair()?;
+    let (state, nonce) = (random_hex(16)?, random_hex(16)?);
+    let mut url = reqwest::Url::parse(&info.authorization_endpoint).map_err(|_| "The company sign-in address is not valid.".to_string())?;
+    url.query_pairs_mut()
+        .append_pair("response_type", "code")
+        .append_pair("client_id", &info.client_id)
+        .append_pair("redirect_uri", &redirect)
+        .append_pair("scope", &info.scopes)
+        .append_pair("audience", &info.audience)
+        .append_pair("state", &state)
+        .append_pair("nonce", &nonce)
+        .append_pair("code_challenge", &challenge)
+        .append_pair("code_challenge_method", "S256");
+    open(url.as_str())?;
+    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    let deadline = std::time::Instant::now() + timeout;
+    let code = loop {
+        if std::time::Instant::now() > deadline {
+            return Err("Company sign-in timed out.".into());
+        }
+        let Ok((mut stream, _)) = listener.accept() else {
+            std::thread::sleep(Duration::from_millis(50));
+            continue;
+        };
+        let _ = stream.set_nonblocking(false);
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+        let mut buf = vec![0u8; 8192];
+        let n = stream.read(&mut buf).unwrap_or(0);
+        let head = String::from_utf8_lossy(&buf[..n]).to_string();
+        let target = head.split_whitespace().nth(1).unwrap_or("/").to_string();
+        let Ok(got) = reqwest::Url::parse(&format!("http://127.0.0.1{target}")) else { continue };
+        if got.path() != "/callback" {
+            let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+            continue;
+        }
+        let q: std::collections::HashMap<String, String> = got.query_pairs().into_owned().collect();
+        let (ok, message) = match (q.get("state"), q.get("code"), q.get("error")) {
+            (Some(s), Some(c), None) if *s == state => (Some(c.clone()), "Signed in to FormuLab. You can close this window."),
+            (_, _, Some(_)) => (None, "Company sign-in was not completed. You can close this window."),
+            _ => (None, "This sign-in answer does not belong to FormuLab's request."),
+        };
+        let page = format!("<!doctype html><meta charset=utf-8><title>FormuLab</title><p>{message}</p>");
+        let _ = write!(stream, "HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{page}", page.len());
+        break ok.ok_or_else(|| q.get("error").map(|e| format!("Company sign-in was refused: {e}")).unwrap_or_else(|| "Company sign-in answer did not match the request.".into()))?;
+    };
+    let tokens = token_request(&info.token_endpoint, &[
+        ("grant_type", "authorization_code"),
+        ("code", code.as_str()),
+        ("redirect_uri", redirect.as_str()),
+        ("client_id", info.client_id.as_str()),
+        ("code_verifier", verifier.as_str()),
+    ])?;
+    // The ID token, when given, must answer this request (nonce), so a replayed token cannot be injected.
+    if let Some(id) = &tokens.id_token {
+        let claims: Value = id.split('.').nth(1).and_then(b64url_decode).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
+        if claims["nonce"].as_str().is_some_and(|n| n != nonce) {
+            return Err("The company sign-in answer did not match this request.".into());
+        }
+    }
+    Ok(tokens)
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
@@ -494,6 +679,39 @@ pub async fn server_client_configure(app: AppHandle, token: String, server_url: 
     .await
 }
 
+/// ECO-03.002: sign in with the company account (identity provider, authorization code + PKCE in the
+/// system browser). The person's FormuLab account on the server must be linked to their IdP subject.
+#[tauri::command]
+pub async fn server_client_sign_in_company(app: AppHandle, token: String) -> Result<ClientStatus, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    blocking(move || {
+        let conn = db(&app)?;
+        let url = get_cfg(&conn, "server_url")?.ok_or("Set the server address first.")?;
+        let device = device_id(&conn)?;
+        let version = client_version(&app);
+        let anon = Session { base_url: &url, token: None, device_id: &device, client_version: &version };
+        let info: OidcInfo = match send(&anon, reqwest::Method::GET, "/v1/auth/oidc", None, None) {
+            Outcome::Accepted(v) => serde_json::from_value(v).map_err(|_| "The server's company sign-in settings were not understood.")?,
+            Outcome::Retry(why) => return Err(format!("The server could not be reached: {why}.")),
+            _ => return Err("This server has no company sign-in configured.".into()),
+        };
+        let tokens = pkce_sign_in(&info, &|u| opener::open(u).map_err(|_| "The browser could not be opened.".to_string()), Duration::from_secs(300))?;
+        let signed = Session { base_url: &url, token: Some(&tokens.access_token), device_id: &device, client_version: &version };
+        let user: ServerUser = match send(&signed, reqwest::Method::GET, "/v1/me", None, None) {
+            Outcome::Accepted(v) => serde_json::from_value(v).map_err(|_| "The server answer was not understood.")?,
+            Outcome::SignInRequired => return Err("Your company account is not linked to a FormuLab account on this server. Ask an administrator to link it.".into()),
+            Outcome::Retry(why) => return Err(format!("The server could not be reached: {why}.")),
+            Outcome::Rejected(why) => return Err(why),
+            Outcome::Conflict(_) => return Err("The server reported an unexpected edit conflict.".into()),
+        };
+        adopt_session(&conn, &url, &user, &tokens.access_token, tokens.refresh_token.as_deref())?;
+        set_cfg(&conn, "idp_token_endpoint", Some(&info.token_endpoint))?;
+        set_cfg(&conn, "idp_client_id", Some(&info.client_id))?;
+        status_of(&conn, &app)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn server_client_sign_in(app: AppHandle, token: String, username: String, password: String) -> Result<ClientStatus, String> {
     crate::authz::current_actor_app(&app, &token)?;
@@ -509,14 +727,7 @@ pub async fn server_client_sign_in(app: AppHandle, token: String, username: Stri
             Outcome::Accepted(v) => {
                 let user: ServerUser = serde_json::from_value(v["user"].clone()).map_err(|_| "The server answer was not understood.")?;
                 let bearer = v["token"].as_str().ok_or("The server answer was not understood.")?;
-                let previous = current_user(&conn)?.map(|u| owner_of(&url, &u));
-                if previous.as_deref() != Some(owner_of(&url, &user).as_str()) {
-                    conn.execute("DELETE FROM cache", []).map_err(|e| e.to_string())?;
-                }
-                forget_token(&conn)?;
-                let r = crate::credential_store::store_internal_secret(bearer)?;
-                set_cfg(&conn, "token_ref", Some(&r))?;
-                set_cfg(&conn, "user", Some(&serde_json::to_string(&user).map_err(|e| e.to_string())?))?;
+                adopt_session(&conn, &url, &user, bearer, None)?;
                 status_of(&conn, &app)
             }
             Outcome::SignInRequired => Err("Invalid username or password.".into()),
@@ -648,7 +859,12 @@ fn flush_now(conn: &Connection, app: &AppHandle, ignore_backoff: bool) -> Result
     let device = device_id(conn)?;
     let version = client_version(app);
     let s = Session { base_url: &url, token: Some(&t), device_id: &device, client_version: &version };
-    let report = flush(conn, &s, &owner_of(&url, &user), now_secs(), ignore_backoff)?;
+    let mut report = flush(conn, &s, &owner_of(&url, &user), now_secs(), ignore_backoff)?;
+    if report.sign_in_required && try_refresh(conn)? {
+        let t = bearer_token(conn)?.ok_or("Sign in to the server first.")?;
+        let s = Session { base_url: &url, token: Some(&t), device_id: &device, client_version: &version };
+        report = flush(conn, &s, &owner_of(&url, &user), now_secs(), ignore_backoff)?;
+    }
     if report.sign_in_required {
         forget_token(conn)?;
     }
@@ -688,13 +904,18 @@ fn read_command(app: &AppHandle, path: &str, cache_name: &str) -> Result<Collect
     let device = device_id(&conn)?;
     let version = client_version(app);
     let s = Session { base_url: &url, token: Some(&t), device_id: &device, client_version: &version };
-    match read_through(&conn, &s, &key, path, cache_name, now_secs())? {
-        Some(read) => Ok(read),
-        None => {
-            forget_token(&conn)?;
-            Err("The server sign-in has expired. Sign in again.".into())
+    if let Some(read) = read_through(&conn, &s, &key, path, cache_name, now_secs())? {
+        return Ok(read);
+    }
+    if try_refresh(&conn)? {
+        let t = bearer_token(&conn)?.ok_or("Sign in to the server first.")?;
+        let s = Session { base_url: &url, token: Some(&t), device_id: &device, client_version: &version };
+        if let Some(read) = read_through(&conn, &s, &key, path, cache_name, now_secs())? {
+            return Ok(read);
         }
     }
+    forget_token(&conn)?;
+    Err("The server sign-in has expired. Sign in again.".into())
 }
 
 fn plain_name(s: &str) -> bool {
@@ -908,6 +1129,88 @@ mod tests {
         assert!(read_through(&conn, &offline, &key, "/v1/erp/supplier", "erp:supplier", 99).unwrap_err().contains("nothing cached"));
         let (url, _) = mock(vec![(401, "")]);
         assert!(read_through(&conn, &session(&url), &key, "/v1/erp/material", "erp:material", 99).unwrap().is_none());
+    }
+
+    /// Joint check of company sign-in against a running server configured with an IdP
+    /// (`FORMULAB_JOINT_URL`); the IdP's authorize step must answer without a person (a mock IdP does).
+    #[test]
+    #[ignore]
+    fn joint_company_sign_in() {
+        let url = std::env::var("FORMULAB_JOINT_URL").expect("FORMULAB_JOINT_URL");
+        let anon = Session { base_url: &url, token: None, device_id: "dev_joint", client_version: "formulab/joint" };
+        let Outcome::Accepted(v) = send(&anon, reqwest::Method::GET, "/v1/auth/oidc", None, None) else { panic!("oidc info") };
+        let info: OidcInfo = serde_json::from_value(v).unwrap();
+        // The "browser" follows the IdP's redirect to FormuLab's loopback address.
+        let browser = |u: &str| {
+            let u = u.to_string();
+            std::thread::spawn(move || {
+                let _ = reqwest::blocking::get(u);
+            });
+            Ok(())
+        };
+        let tokens = pkce_sign_in(&info, &browser, Duration::from_secs(30)).unwrap();
+        let me = |t: &str| send(&Session { base_url: &url, token: Some(t), device_id: "dev_joint", client_version: "formulab/joint" }, reqwest::Method::GET, "/v1/me", None, None);
+        let Outcome::Accepted(user) = me(&tokens.access_token) else { panic!("me") };
+        println!("JOINT signed in as {} ({}) subject {}", user["username"], user["role"], user["idpSubject"]);
+        let refreshed = token_request(&info.token_endpoint, &[("grant_type", "refresh_token"), ("refresh_token", tokens.refresh_token.as_deref().unwrap()), ("client_id", &info.client_id)]).unwrap();
+        assert!(matches!(me(&refreshed.access_token), Outcome::Accepted(_)));
+        assert_eq!(me("not-a-token"), Outcome::SignInRequired);
+    }
+
+    #[test]
+    fn base64url_and_pkce_follow_rfc_7636() {
+        // RFC 7636 appendix B.
+        use sha2::Digest;
+        let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+        assert_eq!(b64url(&sha2::Sha256::digest(verifier.as_bytes())), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+        assert_eq!(b64url_decode(&b64url(b"any carnal pleas")).unwrap(), b"any carnal pleas");
+        let (v, c) = pkce_pair().unwrap();
+        assert!(v.len() >= 43 && c.len() == 43);
+    }
+
+    #[test]
+    fn company_sign_in_takes_the_code_from_the_loopback_redirect_and_proves_the_verifier() {
+        use sha2::Digest;
+        let (token_url, seen) = mock(vec![(200, r#"{"access_token":"at-1","refresh_token":"rt-1","token_type":"Bearer"}"#)]);
+        let info = OidcInfo { client_id: "formulab-desktop".into(), audience: "formulab-server".into(), scopes: "openid offline_access".into(), authorization_endpoint: "https://idp.example/authorize".into(), token_endpoint: format!("{token_url}/token") };
+        let captured = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+        let keep = captured.clone();
+        // The "browser": the IdP sends it back to FormuLab's loopback address with a code and the state.
+        let browser = move |u: &str| {
+            *keep.lock().unwrap() = u.to_string();
+            let url = reqwest::Url::parse(u).unwrap();
+            let q: std::collections::HashMap<String, String> = url.query_pairs().into_owned().collect();
+            let back = format!("{}?code=the-code&state={}", q["redirect_uri"], q["state"]);
+            std::thread::spawn(move || {
+                let _ = reqwest::blocking::get(format!("{}/favicon.ico", back.split("/callback").next().unwrap()));
+                let _ = reqwest::blocking::get(back);
+            });
+            Ok(())
+        };
+        let tokens = pkce_sign_in(&info, &browser, Duration::from_secs(20)).unwrap();
+        assert_eq!((tokens.access_token.as_str(), tokens.refresh_token.as_deref()), ("at-1", Some("rt-1")));
+        let auth = reqwest::Url::parse(&captured.lock().unwrap()).unwrap();
+        let q: std::collections::HashMap<String, String> = auth.query_pairs().into_owned().collect();
+        assert_eq!((q["response_type"].as_str(), q["code_challenge_method"].as_str(), q["client_id"].as_str()), ("code", "S256", "formulab-desktop"));
+        assert!(q["redirect_uri"].starts_with("http://127.0.0.1:"));
+        let form = seen.lock().unwrap()[0].clone();
+        let verifier = form.split('&').find_map(|kv| kv.strip_prefix("code_verifier=")).unwrap().split_whitespace().next().unwrap().to_string();
+        assert_eq!(b64url(&sha2::Sha256::digest(verifier.as_bytes())), q["code_challenge"]);
+        assert!(form.contains("grant_type=authorization_code") && form.contains("code=the-code"));
+    }
+
+    #[test]
+    fn company_sign_in_refuses_an_answer_for_another_request() {
+        let info = OidcInfo { client_id: "c".into(), audience: "a".into(), scopes: "openid".into(), authorization_endpoint: "https://idp.example/authorize".into(), token_endpoint: "http://127.0.0.1:9/token".into() };
+        let browser = |u: &str| {
+            let url = reqwest::Url::parse(u).unwrap();
+            let redirect = url.query_pairs().find(|(k, _)| k == "redirect_uri").unwrap().1.to_string();
+            std::thread::spawn(move || {
+                let _ = reqwest::blocking::get(format!("{redirect}?code=stolen&state=not-ours"));
+            });
+            Ok(())
+        };
+        assert!(pkce_sign_in(&info, &browser, Duration::from_secs(20)).unwrap_err().contains("did not match"));
     }
 
     #[test]

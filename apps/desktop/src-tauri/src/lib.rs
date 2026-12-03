@@ -102,6 +102,7 @@ pub fn run() {
             server_client::server_client_status,
             server_client::server_client_configure,
             server_client::server_client_sign_in,
+            server_client::server_client_sign_in_company,
             server_client::server_client_sign_out,
             server_client::server_client_submit_job,
             server_client::server_client_queue_record,

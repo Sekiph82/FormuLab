@@ -86,14 +86,25 @@ migration in its own transaction, recorded with its SHA-256; a changed applied m
 
 ## 4. Identity and access (ECO-02.004, ECO-03.002)
 
-- The target is the company identity provider: desktops use authorization code + PKCE with audience
-  `povu-erp-api`; the server uses client credentials for its own ERP calls; approvers are IdP subject
-  UUIDs. This depends on ERP gate E3 (M57.S03.T003, not started).
-- Until E3 exists, the server accepts tokens it issues to its own local accounts (the same argon2
-  verification the desktop's `identity.db` uses). These tokens are never accepted by the ERP, and formula
-  releases to the ERP stay disabled until approvers map to IdP subjects.
-- Every request is checked against the same role matrix as the desktop; every data access is written to
-  an access log.
+- Company identity provider (ECO-03.002, `apps/server/src/auth/oidc.ts`): with `FORMULAB_IDP_ISSUER`
+  (plus `FORMULAB_IDP_AUDIENCE`, default `formulab-server`; `FORMULAB_IDP_DESKTOP_CLIENT_ID`, default
+  `formulab-desktop`; `FORMULAB_IDP_SCOPES`) the server accepts the IdP's access tokens: signature checked
+  against the IdP's published keys (RS256 or ES256, keys re-fetched on rotation), issuer, audience,
+  expiry and not-before checked, then the subject is mapped to the FormuLab account linked to it
+  (`server.mjs link-idp --username U --subject S`). Unlinked or deactivated subjects get 401. `GET
+  /v1/auth/oidc` (public) tells desktops the client id, scopes and IdP endpoints.
+- Desktop (`server_client_sign_in_company`, Settings → FormuLab Server → "Sign in with your company
+  account"): authorization code + PKCE (S256) in the system browser with a loopback redirect on
+  127.0.0.1 (RFC 8252); `state` and the ID token's `nonce` must match the request. Access and refresh
+  tokens are kept in the OS credential store; an expired access token is renewed with the refresh token
+  once before the person is asked to sign in again.
+- Service account: the server's own ERP calls use client credentials at the same IdP (ECO-03.003).
+- The approver identity on a formula release (ECO-03.007) is the IdP subject of the linked account.
+- A mock IdP (`apps/server/src/auth/mockIdp.ts`, development and tests only, never started by the
+  server) issues the same kind of tokens. Verified end to end: the desktop's Rust PKCE flow against the
+  mock IdP and FormuLab Server, with refresh. Acceptance against the company's real IdP waits on the
+  owner providing it (the ERP side of gate E3 is done).
+- FormuLab password accounts keep working alongside (bootstrap, sites without an IdP).
 
 Implemented in ECO-02.004 (`apps/server/src/auth/`, migration `002_auth.sql`):
 

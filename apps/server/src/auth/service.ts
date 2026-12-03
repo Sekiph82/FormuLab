@@ -5,6 +5,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { hashPassword, verifyPassword } from "./passwords";
+import type { OidcVerifier } from "./oidc";
 
 export const LOCKOUT_THRESHOLD = 5;
 export const LOCKOUT_MINUTES = 15;
@@ -17,6 +18,8 @@ export interface ServerUser {
   username: string;
   displayName: string;
   role: string;
+  /** Company IdP subject when the account is linked (ECO-03.002). */
+  idpSubject?: string;
 }
 
 export class AuthError extends Error {}
@@ -28,10 +31,19 @@ const toUser = (r: Record<string, unknown>): ServerUser => ({
   username: r.username as string,
   displayName: r.display_name as string,
   role: r.role as string,
+  ...(r.idp_subject ? { idpSubject: r.idp_subject as string } : {}),
 });
 
 export class AuthService {
-  constructor(private readonly pool: Pool) {}
+  constructor(private readonly pool: Pool, readonly oidc?: OidcVerifier) {}
+
+  /** Link an account to the person's company IdP subject (administrator action). */
+  async linkIdpSubject(username: string, subject: string): Promise<ServerUser> {
+    if (!subject.trim()) throw new Error("an IdP subject is required");
+    const r = await this.pool.query("UPDATE users SET idp_subject=$2 WHERE username=$1 RETURNING *", [username.trim().toLowerCase(), subject.trim()]);
+    if (!r.rowCount) throw new Error(`no account ${username}`);
+    return toUser(r.rows[0]);
+  }
 
   async createUser(input: { companyId: string; username: string; displayName: string; role: string; password?: string; passwordHash?: string }): Promise<ServerUser> {
     if (!input.password && !input.passwordHash) throw new Error("a password or an existing hash is required");
@@ -70,7 +82,15 @@ export class AuthService {
   }
 
   async authenticate(token: string | undefined): Promise<ServerUser | undefined> {
-    if (!token || token.length > 200) return undefined;
+    if (!token) return undefined;
+    // A company IdP access token (JWT) when the server is configured for one.
+    if (this.oidc && token.split(".").length === 3 && token.length <= 8192) {
+      const verified = await this.oidc.verify(token).catch(() => undefined);
+      if (!verified) return undefined;
+      const u = await this.pool.query("SELECT * FROM users WHERE idp_subject=$1 AND active", [verified.sub]);
+      return u.rowCount === 1 ? toUser(u.rows[0]) : undefined;
+    }
+    if (token.length > 200) return undefined;
     const r = await this.pool.query(
       `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.token_sha256=$1 AND s.revoked_at IS NULL AND s.expires_at > now() AND u.active`,

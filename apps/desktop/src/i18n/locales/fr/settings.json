@@ -493,6 +493,8 @@
     "signInAgain": "La session serveur a expiré. Reconnectez-vous pour envoyer les éléments en file.",
     "username": "Nom d'utilisateur du serveur",
     "password": "Mot de passe du serveur",
+    "signInCompany": "Se connecter avec le compte de l'entreprise",
+    "orServerAccount": "Ou avec un compte du serveur FormuLab :",
     "signIn": "Se connecter au serveur",
     "outbox": "En file pour le serveur : {{pending}} en attente",
     "sendNow": "Envoyer maintenant",

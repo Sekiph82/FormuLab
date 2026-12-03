@@ -8,6 +8,7 @@ import {
   serverClientMigrationRollback,
   serverClientReadErp,
   serverClientSignIn,
+  serverClientSignInCompany,
   serverClientSignOut,
   serverClientStatus,
   type FlushReport,
@@ -104,6 +105,10 @@ export function ServerConnectionCard() {
             });
           }}>
             {status.user && <p className="text-warning">{t("serverClient.signInAgain")}</p>}
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(async () => setStatus(await serverClientSignInCompany()))}>
+              {t("serverClient.signInCompany")}
+            </button>
+            <p className="text-[11px] text-muted">{t("serverClient.orServerAccount")}</p>
             <input className={inputClass} autoComplete="username" placeholder={t("serverClient.username")} value={username} onChange={(e) => setUsername(e.target.value)} />
             <input className={inputClass} type="password" autoComplete="current-password" placeholder={t("serverClient.password")} value={password} onChange={(e) => setPassword(e.target.value)} />
             <button type="submit" className={buttonClass} disabled={busy || !username || !password}>{t("serverClient.signIn")}</button>

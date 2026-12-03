@@ -11,6 +11,7 @@ const bridge = {
   migrate: vi.fn(),
   rollback: vi.fn(),
   erp: vi.fn(),
+  company: vi.fn(),
 };
 
 vi.mock("@/lib/tauri", () => ({ isTauri: true }));
@@ -23,6 +24,7 @@ vi.mock("@/lib/serverClient", () => ({
   serverClientMigrate: (dryRun: boolean) => bridge.migrate(dryRun),
   serverClientMigrationRollback: (id: string) => bridge.rollback(id),
   serverClientReadErp: (entity: string) => bridge.erp(entity),
+  serverClientSignInCompany: () => bridge.company(),
 }));
 
 import { ServerConnectionCard } from "./ServerConnectionCard";
@@ -110,5 +112,14 @@ describe("ServerConnectionCard (ECO-02.006)", () => {
     expect(bridge.erp).toHaveBeenCalledWith("status");
     expect(screen.getByText(/Last ERP synchronization error: change feed: ERP answered 503/)).toBeInTheDocument();
     expect(screen.getByText(/Offline copy from/)).toBeInTheDocument();
+  });
+
+  it("offers company sign-in and shows its refusal (ECO-03.002)", async () => {
+    bridge.status.mockResolvedValue({ ...base, serverUrl: "https://fl.example.com" });
+    bridge.company.mockRejectedValue(new Error("Your company account is not linked to a FormuLab account on this server. Ask an administrator to link it."));
+    render(<ServerConnectionCard />);
+    await userEvent.click(await screen.findByRole("button", { name: "Sign in with your company account" }));
+    expect(bridge.company).toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/not linked to a FormuLab account/);
   });
 });

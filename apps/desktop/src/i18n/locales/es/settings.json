@@ -493,6 +493,8 @@
     "signInAgain": "La sesión del servidor ha terminado. Inicie sesión de nuevo para enviar lo que está en cola.",
     "username": "Usuario del servidor",
     "password": "Contraseña del servidor",
+    "signInCompany": "Iniciar sesión con la cuenta de la empresa",
+    "orServerAccount": "O con una cuenta del servidor FormuLab:",
     "signIn": "Iniciar sesión en el servidor",
     "outbox": "En cola para el servidor: {{pending}} en espera",
     "sendNow": "Enviar ahora",

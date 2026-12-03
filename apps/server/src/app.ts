@@ -116,6 +116,11 @@ export function createApp(config: ServerConfig = {}): Server {
       if (!url.pathname.startsWith("/v1/")) return deny(404, "not_found", "No such route.");
 
       if (config.auth) {
+        if (url.pathname === "/v1/auth/oidc" && req.method === "GET") {
+          // Public: what a desktop needs to sign in with the company identity provider (ECO-03.002).
+          if (!config.auth.oidc) return deny(404, "not_configured", "This server has no company sign-in configured.");
+          return send(200, await config.auth.oidc.publicInfo());
+        }
         if (url.pathname === "/v1/auth/login" && req.method === "POST") {
           const body = (await readJson(req)) as { username?: unknown; password?: unknown };
           try {

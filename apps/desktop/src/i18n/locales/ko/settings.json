@@ -493,6 +493,8 @@
     "signInAgain": "서버 로그인이 만료되었습니다. 대기 중인 항목을 보내려면 다시 로그인하세요.",
     "username": "서버 사용자 이름",
     "password": "서버 비밀번호",
+    "signInCompany": "회사 계정으로 로그인",
+    "orServerAccount": "또는 FormuLab 서버 계정으로:",
     "signIn": "서버에 로그인",
     "outbox": "서버 대기열: {{pending}}개 대기 중",
     "sendNow": "지금 보내기",

@@ -493,6 +493,8 @@
     "signInAgain": "サーバーのサインインが終了しました。キューの項目を送信するには再度サインインしてください。",
     "username": "サーバーのユーザー名",
     "password": "サーバーのパスワード",
+    "signInCompany": "会社のアカウントでサインイン",
+    "orServerAccount": "または FormuLab サーバーのアカウントで:",
     "signIn": "サーバーにサインイン",
     "outbox": "サーバー送信待ち: {{pending}} 件",
     "sendNow": "今すぐ送信",

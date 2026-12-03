@@ -493,6 +493,8 @@
     "signInAgain": "Die Serveranmeldung ist abgelaufen. Melden Sie sich erneut an, um eingereihte Einträge zu senden.",
     "username": "Server-Benutzername",
     "password": "Server-Passwort",
+    "signInCompany": "Mit dem Firmenkonto anmelden",
+    "orServerAccount": "Oder mit einem FormuLab-Serverkonto:",
     "signIn": "Am Server anmelden",
     "outbox": "Für den Server eingereiht: {{pending}} wartend",
     "sendNow": "Jetzt senden",

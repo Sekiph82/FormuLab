@@ -11,6 +11,8 @@ export interface ServerUser {
   username: string;
   displayName: string;
   role: string;
+  /** Company IdP subject when the server account is linked (ECO-03.002). */
+  idpSubject?: string;
 }
 
 export interface OutboxItem {
@@ -52,6 +54,8 @@ async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise
 export const serverClientStatus = () => call<ServerClientStatus>("server_client_status");
 export const serverClientConfigure = (serverUrl: string | null) => call<ServerClientStatus>("server_client_configure", { serverUrl });
 export const serverClientSignIn = (username: string, password: string) => call<ServerClientStatus>("server_client_sign_in", { username, password });
+/** ECO-03.002: sign in with the company account in the system browser (authorization code + PKCE). */
+export const serverClientSignInCompany = () => call<ServerClientStatus>("server_client_sign_in_company");
 export const serverClientSignOut = () => call<ServerClientStatus>("server_client_sign_out");
 export const serverClientFlush = () => call<FlushReport>("server_client_flush");
 export const serverClientReadCollection = (collection: string) =>

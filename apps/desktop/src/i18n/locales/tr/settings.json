@@ -493,6 +493,8 @@
     "signInAgain": "Sunucu oturumu sona erdi. Kuyruktakileri göndermek için yeniden oturum açın.",
     "username": "Sunucu kullanıcı adı",
     "password": "Sunucu parolası",
+    "signInCompany": "Şirket hesabınızla oturum açın",
+    "orServerAccount": "Ya da bir FormuLab sunucu hesabıyla:",
     "signIn": "Sunucuda oturum aç",
     "outbox": "Sunucu kuyruğu: {{pending}} bekliyor",
     "sendNow": "Şimdi gönder",

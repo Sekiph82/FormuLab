@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-03
 - Current Sprint: ECO-03-S01
-- Current Task: ECO-03.002 — Corporate identity: desktop PKCE sign-in against the company IdP, service account for the server
+- Current Task: ECO-03.004 — Authorized commands to ERP (supplier, price and BOM changes; stock adjustments as ledger movements) with idempotency, expected version and re-authorization
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-03.004 — Authorized commands to ERP (supplier, price and BOM changes; stock adjustments as ledger movements) with idempotency, expected version and re-authorization
+- Next Task: ECO-03.005 — Publish FormuLab-owned chemical data and approval events
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 251
-- Remaining Tasks: 10
-- Completion: 96.2%
+- Completed Tasks: 252
+- Remaining Tasks: 9
+- Completion: 96.6%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -455,9 +455,9 @@ Company-hosted specialist service and central store reusing the existing headles
 ## Sprint ECO-03-S01 — ERP integration (FL-INTEGRATION)
 Consumes the ERP lead's pinned contract v1 (fmcg-erp-system `contracts/`, `docs/ecosystem/`). FormuLab never edits the ERP repository; discrepancies and dependency status go to the ERP lead through `docs/ecosystem/FORMULAB_HANDOFF_STATUS.md`.
 - [x] ECO-03.001 — Pin and review ERP contract v1 (version and hash) against FormuLab schemas — pinned povu-ecosystem 1.2.1 / f43902fe…bc3bc (fmcg-erp-system 7ab5d8b7; earlier 1.2.0, 1.1.0 and 1.0.0), hashes reproduced; discrepancies in docs/ecosystem/FORMULAB_HANDOFF_STATUS.md
-- [~] ECO-03.002 — Corporate identity: desktop PKCE sign-in against the company IdP, service account for the server
+- [x] ECO-03.002 — Corporate identity: desktop PKCE sign-in against the company IdP, service account for the server — verified against a mock IdP; acceptance with the company's real IdP waits on the owner
 - [x] ECO-03.003 — ERP master-data read projections (UUID, SKU, material, supplier, price, stock, FX, BOM) from the change feed and snapshot into the local cache
-- [ ] ECO-03.004 — Authorized commands to ERP (supplier, price and BOM changes; stock adjustments as ledger movements) with idempotency, expected version and re-authorization
+- [~] ECO-03.004 — Authorized commands to ERP (supplier, price and BOM changes; stock adjustments as ledger movements) with idempotency, expected version and re-authorization
 - [ ] ECO-03.005 — Publish FormuLab-owned chemical data and approval events
 - [ ] ECO-03.006 — ERP-callable specialist services with service tokens: discovery, search, optimization, compatibility, safety, substitution, research, laboratory, stability, regulatory
 - [ ] ECO-03.007 — Formulation release package: stable IDs, canonical content hash, evidence, named human approval, revocation and supersession
