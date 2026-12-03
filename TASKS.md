@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-02
 - Current Sprint: ECO-02-S01
-- Current Task: ECO-02.009 — Portable container deployment, backup/restore and GitHub-blocked install of the server
+- Current Task: ECO-02.010 — ECO-02 acceptance: two workstations (laboratory and production) plus server jobs with every desktop off
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-02.010 — ECO-02 acceptance: two workstations (laboratory and production) plus server jobs with every desktop off
+- Next Task: ECO-03.002 — Corporate identity: desktop PKCE sign-in against the company IdP, service account for the server
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 261
-- Completed Tasks: 248
-- Remaining Tasks: 13
-- Completion: 95.0%
+- Completed Tasks: 249
+- Remaining Tasks: 12
+- Completion: 95.4%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -449,8 +449,8 @@ Company-hosted specialist service and central store reusing the existing headles
 - [x] ECO-02.006 — Desktop client mode: device and user identity, protected local cache, durable command queue, safe reconnection
 - [x] ECO-02.007 — Multi-user collaboration: immutable revisions, conflict branches, draft permissions
 - [x] ECO-02.008 — Non-destructive migration of existing local records into the central store with validation and rollback
-- [~] ECO-02.009 — Portable container deployment, backup/restore and GitHub-blocked install of the server
-- [ ] ECO-02.010 — ECO-02 acceptance: two workstations (laboratory and production) plus server jobs with every desktop off
+- [x] ECO-02.009 — Portable container deployment, backup/restore and GitHub-blocked install of the server
+- [~] ECO-02.010 — ECO-02 acceptance: two workstations (laboratory and production) plus server jobs with every desktop off
 
 ## Sprint ECO-03-S01 — ERP integration (FL-INTEGRATION)
 Consumes the ERP lead's pinned contract v1 (fmcg-erp-system `contracts/`, `docs/ecosystem/`). FormuLab never edits the ERP repository; discrepancies and dependency status go to the ERP lead through `docs/ecosystem/FORMULAB_HANDOFF_STATUS.md`.

@@ -1,0 +1,9 @@
+# TLS in front of FormuLab Server. FORMULAB_TLS=internal uses Caddy's own CA (trust its root on each
+# workstation); set FORMULAB_TLS="/certs/server.crt /certs/server.key" to use the company's certificate.
+{$FORMULAB_HOSTNAME} {
+	tls {$FORMULAB_TLS}
+	request_body {
+		max_size 512MB
+	}
+	reverse_proxy server:8787
+}

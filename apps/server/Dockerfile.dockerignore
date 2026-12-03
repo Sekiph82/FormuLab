@@ -1,0 +1,8 @@
+# Only what the image copies.
+*
+!apps/server/dist/
+!apps/server/python/requirements.lock
+!runtime/formulation/
+!runtime/pipeline/
+runtime/**/__pycache__
+runtime/**/test_*.py

@@ -1,0 +1,58 @@
+# FormuLab Server: PostgreSQL + server + TLS proxy (ECO-02.009). See docs/ecosystem/FORMULAB_SERVER_ARCHITECTURE.md §5a.
+#   cp .env.example .env   (set FORMULAB_DB_PASSWORD; FORMULAB_HOSTNAME for a real name)
+#   docker compose up -d
+# Only the proxy publishes a port. Backups land in ./backups.
+name: formulab
+services:
+  db:
+    image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: formulab
+      POSTGRES_PASSWORD: ${FORMULAB_DB_PASSWORD:?set FORMULAB_DB_PASSWORD in .env}
+      POSTGRES_DB: formulab
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "formulab", "-d", "formulab"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  server:
+    image: formulab-server:${FORMULAB_SERVER_VERSION:-0.1.0}
+    build:
+      context: ../..
+      dockerfile: apps/server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://formulab:${FORMULAB_DB_PASSWORD}@db:5432/formulab
+      FORMULAB_JOB_CONCURRENCY: ${FORMULAB_JOB_CONCURRENCY:-2}
+      FORMULAB_LIBRARY_DIR: /data/library
+      FORMULAB_MATERIALS_DIR: /data/materials
+      FORMULAB_OUT_DIR: /data/out
+    volumes:
+      - ./data:/data
+      - ./backups:/backups
+
+  proxy:
+    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    restart: unless-stopped
+    depends_on:
+      - server
+    environment:
+      FORMULAB_HOSTNAME: ${FORMULAB_HOSTNAME:-localhost}
+      FORMULAB_TLS: ${FORMULAB_TLS:-internal}
+    ports:
+      - "${FORMULAB_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - caddy:/data
+
+volumes:
+  db:
+  caddy:

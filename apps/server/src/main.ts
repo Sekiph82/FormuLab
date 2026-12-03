@@ -1,7 +1,8 @@
 import { resolve } from "node:path";
 import { Pool } from "pg";
 import { APPROVAL_ROLES } from "@formulab/shared";
-import { createApp, lockDigest } from "./app";
+import { SERVER_VERSION, createApp, lockDigest } from "./app";
+import { backup, restore } from "./ops/backup";
 import { MemoryJobStore } from "./jobs/store";
 import { JobRunner } from "./jobs/runner";
 import { defaultExecutors } from "./jobs/executors";
@@ -58,8 +59,28 @@ async function main() {
     createApp({ pythonLockPath, jobs: { storeFor: () => store, runner } }).listen(port, "127.0.0.1", () => console.log(`formulab-server listening on http://127.0.0.1:${port}`));
     return;
   }
+  const flag = (name: string) => {
+    const i = process.argv.indexOf(`--${name}`);
+    return i >= 0 ? process.argv[i + 1] : undefined;
+  };
+  if (process.argv[2] === "restore") {
+    // Into a new, empty database only; checked against the backup's manifest (ECO-02.009).
+    const file = flag("in");
+    if (!file) throw new Error("usage: restore --in FILE (FILE.manifest.json beside it)");
+    const out = await restore(env.DATABASE_URL, resolve(file), { pgBin: env.FORMULAB_PG_BIN });
+    console.log(`restored and verified: ${JSON.stringify(out.rowCounts)}`);
+    return;
+  }
   const pool = new Pool({ connectionString: env.DATABASE_URL });
   const ran = await migrate(pool);
+  if (process.argv[2] === "backup") {
+    const file = flag("out");
+    if (!file) throw new Error("usage: backup --out FILE");
+    await pool.end();
+    const m = await backup(env.DATABASE_URL, resolve(file), { pgBin: env.FORMULAB_PG_BIN, serverVersion: SERVER_VERSION });
+    console.log(`backup written: ${m.dumpFile} sha256 ${m.dumpSha256} (${m.dumpBytes} bytes)`);
+    return;
+  }
   if (ran.length) console.log(`applied migrations ${ran.join(", ")}`);
   if (process.argv[2] === "create-user") {
     await createUser(pool, process.argv.slice(3));

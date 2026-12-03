@@ -16,7 +16,7 @@ export interface TempPostgres {
   stop(): Promise<void>;
 }
 
-function pgBin(): string | undefined {
+export function pgBin(): string | undefined {
   const candidates = [process.env.FORMULAB_PG_BIN, "C:\\Program Files\\PostgreSQL\\18\\bin", "C:\\Program Files\\PostgreSQL\\17\\bin", "C:\\Program Files\\PostgreSQL\\16\\bin", "/usr/lib/postgresql/16/bin"];
   return candidates.find((d): d is string => Boolean(d && existsSync(join(d, process.platform === "win32" ? "initdb.exe" : "initdb"))));
 }

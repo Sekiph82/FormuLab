@@ -203,6 +203,36 @@ sends them in one batch to `POST /v1/migration/import` (`apps/server/src/db/impo
   interpreter and the locked packages; backup and restore of the database; installation without access
   to GitHub.
 
+## 5a. Deployment, backup and offline installation (ECO-02.009)
+
+Container (`apps/server/Dockerfile`, `deploy/server/`):
+- Image `formulab-server:<version>`: PostgreSQL 17 base (for `pg_dump`/`pg_restore` 17), Node 24 copied
+  from the official image, Python engines in a venv installed only from `requirements.lock` with
+  `--require-hashes`. All base images are pinned by digest. Runs as an unprivileged user with a
+  health check.
+- `deploy/server/docker-compose.yml`: PostgreSQL, the server and a Caddy TLS proxy. Only the proxy
+  publishes a port (443 by default). `FORMULAB_TLS=internal` uses Caddy's own CA (trust its root on the
+  workstations); point it at the company certificate for production. Secrets come from `.env`
+  (never committed).
+- Verified end to end: HTTPS health through the proxy, sign-in, a real `optimize.advanced` job solved
+  by PuLP/CBC inside the Linux container, and a backup written to `./backups`.
+
+Backup and restore (`apps/server/src/ops/backup.ts`):
+- `server.mjs backup --out FILE`: PostgreSQL custom-format dump plus `FILE.manifest.json` (dump SHA-256,
+  applied migrations with their digests, row counts of every evidence table).
+- `server.mjs restore --in FILE`: checks the dump against its manifest, refuses a database that already
+  has tables (a restore never overwrites data), restores in one transaction and compares every row
+  count and the migration list with the manifest. Immutability triggers come back with the data.
+- In the container: `docker compose exec server node /opt/formulab/server/server.mjs backup --out /backups/<name>.dump`.
+
+Offline ("GitHub-blocked") installation (`pnpm --filter @formulab/server pack:offline [--with-image]`):
+- `apps/server/release/formulab-server-<version>-offline/`: the server bundle and migrations, the Python
+  engines, the locked wheel(s), deployment files, `install.ps1`/`install.sh`, optionally the container
+  image (`docker save`), and `SHA256SUMS` over every file.
+- `install.ps1`/`install.sh` install the wheels with `--no-index --require-hashes` (no GitHub, npm or
+  PyPI access needed) and write a start script. Verified: a copied bundle checked its SHA256SUMS,
+  installed with an unreachable package index, created an account, and solved an optimization job.
+
 ## 6. Delivery plan
 
 | Task | Delivers |
