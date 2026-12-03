@@ -111,6 +111,37 @@ Run later on 2026-12-03 against the ERP lead's rebuilt gate stack: the same port
 
 A first company sign-in timed out after the desktop's 5-minute loopback limit, because the person had not picked an account in time. It was shown as "Company sign-in timed out."; the second attempt succeeded.
 
+## Keycloak run (POVU IdP, D-ECO-03-1)
+
+Run on 2026-12-04 against the ERP lead's Keycloak realm `povu` (issuer `http://localhost:8180/realms/povu`, ERP commit c1acd507). The gate ERP is at `http://127.0.0.1:8270` (disposable database `idp_gate`, ERP company `fe6917c0-…`).
+
+This run was made while the owner slept. The ERP agent decided routine questions on the owner's delegation. The owner's account was not used: it has no subject until the owner signs in. The only person who signed in is the labelled synthetic proposer `povu-test-buyer`, linked in the ERP to `m52_procurement_officer`, which cannot approve.
+
+**Set-up:**
+
+- A fresh FormuLab Server, from the built bundle, against a throwaway PostgreSQL.
+- Company sign-in is verified against Keycloak: audience `formulab-server`, desktop client `formulab-desktop`.
+- The ERP service account `formulab-server` uses client credentials from Keycloak with scopes `feed.read commands.write formula_release.import artifacts.write`. Its secret was read at run time from the ERP lead's IdP file and never printed or stored in a repository.
+- Server account `buyer` (procurement) is linked to the buyer's Keycloak subject `9cfc91fb-…`.
+
+| # | Direction | Step | Result |
+|---|---|---|---|
+| K1 | ERP → FormuLab | First load through the Keycloak service token | Snapshot: 547 records, sequence 633. Incremental feed then reached sequence 634. Three ticks during an ERP-side change answered `fetch failed`; the next ticks recovered. |
+| K2 | Both | Buyer workstation company sign-in | PKCE S256 through the loopback redirect. Keycloak asked for a password and a TOTP code, and the token has `amr` `pwd`,`otp` and audience `formulab-server`. The server mapped the subject to `buyer` and read the ERP status. |
+| K3 | FormuLab → ERP | Buyer proposal `55973bb4-…` from the workstation outbox | supplier_price `248eb9f4-…` at `expected_version` 1, 179.00 KES per 1 kg from 2026-12-10 → `pending_approval`, issued by the buyer's subject. |
+| K4 | Negative | Tokens FormuLab must refuse | Service token (audience `povu-erp-api`), tampered token, no token: each 401 on `/v1/me`. |
+
+**Findings:**
+
+- **Keycloak refuses offline tokens for `formulab-desktop`** ("Offline tokens not allowed for the user or client"). The desktop's default scope included `offline_access`. The server now advertises `FORMULAB_IDP_SCOPES="openid profile"`. That is configuration, not code. Keycloak still issues a normal refresh token. The ERP lead has been told.
+- **ERP device registration does not apply to FormuLab desktops.** A FormuLab desktop never calls the ERP directly: the server calls it with its service token and passes the person as `issued_by`.
+- The rehearsal workstation can now hand the authorization URL to an external "browser" (`FORMULAB_REH_BROWSER`) for an IdP with a real login form. The test browser used here logged in only as the synthetic buyer.
+
+**Waiting on the owner:**
+
+- The ERP decision on `55973bb4`. In this gate the only person who can approve is the owner.
+- The owner's own first Keycloak sign-in, and the same screens captured under Keycloak.
+
 ## Not covered by this rehearsal
 
 - **GUI of a release and of the outbox.** The owner's data has no production-approved version, and none was created for the rehearsal, so the Approval panel shows its empty state. The buyer's price proposals came from the buyer workstation's client code, so the outbox was not shown on screen.

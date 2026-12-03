@@ -1276,6 +1276,8 @@ mod tests {
     /// `FORMULAB_REH_URL`, `FORMULAB_REH_HINT` (the account the "browser" picks at the IdP),
     /// `FORMULAB_REH_DEVICE`, `FORMULAB_REH_DIR`, `FORMULAB_REH_COMMAND` (optional ERP command json), then
     /// `cargo test --lib rehearsal_workstation -- --ignored --nocapture`. Prints one `REHEARSAL {json}` line.
+    /// `FORMULAB_REH_BROWSER` (optional, whitespace-separated command) replaces the "browser" for an IdP
+    /// with a real login form; it is run with the authorization URL appended and must follow the redirect.
     #[test]
     #[ignore]
     fn rehearsal_workstation() {
@@ -1284,14 +1286,22 @@ mod tests {
         let anon = Session { base_url: &url, token: None, device_id: &device, client_version: "formulab/rehearsal" };
         let Outcome::Accepted(v) = send(&anon, reqwest::Method::GET, "/v1/auth/oidc", None, None) else { panic!("oidc info") };
         let info: OidcInfo = serde_json::from_value(v).unwrap();
+        let external = std::env::var("FORMULAB_REH_BROWSER").ok();
         let browser = move |u: &str| {
             let u = format!("{u}&login_hint={hint}");
-            std::thread::spawn(move || {
-                let _ = reqwest::blocking::get(u);
+            let external = external.clone();
+            std::thread::spawn(move || match external {
+                Some(cmd) => {
+                    let mut parts = cmd.split_whitespace();
+                    let _ = std::process::Command::new(parts.next().unwrap()).args(parts).arg(&u).status();
+                }
+                None => {
+                    let _ = reqwest::blocking::get(u);
+                }
             });
             Ok(())
         };
-        let tokens = pkce_sign_in(&info, &browser, Duration::from_secs(30)).unwrap();
+        let tokens = pkce_sign_in(&info, &browser, Duration::from_secs(90)).unwrap();
         let s = Session { base_url: &url, token: Some(&tokens.access_token), device_id: &device, client_version: "formulab/rehearsal" };
         let Outcome::Accepted(user) = send(&s, reqwest::Method::GET, "/v1/me", None, None) else { panic!("me") };
         let conn = open_client_db(&std::path::Path::new(&dir).join("client.db")).unwrap();
