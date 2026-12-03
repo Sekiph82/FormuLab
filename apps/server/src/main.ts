@@ -91,6 +91,8 @@ async function main() {
   const oidc = env.FORMULAB_IDP_ISSUER
     ? new OidcVerifier({ issuer: env.FORMULAB_IDP_ISSUER, audience: env.FORMULAB_IDP_AUDIENCE ?? "formulab-server", clientId: env.FORMULAB_IDP_DESKTOP_CLIENT_ID ?? "formulab-desktop", scopes: env.FORMULAB_IDP_SCOPES ?? "openid profile offline_access" })
     : undefined;
+  // ECO-03.006: company systems allowed to call specialist services, "client-id=company,…".
+  const serviceClients = Object.fromEntries((env.FORMULAB_SERVICE_CLIENTS ?? "").split(",").map((p) => p.trim().split("=")).filter((p) => p.length === 2 && p[0] && p[1]));
   if (process.argv[2] === "link-idp") {
     const u = await new AuthService(pool).linkIdpSubject(flag("username") ?? "", flag("subject") ?? "");
     console.log(`linked ${u.username} to IdP subject ${u.idpSubject}`);
@@ -134,7 +136,7 @@ async function main() {
   const host = env.FORMULAB_SERVER_HOST ?? "127.0.0.1";
   createApp({
     pythonLockPath,
-    auth: new AuthService(pool, oidc),
+    auth: new AuthService(pool, oidc, serviceClients),
     jobs: { storeFor: (companyId) => new PgJobStore(pool, companyId), runner },
     records: (companyId) => new RecordStore(pool, companyId),
     drafts: (companyId) => new DraftStore(pool, companyId),

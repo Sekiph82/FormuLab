@@ -20,6 +20,8 @@ export interface ServerUser {
   role: string;
   /** Company IdP subject when the account is linked (ECO-03.002). */
   idpSubject?: string;
+  /** ECO-03.006: set for a service principal (a company system calling with a client-credentials token). */
+  service?: { clientId: string; scopes: string[] };
 }
 
 export class AuthError extends Error {}
@@ -35,7 +37,8 @@ const toUser = (r: Record<string, unknown>): ServerUser => ({
 });
 
 export class AuthService {
-  constructor(private readonly pool: Pool, readonly oidc?: OidcVerifier) {}
+  /** `services`: client id → FormuLab company, for company systems allowed to call specialist services. */
+  constructor(private readonly pool: Pool, readonly oidc?: OidcVerifier, private readonly services: Record<string, string> = {}) {}
 
   /** Link an account to the person's company IdP subject (administrator action). */
   async linkIdpSubject(username: string, subject: string): Promise<ServerUser> {
@@ -88,7 +91,14 @@ export class AuthService {
       const verified = await this.oidc.verify(token).catch(() => undefined);
       if (!verified) return undefined;
       const u = await this.pool.query("SELECT * FROM users WHERE idp_subject=$1 AND active", [verified.sub]);
-      return u.rowCount === 1 ? toUser(u.rows[0]) : undefined;
+      if (u.rowCount === 1) return toUser(u.rows[0]);
+      // A registered service account: client-credentials tokens name the client in azp / client_id / appid.
+      const c = verified.claims;
+      const client = [c.azp, c.client_id, c.appid].find((v): v is string => typeof v === "string" && v.length > 0);
+      if (!client || !this.services[client] || verified.sub !== client && c.idtyp !== "app") return undefined;
+      const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? v.split(" ").filter(Boolean) : []);
+      const scopes = [...new Set([...list(c.scope), ...list(c.scp), ...list(c.roles)])];
+      return { id: `svc:${client}`, companyId: this.services[client], username: client, displayName: client, role: "service", service: { clientId: client, scopes } };
     }
     if (token.length > 200) return undefined;
     const r = await this.pool.query(

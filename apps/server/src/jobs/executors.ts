@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { VERSION_CONTENT_SCOPE, checkScaleUp, classifyFormulationGhs, validateJobInput } from "@formulab/shared";
+import { DEFAULT_SUBSTITUTION_WEIGHTS, VERSION_CONTENT_SCOPE, checkScaleUp, classifyFormulationGhs, evaluateCompatibility, scoreCandidate, summarizeCompatibilityFindings, validateJobInput } from "@formulab/shared";
 import type { EngineIdentity } from "./types";
 
 export interface ExecutionContext {
@@ -124,6 +124,15 @@ export function defaultExecutors(cfg: PythonEngineConfig & { dataDirs: Record<st
     ts("check.scale_up", (i) => checkScaleUp(i as never)),
     ts("check.ghs", (i) => {
       return classifyFormulationGhs(i.lines as never, i.materials as never, i.hazards as never);
+    }),
+    ts("check.compatibility", (i) => {
+      const findings = evaluateCompatibility(i.lines as never, i.rules as never, i.context as never);
+      return { findings, summary: summarizeCompatibilityFindings(findings) };
+    }),
+    ts("rank.substitution", (i) => {
+      const weights = (i.weights as Record<string, number> | undefined) ?? DEFAULT_SUBSTITUTION_WEIGHTS;
+      const ranked = (i.candidates as Array<{ materialCode: string; name: string }>).map((c) => ({ materialCode: c.materialCode, name: c.name, ...scoreCandidate(i.target as never, c as never, weights) }));
+      return { candidates: ranked.sort((a, b) => b.totalScore - a.totalScore || a.materialCode.localeCompare(b.materialCode)) };
     }),
   ];
 }

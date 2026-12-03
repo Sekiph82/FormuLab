@@ -10,6 +10,7 @@ import { formulationLineSchema } from "../schemas/formulation";
 import { rawMaterialSchema } from "../schemas/materials";
 import { materialHazardRecordSchema } from "../schemas/safety";
 import { decimalString } from "../schemas/primitives";
+import { compatibilityRuleSchema } from "../schemas/compatibility";
 
 const optionalDecimal = decimalString.optional();
 
@@ -45,11 +46,36 @@ export const ghsCheckInputSchema = z.object({
   hazards: z.array(materialHazardRecordSchema),
 });
 
+/** ECO-03.006: compatibility findings for a formula (shared `evaluateCompatibility`). */
+export const compatibilityCheckInputSchema = z.object({
+  lines: z.array(formulationLineSchema),
+  rules: z.array(compatibilityRuleSchema),
+  context: z
+    .object({
+      materials: z.array(rawMaterialSchema),
+      phTarget: optionalDecimal,
+      processTempC: optionalDecimal,
+      productDomain: z.string().optional(),
+      packagingComponentTypes: z.array(z.string()).optional(),
+    })
+    .passthrough(),
+});
+
+const substitutionMaterial = z.object({ materialId: z.string().min(1), materialCode: z.string().min(1), functions: z.array(z.string()) }).passthrough();
+/** ECO-03.006: candidates scored against a target material (shared `scoreCandidate`). */
+export const substitutionRankInputSchema = z.object({
+  target: substitutionMaterial.extend({ linePercent: decimalString }),
+  candidates: z.array(substitutionMaterial.extend({ name: z.string().min(1) })).min(1).max(500),
+  weights: z.record(z.string(), z.number().min(0)).optional(),
+});
+
 /** Kinds without an entry (e.g. `discover.formulation`, validated by the pipeline itself) are not checked here. */
 export const JOB_INPUT_SCHEMAS: Record<string, z.ZodTypeAny> = {
   "optimize.advanced": formulationProblemSchema,
   "check.scale_up": scaleUpCheckInputSchema,
   "check.ghs": ghsCheckInputSchema,
+  "check.compatibility": compatibilityCheckInputSchema,
+  "rank.substitution": substitutionRankInputSchema,
 };
 
 export type JobInputCheck = { ok: true } | { ok: false; issues: string[] };

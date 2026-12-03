@@ -69,7 +69,7 @@ describe("job runner", () => {
 
   it("wires the real engines: script digests recorded, caller-supplied paths refused, TS checks run in-process", async () => {
     const executors = defaultExecutors({ ...cfg, dataDirs: { library_dir: resolve(repoRoot, "data") } });
-    expect(executors.map((e) => e.kind)).toEqual(["optimize.advanced", "discover.formulation", "check.scale_up", "check.ghs"]);
+    expect(executors.map((e) => e.kind)).toEqual(["optimize.advanced", "discover.formulation", "check.scale_up", "check.ghs", "check.compatibility", "rank.substitution"]);
     expect(executors[0].identity()).toMatchObject({ script: "runtime/formulation/advanced_optimizer.py", pythonLockSha256: "lock-digest" });
     expect(executors[0].identity().scriptSha256).toMatch(/^[0-9a-f]{64}$/);
 

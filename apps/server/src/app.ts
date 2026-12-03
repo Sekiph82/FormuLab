@@ -9,7 +9,7 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can, ERP_COMMAND_RULES, ERP_ENTITY_AREAS, isErpCommandType, formulationDraftSchema, isErpFeedEntity, serverGenericWriteAllowed, validateJobInput } from "@formulab/shared";
+import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can, ERP_COMMAND_RULES, SPECIALIST_SERVICES, specialistService, ERP_ENTITY_AREAS, isErpCommandType, formulationDraftSchema, isErpFeedEntity, serverGenericWriteAllowed, validateJobInput } from "@formulab/shared";
 import { IdempotencyConflict, type JobStore } from "./jobs/store";
 import type { JobRunner } from "./jobs/runner";
 import { AuthError, type AuthService, type ServerUser } from "./auth/service";
@@ -29,6 +29,8 @@ export const JOB_PERMISSIONS: Record<string, { area: string; capability: string 
   "discover.formulation": { area: "formulation", capability: "create" },
   "check.scale_up": { area: "productionEngineering", capability: "view" },
   "check.ghs": { area: "formulation", capability: "view" },
+  "check.compatibility": { area: "formulation", capability: "view" },
+  "rank.substitution": { area: "formulation", capability: "view" },
 };
 const STORE_ERROR_STATUS: Record<string, number> = {
   append_only: 409, already_resolved: 409, sds_not_releasable: 409, erp_refused: 502, idempotency_conflict: 409, erp_not_connected: 409, already_rolled_back: 409, unknown_batch: 404, stale_base: 409, unknown_conflict: 404, unknown_collection: 404, not_your_draft: 403,
@@ -143,6 +145,8 @@ export function createApp(config: ServerConfig = {}): Server {
           return send(200, { signedOut: true });
         }
         if (url.pathname === "/v1/me" && req.method === "GET") return send(200, user);
+        // Service principals reach only the specialist services (ECO-03.006), never people's routes.
+        if (user.service && !url.pathname.startsWith("/v1/services")) return deny(403, "forbidden", "Service accounts may call only /v1/services.");
       }
 
       const jobs = config.jobs;
@@ -258,6 +262,48 @@ export function createApp(config: ServerConfig = {}): Server {
           return "conflict" in out ? send(409, { error: { code: "edit_conflict", message: "This draft changed on another device; your version was kept as a conflict branch.", ...out.conflict } }) : send(200, out);
         }
       }
+      if (user?.service && url.pathname.startsWith("/v1/services")) {
+        const svc = user.service;
+        if (url.pathname === "/v1/services" && req.method === "GET") {
+          return send(200, SPECIALIST_SERVICES.map((s) => ({ ...s, granted: svc.scopes.includes(s.scope), path: `/v1/services/${s.name}`, method: s.kind === "job" ? "POST" : "GET" })));
+        }
+        const job = url.pathname.match(/^\/v1\/services\/jobs\/([0-9a-f-]{36})$/);
+        if (job && req.method === "GET" && config.jobs) {
+          const found = await config.jobs.storeFor(user.companyId).get(job[1]);
+          // A service sees only the jobs it submitted.
+          return found && found.submittedBy === user.id ? send(200, found) : deny(404, "not_found", "No such job.");
+        }
+        const named = url.pathname.match(/^\/v1\/services\/([a-z_]+)$/);
+        const s = named ? specialistService(named[1]) : undefined;
+        if (!s) return deny(404, "not_found", "No such service.");
+        if (!svc.scopes.includes(s.scope)) return deny(403, "forbidden", `This service account lacks the scope ${s.scope}.`);
+        if (s.kind === "job" && req.method === "POST" && config.jobs) {
+          if (!config.jobs.runner.kinds().includes(s.jobKind)) return deny(503, "unavailable", "This service is not running on this server.");
+          const body = (await readJson(req)) as { input?: unknown };
+          const check = validateJobInput(s.jobKind, body?.input);
+          if (!check.ok) return send(400, { error: { code: "invalid_job_input", message: "The input does not match the service contract.", issues: check.issues } });
+          const key = header(req, "idempotency-key", IDEMPOTENCY_KEY);
+          try {
+            const created = await config.jobs.storeFor(user.companyId).create(s.jobKind, body.input, user.id, key);
+            void config.jobs.runner.tick();
+            return send(202, created);
+          } catch (e) {
+            if (e instanceof IdempotencyConflict) return deny(409, "idempotency_conflict", e.message);
+            throw e;
+          }
+        }
+        if (s.kind === "read" && req.method === "GET" && config.records) {
+          const collection = url.searchParams.get("collection") ?? s.collections[0];
+          if (!s.collections.includes(collection)) return deny(400, "invalid_collection", `This service reads ${s.collections.join(", ")}.`);
+          const q = (url.searchParams.get("q") ?? "").toLowerCase();
+          const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 50) || 50, 1), 200);
+          // ponytail: in-memory text filter over the collection; a database text index when collections grow large.
+          const rows = (await config.records(user.companyId).list(collection)).filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q));
+          return send(200, { collection, total: rows.length, records: rows.slice(0, limit) });
+        }
+        return deny(405, "method_not_allowed", s.kind === "job" ? "Use POST with {input}." : "Use GET.");
+      }
+
       if (config.erpArtifacts && user && url.pathname === "/v1/erp/artifacts/sds" && req.method === "POST") {
         // Placing an approved SDS in ERP storage for a release is regulatory work.
         if (!allowed("regulatory", "create") && !allowed("regulatory", "edit") && !allowed("regulatory", "approve")) {
