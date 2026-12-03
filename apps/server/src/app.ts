@@ -16,6 +16,7 @@ import { AuthError, type AuthService, type ServerUser } from "./auth/service";
 import { DRAFTS, StoreError, type DraftStore, type RecordStore } from "./db/stores";
 import type { Importer, ImportInput } from "./db/importer";
 import { ErpCommandInputError, type ErpCommands } from "./erp/commands";
+import type { ErpArtifacts } from "./erp/artifacts";
 
 export const SERVER_VERSION = "0.1.0";
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
@@ -30,7 +31,7 @@ export const JOB_PERMISSIONS: Record<string, { area: string; capability: string 
   "check.ghs": { area: "formulation", capability: "view" },
 };
 const STORE_ERROR_STATUS: Record<string, number> = {
-  append_only: 409, already_resolved: 409, idempotency_conflict: 409, erp_not_connected: 409, already_rolled_back: 409, unknown_batch: 404, stale_base: 409, unknown_conflict: 404, unknown_collection: 404, not_your_draft: 403,
+  append_only: 409, already_resolved: 409, sds_not_releasable: 409, erp_refused: 502, idempotency_conflict: 409, erp_not_connected: 409, already_rolled_back: 409, unknown_batch: 404, stale_base: 409, unknown_conflict: 404, unknown_collection: 404, not_your_draft: 403,
 };
 /** A registered job kind with no mapped permission is administrator-only, never open. */
 const ADMIN_ONLY = { area: "systemAdministration", capability: "administer" };
@@ -46,6 +47,7 @@ export interface ServerConfig {
   importer?: (companyId: string) => Importer;
   /** ECO-03.003: read side of the ERP master-data projections. */
   erpCommands?: (companyId: string) => ErpCommands;
+  erpArtifacts?: (companyId: string) => ErpArtifacts;
   erp?: (companyId: string) => { status(): Promise<unknown>; list(entity: string, includeTombstoned: boolean): Promise<unknown[]> };
 }
 
@@ -256,6 +258,16 @@ export function createApp(config: ServerConfig = {}): Server {
           return "conflict" in out ? send(409, { error: { code: "edit_conflict", message: "This draft changed on another device; your version was kept as a conflict branch.", ...out.conflict } }) : send(200, out);
         }
       }
+      if (config.erpArtifacts && user && url.pathname === "/v1/erp/artifacts/sds" && req.method === "POST") {
+        // Placing an approved SDS in ERP storage for a release is regulatory work.
+        if (!allowed("regulatory", "create") && !allowed("regulatory", "edit") && !allowed("regulatory", "approve")) {
+          return deny(403, "forbidden", "Your role cannot publish an SDS to the ERP.");
+        }
+        const body = (await readJson(req)) as { versionId?: unknown };
+        if (typeof body?.versionId !== "string" || !body.versionId) throw new HttpError(400, "version_required", "Send versionId.");
+        return send(200, await config.erpArtifacts(user.companyId).publishSds(body.versionId, user.id));
+      }
+
       const cmd = url.pathname.match(/^\/v1\/erp\/commands(?:\/([0-9a-f-]{36}))?$/);
       if (config.erpCommands && user && cmd) {
         const commands = config.erpCommands(user.companyId);

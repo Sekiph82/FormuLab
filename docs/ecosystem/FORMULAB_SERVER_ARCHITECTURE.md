@@ -256,6 +256,25 @@ The server follows the ERP change feed for one FormuLab company (`apps/server/sr
   request is refused (409). People list their own commands; administrators see the company's.
 - Changing prices and stock from the desktop screens instead of editing local copies is ECO-03.009.
 
+## 4f. Chemical data for the ERP (ECO-03.005)
+
+Per the ERP lead's decision (handoff status, item 11) FormuLab publishes no feed of its own in contract v1;
+its chemical data reaches the ERP inside the formula release.
+
+- `POST /v1/erp/artifacts/sds {versionId}` (regulatory roles; `apps/server/src/erp/artifacts.ts`): picks
+  the SDS that may go out with that version (`selectReleasableSds`: the latest SDS review of the version
+  is an approval, it has a document digest, and it is linked to an approved GHS classification review of
+  the same version), renders it to PDF deterministically (same review → same bytes; characters the
+  standard font cannot draw are written as `[U+XXXX]`, never dropped), announces it with
+  `artifact_upload_request` (SHA-256, size, `application/pdf`, kind `sds`), uploads it once to the signed
+  URL unless the ERP already holds that digest, and records it in `erp_artifacts` for the release package
+  (ECO-03.007).
+- The answer also carries `hazardSummary` (pictograms, H/P statements, signal word, UN number, transport
+  class, packing group, flash point, SDS revision date and language, deciding person, evidence refs),
+  read only from the approved reviews; fields the texts do not state are absent. It is not sent in v1.
+- The SDS document itself (section 3 can disclose composition) leaves FormuLab only as that approved PDF,
+  addressed to the ERP's restricted storage; composition lines travel only in the release.
+
 ## 5. Dependency and build policy
 
 - **No runtime package installation.** The server never runs `pip`, `uv pip` or `ensurepip`. Python

@@ -14,6 +14,7 @@ import { Importer } from "./db/importer";
 import { ErpClient } from "./erp/client";
 import { ErpSync, readProjections } from "./erp/sync";
 import { ErpCommands } from "./erp/commands";
+import { ErpArtifacts } from "./erp/artifacts";
 
 const env = process.env;
 const repoRoot = resolve(env.FORMULAB_REPO_ROOT ?? process.cwd());
@@ -112,7 +113,7 @@ async function main() {
       tokenUrl: need("FORMULAB_ERP_TOKEN_URL"),
       clientId: need("FORMULAB_ERP_CLIENT_ID"),
       clientSecret: need("FORMULAB_ERP_CLIENT_SECRET"),
-      scope: env.FORMULAB_ERP_SCOPE ?? "feed.read commands.write",
+      scope: env.FORMULAB_ERP_SCOPE ?? "feed.read commands.write artifacts.write formula_release.import",
       audience: env.FORMULAB_ERP_AUDIENCE ?? "povu-erp-api",
       clientVersion: `formulab/${SERVER_VERSION}`,
     });
@@ -139,6 +140,7 @@ async function main() {
     drafts: (companyId) => new DraftStore(pool, companyId),
     importer: (companyId) => new Importer(pool, companyId),
     // Commands go to the ERP only for the company bound to it; other companies' commands stay stored.
+    erpArtifacts: (companyId) => new ErpArtifacts(pool, companyId, companyId === erpCompany ? erpClient : undefined),
     erpCommands: (companyId) => new ErpCommands(pool, companyId, companyId === erpCompany ? erpClient : undefined),
     erp: (companyId) => ({
       status: async () => (erpSync && companyId === erpCompany ? { configured: true, ...(await erpSync.status()) } : { configured: false }),

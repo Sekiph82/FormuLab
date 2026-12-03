@@ -246,6 +246,9 @@ importers:
       '@formulab/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1(patch_hash=6eu4h2t5t2msqp45dvlly2cufy)
       pg:
         specifier: 8.23.1
         version: 8.23.1

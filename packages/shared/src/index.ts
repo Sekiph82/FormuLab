@@ -674,6 +674,7 @@ export * from "./engine/jobInputs";
 export * from "./engine/serverWritePolicy";
 export * from "./engine/erpProjections";
 export * from "./engine/erpCommands";
+export * from "./engine/releaseChemicalData";
 export * from "./engine/regulatoryChange";
 export * from "./engine/unitConversion";
 export * from "./engine/transformation";
