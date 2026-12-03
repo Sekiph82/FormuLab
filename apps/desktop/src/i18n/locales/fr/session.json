@@ -4161,5 +4161,18 @@
       "approved": "Approuvée",
       "returned": "Renvoyée"
     }
+  },
+  "scaleUp": {
+    "title": "Contrôle de montée en échelle",
+    "fixtureNotice": "Les équipements affichés sont des données d’exemple, pas votre usine. Les contrôles réels nécessitent les données d’équipement de l’ERP.",
+    "line": "Ligne de production",
+    "batchKg": "Taille de lot (kg)",
+    "density": "Densité du produit (kg/L)",
+    "volume": "Volume du lot {{volume}} L",
+    "severity": {
+      "blocking": "Bloquant",
+      "warning": "Avertissement",
+      "gap": "Données manquantes"
+    }
   }
 }

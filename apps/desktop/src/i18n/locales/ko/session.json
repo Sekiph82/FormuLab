@@ -4161,5 +4161,18 @@
       "approved": "승인됨",
       "returned": "반려됨"
     }
+  },
+  "scaleUp": {
+    "title": "스케일업 점검",
+    "fixtureNotice": "표시된 설비는 예시 데이터이며 실제 공장이 아닙니다. 실제 점검에는 ERP의 설비 데이터가 필요합니다.",
+    "line": "생산 라인",
+    "batchKg": "배치 크기 (kg)",
+    "density": "제품 밀도 (kg/L)",
+    "volume": "배치 부피 {{volume}} L",
+    "severity": {
+      "blocking": "차단",
+      "warning": "경고",
+      "gap": "데이터 누락"
+    }
   }
 }

@@ -30,6 +30,7 @@ import { CompatibilityPanel } from "@/components/formula/CompatibilityPanel";
 import { SafetyPanel } from "@/components/formula/SafetyPanel";
 import { AdvancedOptimizerPanel } from "@/components/formula/AdvancedOptimizerPanel";
 import { ProcessParametersPanel } from "@/components/formula/ProcessParametersPanel";
+import { ScaleUpCheckCard } from "@/components/formula/ScaleUpCheckCard";
 import { SubstitutionDialog } from "@/components/formula/SubstitutionPanel";
 import { TrialsPanel } from "@/components/formula/TrialsPanel";
 import { TestDefinitionsPanel } from "@/components/formula/TestDefinitionsPanel";
@@ -522,7 +523,12 @@ export function FormulasPage() {
           />
         )}
 
-        {tab === "process" && <ProcessParametersPanel formulaCode={active.code} formulaVersion={baseVersion?.versionNumber} />}
+        {tab === "process" && (
+          <div className="h-full overflow-auto">
+            <ProcessParametersPanel formulaCode={active.code} formulaVersion={baseVersion?.versionNumber} />
+            <ScaleUpCheckCard formulaCode={active.code} formulaVersion={baseVersion?.versionNumber} />
+          </div>
+        )}
 
         {tab === "trials" && draft.value && (
           <TrialsPanel

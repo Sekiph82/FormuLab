@@ -4161,5 +4161,18 @@
       "approved": "承認",
       "returned": "差し戻し"
     }
+  },
+  "scaleUp": {
+    "title": "スケールアップ確認",
+    "fixtureNotice": "表示している設備は例示データであり、実際の工場ではありません。実際の確認にはERPの設備データが必要です。",
+    "line": "生産ライン",
+    "batchKg": "バッチサイズ (kg)",
+    "density": "製品密度 (kg/L)",
+    "volume": "バッチ容量 {{volume}} L",
+    "severity": {
+      "blocking": "阻害",
+      "warning": "警告",
+      "gap": "データ不足"
+    }
   }
 }

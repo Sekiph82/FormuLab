@@ -4161,5 +4161,18 @@
       "approved": "Freigegeben",
       "returned": "Zurückgegeben"
     }
+  },
+  "scaleUp": {
+    "title": "Scale-up-Prüfung",
+    "fixtureNotice": "Die gezeigten Anlagen sind Beispieldaten, nicht Ihr Werk. Echte Prüfungen brauchen Anlagendaten aus dem ERP.",
+    "line": "Produktionslinie",
+    "batchKg": "Ansatzgröße (kg)",
+    "density": "Produktdichte (kg/L)",
+    "volume": "Ansatzvolumen {{volume}} L",
+    "severity": {
+      "blocking": "Blockierend",
+      "warning": "Warnung",
+      "gap": "Fehlende Daten"
+    }
   }
 }

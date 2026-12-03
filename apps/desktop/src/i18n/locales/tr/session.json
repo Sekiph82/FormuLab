@@ -4161,5 +4161,18 @@
       "approved": "Onaylandı",
       "returned": "İade edildi"
     }
+  },
+  "scaleUp": {
+    "title": "Ölçek büyütme kontrolü",
+    "fixtureNotice": "Gösterilen ekipman örnek veridir, sizin tesisiniz değildir. Gerçek kontroller için ERP'den ekipman verisi gerekir.",
+    "line": "Üretim hattı",
+    "batchKg": "Parti büyüklüğü (kg)",
+    "density": "Ürün yoğunluğu (kg/L)",
+    "volume": "Parti hacmi {{volume}} L",
+    "severity": {
+      "blocking": "Engelleyici",
+      "warning": "Uyarı",
+      "gap": "Eksik veri"
+    }
   }
 }

@@ -4161,5 +4161,18 @@
       "approved": "已批准",
       "returned": "已退回"
     }
+  },
+  "scaleUp": {
+    "title": "放大生产检查",
+    "fixtureNotice": "所示设备为示例数据，并非贵厂实际设备。真实检查需要来自 ERP 的设备数据。",
+    "line": "生产线",
+    "batchKg": "批量 (kg)",
+    "density": "产品密度 (kg/L)",
+    "volume": "批次体积 {{volume}} L",
+    "severity": {
+      "blocking": "阻断",
+      "warning": "警告",
+      "gap": "缺少数据"
+    }
   }
 }

@@ -4121,5 +4121,18 @@
       "approved": "Approved",
       "returned": "Returned"
     }
+  },
+  "scaleUp": {
+    "title": "Scale-up check",
+    "fixtureNotice": "Equipment shown is example fixture data, not your plant. Live checks need equipment data from the ERP.",
+    "line": "Production line",
+    "batchKg": "Batch size (kg)",
+    "density": "Product density (kg/L)",
+    "volume": "Batch volume {{volume}} L",
+    "severity": {
+      "blocking": "Blocking",
+      "warning": "Warning",
+      "gap": "Missing data"
+    }
   }
 }

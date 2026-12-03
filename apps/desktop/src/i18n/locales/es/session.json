@@ -4161,5 +4161,18 @@
       "approved": "Aprobada",
       "returned": "Devuelta"
     }
+  },
+  "scaleUp": {
+    "title": "Comprobación de escalado",
+    "fixtureNotice": "Los equipos mostrados son datos de ejemplo, no su planta. Las comprobaciones reales necesitan datos de equipos del ERP.",
+    "line": "Línea de producción",
+    "batchKg": "Tamaño de lote (kg)",
+    "density": "Densidad del producto (kg/L)",
+    "volume": "Volumen del lote {{volume}} L",
+    "severity": {
+      "blocking": "Bloqueante",
+      "warning": "Advertencia",
+      "gap": "Faltan datos"
+    }
   }
 }

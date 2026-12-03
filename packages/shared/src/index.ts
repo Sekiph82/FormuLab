@@ -669,6 +669,7 @@ export * from "./schemas/samples";
 export * from "./schemas/labNotebook";
 export * from "./engine/labNotebook";
 export * from "./engine/efficacyTemplates";
+export * from "./engine/scaleUpCheck";
 export * from "./engine/unitConversion";
 export * from "./engine/transformation";
 export * from "./engine/artifactNaming";
