@@ -118,7 +118,7 @@ describe("job HTTP routes", () => {
   it("submits, reads and refuses to cancel a finished job; rejects unknown kinds", async () => {
     const store = new MemoryJobStore();
     const runner = new JobRunner(store, [pyExec("echo", fixture("echo.py"))]);
-    server = createApp({ jobs: { store, runner } });
+    server = createApp({ jobs: { storeFor: () => store, runner } });
     await new Promise<void>((r) => server!.listen(0, "127.0.0.1", r));
     const base = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
     const post = (path: string, body?: unknown) => fetch(`${base}${path}`, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });

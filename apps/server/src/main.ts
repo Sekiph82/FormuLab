@@ -1,53 +1,83 @@
 import { resolve } from "node:path";
 import { Pool } from "pg";
+import { APPROVAL_ROLES } from "@formulab/shared";
 import { createApp, lockDigest } from "./app";
-import { MemoryJobStore, type JobStore } from "./jobs/store";
+import { MemoryJobStore } from "./jobs/store";
 import { JobRunner } from "./jobs/runner";
 import { defaultExecutors } from "./jobs/executors";
 import { migrate } from "./db/migrate";
-import { PgJobStore } from "./db/stores";
+import { PgJobStore, RecordStore } from "./db/stores";
+import { AuthService } from "./auth/service";
 
 const env = process.env;
-const port = Number(env.FORMULAB_SERVER_PORT ?? 8787);
-// Loopback only until ECO-02.004 adds bearer authentication.
-const host = "127.0.0.1";
 const repoRoot = resolve(env.FORMULAB_REPO_ROOT ?? process.cwd());
 const pythonLockPath = env.FORMULAB_PYTHON_LOCK;
-const companyId = env.FORMULAB_COMPANY_ID ?? "default";
 
-async function main() {
-  let store: JobStore;
-  if (env.DATABASE_URL) {
-    const pool = new Pool({ connectionString: env.DATABASE_URL });
-    const ran = await migrate(pool);
-    if (ran.length) console.log(`applied migrations ${ran.join(", ")}`);
-    store = new PgJobStore(pool, companyId);
-  } else {
-    // Development only: without DATABASE_URL jobs live in memory and are lost on restart.
-    console.warn("DATABASE_URL is not set; using an in-memory job store");
-    store = new MemoryJobStore();
-  }
-  const runner = new JobRunner(
-    store,
-    defaultExecutors({
-      python: env.FORMULAB_PYTHON ?? "python",
-      repoRoot,
-      pythonLockSha256: lockDigest(pythonLockPath),
-      dataDirs: Object.fromEntries(
-        [["library_dir", env.FORMULAB_LIBRARY_DIR], ["materials_dir", env.FORMULAB_MATERIALS_DIR], ["out_dir", env.FORMULAB_OUT_DIR]]
-          .filter((e): e is [string, string] => Boolean(e[1]))
-          .map(([k, v]) => [k, resolve(v)]),
-      ),
-    }),
-    Number(env.FORMULAB_JOB_CONCURRENCY ?? 2),
-  );
-  runner.start();
-  createApp({ pythonLockPath, jobs: { store, runner } }).listen(port, host, () => {
-    console.log(`formulab-server listening on http://${host}:${port}`);
+function executors() {
+  return defaultExecutors({
+    python: env.FORMULAB_PYTHON ?? "python",
+    repoRoot,
+    pythonLockSha256: lockDigest(pythonLockPath),
+    dataDirs: Object.fromEntries(
+      [["library_dir", env.FORMULAB_LIBRARY_DIR], ["materials_dir", env.FORMULAB_MATERIALS_DIR], ["out_dir", env.FORMULAB_OUT_DIR]]
+        .filter((e): e is [string, string] => Boolean(e[1]))
+        .map(([k, v]) => [k, resolve(v)]),
+    ),
   });
 }
 
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const c of process.stdin) chunks.push(c as Buffer);
+  return Buffer.concat(chunks).toString("utf8").replace(/\r?\n$/, "");
+}
+
+/** `create-user --company C --username U --role R --display "Name"`; the password is read from stdin. */
+async function createUser(pool: Pool, args: string[]) {
+  const arg = (name: string) => {
+    const i = args.indexOf(`--${name}`);
+    return i >= 0 ? args[i + 1] : undefined;
+  };
+  const [companyId, username, role, displayName] = [arg("company"), arg("username"), arg("role"), arg("display")];
+  if (!companyId || !username || !role || !displayName) throw new Error("usage: create-user --company C --username U --role R --display NAME (password on stdin)");
+  if (!(APPROVAL_ROLES as readonly string[]).includes(role)) throw new Error(`role must be one of ${APPROVAL_ROLES.join(", ")}`);
+  const user = await new AuthService(pool).createUser({ companyId, username, role, displayName, password: await readStdin() });
+  console.log(`created ${user.username} (${user.role}) in ${user.companyId}`);
+}
+
+async function main() {
+  const port = Number(env.FORMULAB_SERVER_PORT ?? 8787);
+  const concurrency = Number(env.FORMULAB_JOB_CONCURRENCY ?? 2);
+  if (!env.DATABASE_URL) {
+    // Development only: no database, no authentication, loopback only, jobs lost on restart.
+    console.warn("DATABASE_URL is not set: in-memory jobs, no authentication, listening on 127.0.0.1 only");
+    const store = new MemoryJobStore();
+    const runner = new JobRunner(store, executors(), concurrency);
+    runner.start();
+    createApp({ pythonLockPath, jobs: { storeFor: () => store, runner } }).listen(port, "127.0.0.1", () => console.log(`formulab-server listening on http://127.0.0.1:${port}`));
+    return;
+  }
+  const pool = new Pool({ connectionString: env.DATABASE_URL });
+  const ran = await migrate(pool);
+  if (ran.length) console.log(`applied migrations ${ran.join(", ")}`);
+  if (process.argv[2] === "create-user") {
+    await createUser(pool, process.argv.slice(3));
+    await pool.end();
+    return;
+  }
+  const runner = new JobRunner(new PgJobStore(pool), executors(), concurrency);
+  runner.start();
+  // TLS is terminated by the reverse proxy in front of the server (ECO-02.009).
+  const host = env.FORMULAB_SERVER_HOST ?? "127.0.0.1";
+  createApp({
+    pythonLockPath,
+    auth: new AuthService(pool),
+    jobs: { storeFor: (companyId) => new PgJobStore(pool, companyId), runner },
+    records: (companyId) => new RecordStore(pool, companyId),
+  }).listen(port, host, () => console.log(`formulab-server listening on http://${host}:${port}`));
+}
+
 main().catch((e) => {
-  console.error(e);
+  console.error(e instanceof Error ? e.message : e);
   process.exit(1);
 });

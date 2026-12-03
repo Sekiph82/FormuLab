@@ -136,11 +136,13 @@ const rowToJob = (r: Record<string, unknown>): Job => ({
   error: (r.error as string) ?? undefined,
 });
 
-/** Job queue in PostgreSQL; several server processes can claim safely (FOR UPDATE SKIP LOCKED). */
+/** Job queue in PostgreSQL; several server processes can claim safely (FOR UPDATE SKIP LOCKED).
+ *  Without a company id the store serves the runner across companies and cannot create jobs. */
 export class PgJobStore implements JobStore {
-  constructor(private readonly pool: Pool, private readonly companyId: string) {}
+  constructor(private readonly pool: Pool, private readonly companyId?: string) {}
 
   async create(kind: string, input: unknown, submittedBy: string): Promise<Job> {
+    if (!this.companyId) throw new StoreError("company_required", "jobs are created within a company");
     const r = await this.pool.query(
       "INSERT INTO jobs (id, company_id, kind, input, input_sha256, submitted_by, state) VALUES ($1,$2,$3,$4,$5,$6,'queued') RETURNING *",
       [randomUUID(), this.companyId, kind, JSON.stringify(input), sha256Json(input), submittedBy],
@@ -149,7 +151,9 @@ export class PgJobStore implements JobStore {
   }
 
   async get(id: string) {
-    const r = await this.pool.query("SELECT * FROM jobs WHERE id=$1 AND company_id=$2", [id, this.companyId]);
+    const r = this.companyId
+      ? await this.pool.query("SELECT * FROM jobs WHERE id=$1 AND company_id=$2", [id, this.companyId])
+      : await this.pool.query("SELECT * FROM jobs WHERE id=$1", [id]);
     return r.rowCount ? rowToJob(r.rows[0]) : undefined;
   }
 

@@ -88,6 +88,23 @@ migration in its own transaction, recorded with its SHA-256; a changed applied m
 - Every request is checked against the same role matrix as the desktop; every data access is written to
   an access log.
 
+Implemented in ECO-02.004 (`apps/server/src/auth/`, migration `002_auth.sql`):
+
+- `POST /v1/auth/login` returns an opaque 256-bit bearer token valid for 8 hours; only its SHA-256 is
+  stored. `POST /v1/auth/logout` revokes it. `GET /v1/me` returns the signed-in user.
+- Passwords are argon2id (m=19456, t=2, p=1) in PHC form, the same format the desktop's Rust backend
+  writes, so existing desktop hashes verify on the server (tested with a hash made by the Rust code).
+- Unknown user and wrong password give the same error; 5 failures lock the account for 15 minutes.
+- Every `/v1` route except sign-in needs a bearer token (401 otherwise). Job kinds map to role-matrix
+  permissions (`JOB_PERMISSIONS`); a registered kind without a mapping is administrator-only. Records
+  are read through the collection's policy area. Cancelling needs the submitter or an approver.
+- Jobs and records are scoped to the caller's company; another company's job reads as 404.
+- Every `/v1` request (including refused ones) is written to `access_log`, which cannot be changed or
+  deleted.
+- Accounts are created with `node dist/server.mjs create-user --company C --username U --role R
+  --display NAME`, password on stdin. Without `DATABASE_URL` the server runs without authentication
+  and listens on 127.0.0.1 only (development).
+
 ## 5. Dependency and build policy
 
 - **No runtime package installation.** The server never runs `pip`, `uv pip` or `ensurepip`. Python

@@ -1,22 +1,40 @@
 /**
- * FormuLab Server — HTTP entry. Uses only `node:http`. Job routes (ECO-02.002) are served on the
- * loopback interface until bearer authentication and server-enforced roles land in ECO-02.004.
+ * FormuLab Server — HTTP entry, using only `node:http`.
+ * With `auth` configured (always, in production) every /v1 route except sign-in needs a bearer token;
+ * roles come from the shared role matrix, data is scoped to the caller's company, and every /v1
+ * request is written to the access log. Without `auth` (development only) the job routes run
+ * unauthenticated and the server must stay on the loopback interface.
  * See docs/ecosystem/FORMULAB_SERVER_ARCHITECTURE.md.
  */
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { VERSION_CONTENT_SCOPE } from "@formulab/shared";
+import { MASTERDATA_COLLECTION_POLICY_AREAS, VERSION_CONTENT_SCOPE, can } from "@formulab/shared";
 import type { JobStore } from "./jobs/store";
 import type { JobRunner } from "./jobs/runner";
+import { AuthError, type AuthService, type ServerUser } from "./auth/service";
+import type { RecordStore } from "./db/stores";
 
 export const SERVER_VERSION = "0.1.0";
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
 
+/** Which role-matrix permission each job kind needs. */
+export const JOB_PERMISSIONS: Record<string, { area: string; capability: string }> = {
+  "optimize.advanced": { area: "optimization", capability: "create" },
+  "discover.formulation": { area: "formulation", capability: "create" },
+  "check.scale_up": { area: "productionEngineering", capability: "view" },
+  "check.ghs": { area: "formulation", capability: "view" },
+};
+/** A registered job kind with no mapped permission is administrator-only, never open. */
+const ADMIN_ONLY = { area: "systemAdministration", capability: "administer" };
+
 export interface ServerConfig {
   /** Path of the pinned Python lock the deployment was built from. */
   pythonLockPath?: string;
-  jobs?: { store: JobStore; runner: JobRunner };
+  auth?: AuthService;
+  /** `storeFor(companyId)`; companyId is undefined only without auth (development). */
+  jobs?: { storeFor: (companyId?: string) => JobStore; runner: JobRunner };
+  records?: (companyId: string) => RecordStore;
 }
 
 /** SHA-256 of the pinned Python lock, so a running server states exactly which dependency set it uses. */
@@ -50,15 +68,23 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   }
 }
 
+const bearer = (req: IncomingMessage) => /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
+
 export function createApp(config: ServerConfig = {}): Server {
   const pythonLock = lockDigest(config.pythonLockPath);
   return createServer(async (req, res) => {
-    const send = (status: number, body: unknown) => {
-      res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+    const url = new URL(req.url ?? "/", "http://localhost");
+    let user: ServerUser | undefined;
+    let status = 500;
+    const send = (code: number, body: unknown) => {
+      status = code;
+      res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       res.end(JSON.stringify(body));
     };
+    const deny = (code: number, err: string, message: string) => send(code, { error: { code: err, message } });
+    const allowed = (area: string, capability: string) => !config.auth || (user !== undefined && can(user.role, area, capability));
+
     try {
-      const url = new URL(req.url ?? "/", "http://localhost");
       if (req.method === "GET" && url.pathname === "/health") {
         return send(200, {
           status: "ok",
@@ -68,34 +94,79 @@ export function createApp(config: ServerConfig = {}): Server {
           // Missing stays missing: an unreadable lock is reported as absent, not guessed.
           pythonLockSha256: pythonLock ?? null,
           jobKinds: config.jobs?.runner.kinds() ?? [],
+          authentication: config.auth ? "bearer" : "none (development only)",
         });
       }
+      if (!url.pathname.startsWith("/v1/")) return deny(404, "not_found", "No such route.");
+
+      if (config.auth) {
+        if (url.pathname === "/v1/auth/login" && req.method === "POST") {
+          const body = (await readJson(req)) as { username?: unknown; password?: unknown };
+          try {
+            const session = await config.auth.login(String(body?.username ?? ""), String(body?.password ?? ""));
+            user = session.user;
+            return send(200, session);
+          } catch (e) {
+            if (e instanceof AuthError) return deny(401, "invalid_credentials", e.message);
+            throw e;
+          }
+        }
+        user = await config.auth.authenticate(bearer(req));
+        if (!user) return deny(401, "unauthenticated", "Sign in first.");
+        if (url.pathname === "/v1/auth/logout" && req.method === "POST") {
+          await config.auth.logout(bearer(req)!);
+          return send(200, { signedOut: true });
+        }
+        if (url.pathname === "/v1/me" && req.method === "GET") return send(200, user);
+      }
+
       const jobs = config.jobs;
       if (jobs && url.pathname === "/v1/jobs" && req.method === "POST") {
         const body = (await readJson(req)) as { kind?: unknown; input?: unknown };
         if (typeof body?.kind !== "string" || !jobs.runner.kinds().includes(body.kind)) {
           throw new HttpError(400, "unknown_job_kind", `Job kind must be one of: ${jobs.runner.kinds().join(", ")}.`);
         }
-        // ponytail: submitter is "local" until ECO-02.004 authenticates callers.
-        const job = await jobs.store.create(body.kind, body.input ?? null, "local");
+        const perm = JOB_PERMISSIONS[body.kind] ?? ADMIN_ONLY;
+        if (!allowed(perm.area, perm.capability)) return deny(403, "forbidden", "Your role cannot run this kind of job.");
+        const job = await jobs.storeFor(user?.companyId).create(body.kind as string, body.input ?? null, user?.id ?? "local");
         void jobs.runner.tick();
         return send(202, job);
       }
       const match = url.pathname.match(/^\/v1\/jobs\/([0-9a-f-]{36})(\/cancel)?$/);
       if (jobs && match) {
+        const store = jobs.storeFor(user?.companyId);
+        const job = await store.get(match[1]);
+        if (!job) return deny(404, "not_found", "No such job.");
+        const perm = JOB_PERMISSIONS[job.kind] ?? ADMIN_ONLY;
         if (req.method === "GET" && !match[2]) {
-          const job = await jobs.store.get(match[1]);
-          return job ? send(200, job) : send(404, { error: { code: "not_found", message: "No such job." } });
+          return allowed(perm.area, "view") ? send(200, job) : deny(403, "forbidden", "Your role cannot read this job.");
         }
         if (req.method === "POST" && match[2]) {
-          const ok = await jobs.runner.cancel(match[1]);
-          return ok ? send(202, await jobs.store.get(match[1])) : send(409, { error: { code: "not_cancellable", message: "The job does not exist or has already finished." } });
+          const own = !config.auth || job.submittedBy === user?.id;
+          if (!own && !allowed(perm.area, "approve")) return deny(403, "forbidden", "Only the submitter or an approver can cancel this job.");
+          const ok = await jobs.runner.cancel(job.id);
+          return ok ? send(202, await store.get(job.id)) : deny(409, "not_cancellable", "The job has already finished.");
         }
       }
-      send(404, { error: { code: "not_found", message: "No such route." } });
+
+      const rec = url.pathname.match(/^\/v1\/records\/([a-z0-9_]+)(?:\/([^/]+))?$/);
+      if (config.records && user && rec && req.method === "GET") {
+        const area = (MASTERDATA_COLLECTION_POLICY_AREAS as Record<string, string>)[rec[1]];
+        if (!area) return deny(404, "not_found", "No such collection.");
+        if (!allowed(area, "view")) return deny(403, "forbidden", "Your role cannot read this collection.");
+        const store = config.records(user.companyId);
+        if (!rec[2]) return send(200, await store.list(rec[1]));
+        const found = await store.get(rec[1], decodeURIComponent(rec[2]));
+        return found ? send(200, found) : deny(404, "not_found", "No such record.");
+      }
+      deny(404, "not_found", "No such route.");
     } catch (e) {
-      if (e instanceof HttpError) return send(e.status, { error: { code: e.code, message: e.message } });
-      send(500, { error: { code: "internal", message: "Unexpected server error." } });
+      if (e instanceof HttpError) return deny(e.status, e.code, e.message);
+      deny(500, "internal", "Unexpected server error.");
+    } finally {
+      if (config.auth && url.pathname.startsWith("/v1/")) {
+        void config.auth.logAccess({ user, method: req.method ?? "?", path: url.pathname, status, remote: req.socket.remoteAddress }).catch(() => {});
+      }
     }
   });
 }
