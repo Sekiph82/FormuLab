@@ -2,7 +2,8 @@
 //!
 //! The desktop keeps working when the network does not:
 //! - a stable device identity (`X-Device-Id`) and the client version (`X-Client-Version`) go with every call;
-//! - the server bearer token lives in the OS credential store, never in a file or the renderer;
+//! - the server tokens are kept in client.db only sealed (ChaCha20-Poly1305) with a key held in the OS
+//!   credential store, and never reach the renderer (IdP tokens outgrow a Windows credential entry);
 //! - server records are cached locally, encrypted (ChaCha20-Poly1305) with a key held in the OS
 //!   credential store, readable only while a server sign-in is held and dropped when another
 //!   server/company/user signs in;
@@ -438,11 +439,34 @@ fn current_user(conn: &Connection) -> Result<Option<ServerUser>, String> {
     Ok(get_cfg(conn, "user")?.and_then(|s| serde_json::from_str(&s).ok()))
 }
 
+fn to_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn from_hex(s: &str) -> Result<Vec<u8>, String> {
+    (0..s.len())
+        .step_by(2)
+        .map(|i| s.get(i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok()).ok_or_else(|| "the stored sign-in is damaged".to_string()))
+        .collect()
+}
+
+/// Sign-in tokens are sealed with the cache key (which lives in the OS credential store) and kept
+/// in client.db. Windows Credential Manager holds at most 2560 bytes (1280 UTF-16 characters) per
+/// entry, and company IdP access tokens are longer (Keycloak: about 1.5 KB).
+fn put_sealed(conn: &Connection, k: &str, secret: &str) -> Result<(), String> {
+    let (nonce, ct) = seal(&cache_key(conn)?, secret.as_bytes())?;
+    set_cfg(conn, k, Some(&format!("{}.{}", to_hex(&nonce), to_hex(&ct))))
+}
+
+fn get_sealed(conn: &Connection, k: &str) -> Result<Option<zeroize::Zeroizing<String>>, String> {
+    let Some(v) = get_cfg(conn, k)? else { return Ok(None) };
+    let (nonce, ct) = v.split_once('.').ok_or("the stored sign-in is damaged")?;
+    let plain = open_sealed(&cache_key(conn)?, &from_hex(nonce)?, &from_hex(ct)?)?;
+    String::from_utf8(plain).map(|s| Some(zeroize::Zeroizing::new(s))).map_err(|_| "the stored sign-in is damaged".to_string())
+}
+
 fn bearer_token(conn: &Connection) -> Result<Option<zeroize::Zeroizing<String>>, String> {
-    match get_cfg(conn, "token_ref")? {
-        None => Ok(None),
-        Some(r) => crate::credential_store::read_internal_secret(&r).map(Some),
-    }
+    get_sealed(conn, "token_sealed")
 }
 
 fn cache_key(conn: &Connection) -> Result<[u8; 32], String> {
@@ -468,20 +492,22 @@ fn status_of(conn: &Connection, app: &AppHandle) -> Result<ClientStatus, String>
         device_id: device_id(conn)?,
         client_version: client_version(app),
         user: current_user(conn)?,
-        signed_in: get_cfg(conn, "token_ref")?.is_some(),
+        signed_in: get_cfg(conn, "token_sealed")?.is_some(),
         outbox: list_outbox(conn)?,
         server_url_locked: crate::enterprise::load().ok().flatten().is_some_and(|e| e.lock_server_url),
     })
 }
 
 fn forget_token(conn: &Connection) -> Result<(), String> {
+    // token_ref/refresh_ref: sign-ins stored in the OS credential store before tokens were sealed.
     for k in ["token_ref", "refresh_ref"] {
         if let Some(r) = get_cfg(conn, k)? {
             let _ = crate::credential_store::delete_internal_secret(&r);
         }
         set_cfg(conn, k, None)?;
     }
-    Ok(())
+    set_cfg(conn, "token_sealed", None)?;
+    set_cfg(conn, "refresh_sealed", None)
 }
 
 /// Store a new server session for `user`; the cache belongs to the previous server/company/user and is
@@ -492,30 +518,23 @@ fn adopt_session(conn: &Connection, url: &str, user: &ServerUser, bearer: &str, 
         conn.execute("DELETE FROM cache", []).map_err(|e| e.to_string())?;
     }
     forget_token(conn)?;
-    set_cfg(conn, "token_ref", Some(&crate::credential_store::store_internal_secret(bearer)?))?;
+    put_sealed(conn, "token_sealed", bearer)?;
     if let Some(r) = refresh {
-        set_cfg(conn, "refresh_ref", Some(&crate::credential_store::store_internal_secret(r)?))?;
+        put_sealed(conn, "refresh_sealed", r)?;
     }
     set_cfg(conn, "user", Some(&serde_json::to_string(user).map_err(|e| e.to_string())?))
 }
 
 /// Company sign-in: replace an expired access token using the refresh token. False when not possible.
 fn try_refresh(conn: &Connection) -> Result<bool, String> {
-    let (Some(r), Some(endpoint), Some(client_id)) = (get_cfg(conn, "refresh_ref")?, get_cfg(conn, "idp_token_endpoint")?, get_cfg(conn, "idp_client_id")?) else {
+    let (Some(refresh), Some(endpoint), Some(client_id)) = (get_sealed(conn, "refresh_sealed")?, get_cfg(conn, "idp_token_endpoint")?, get_cfg(conn, "idp_client_id")?) else {
         return Ok(false);
     };
-    let refresh = crate::credential_store::read_internal_secret(&r)?;
     let Ok(tokens) = token_request(&endpoint, &[("grant_type", "refresh_token"), ("refresh_token", refresh.as_str()), ("client_id", client_id.as_str())]) else {
         return Ok(false);
     };
-    for k in ["token_ref", "refresh_ref"] {
-        if let Some(old) = get_cfg(conn, k)? {
-            let _ = crate::credential_store::delete_internal_secret(&old);
-        }
-    }
-    set_cfg(conn, "token_ref", Some(&crate::credential_store::store_internal_secret(&tokens.access_token)?))?;
-    let next_refresh = tokens.refresh_token.as_deref().unwrap_or(refresh.as_str()).to_string();
-    set_cfg(conn, "refresh_ref", Some(&crate::credential_store::store_internal_secret(&next_refresh)?))?;
+    put_sealed(conn, "token_sealed", &tokens.access_token)?;
+    put_sealed(conn, "refresh_sealed", tokens.refresh_token.as_deref().unwrap_or(refresh.as_str()))?;
     Ok(true)
 }
 
@@ -1103,6 +1122,24 @@ mod tests {
             }
         });
         (url, seen)
+    }
+
+    /// A Keycloak access token (~1.5 KB) is longer than one Windows credential entry holds; the
+    /// tokens are sealed into client.db instead, and only the 32-byte key uses the OS store.
+    #[test]
+    fn long_idp_tokens_are_sealed_in_the_client_db() {
+        let (_dir, conn) = temp_db();
+        let user = ServerUser { id: "usr_1".into(), company_id: "povu".into(), username: "owner".into(), display_name: "Owner".into(), role: "owner".into(), idp_subject: Some("sub".into()) };
+        let access = "a".repeat(4000);
+        adopt_session(&conn, "http://127.0.0.1:1", &user, &access, Some("r-token")).unwrap();
+        assert_eq!(bearer_token(&conn).unwrap().unwrap().as_str(), access);
+        assert_eq!(get_sealed(&conn, "refresh_sealed").unwrap().unwrap().as_str(), "r-token");
+        let stored: String = conn.query_row("SELECT group_concat(v) FROM config", [], |r| r.get(0)).unwrap();
+        assert!(!stored.contains("aaaa") && !stored.contains("r-token"), "tokens are never stored in clear");
+        forget_token(&conn).unwrap();
+        assert!(bearer_token(&conn).unwrap().is_none());
+        assert!(get_sealed(&conn, "refresh_sealed").unwrap().is_none());
+        let _ = crate::credential_store::delete_internal_secret(&get_cfg(&conn, "cache_key_ref").unwrap().unwrap());
     }
 
     fn session<'a>(url: &'a str) -> Session<'a> {

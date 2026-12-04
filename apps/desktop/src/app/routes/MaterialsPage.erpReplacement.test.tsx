@@ -2,7 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MaterialsPage } from "./MaterialsPage";
+import { MaterialsPage, describeErpRecord } from "./MaterialsPage";
 
 const bridge = { listRecords: vi.fn(), erp: vi.fn() };
 vi.mock("@/lib/masterdata", () => ({
@@ -61,5 +61,16 @@ describe("MaterialsPage — ERP replacement", () => {
     await user.click(await screen.findByRole("button", { name: "Suppliers" }));
     expect(await screen.findByTestId("erp-owned-note")).toHaveTextContent(/provisional/);
     expect(screen.getByRole("button", { name: /New supplier/ })).toBeInTheDocument();
+  });
+});
+
+describe("describeErpRecord", () => {
+  it("reads the ERP feed's flat supplier_price as it arrives (gate run, sequence 635)", () => {
+    const data = { id: "248eb9f4", moq: 200, uom: "kg", currency: "KES", unit_price: 179, valid_from: "2026-12-10", valid_to: null, supplier_id: "8d63b0be", material_id: "07e5ee0c" };
+    expect(describeErpRecord({ recordId: "248eb9f4", version: 2, data })).toEqual({ code: "248eb9f4", description: "179 KES / kg", effectiveFrom: "2026-12-10" });
+  });
+
+  it("leaves a missing price and date missing", () => {
+    expect(describeErpRecord({ recordId: "x", version: 1, data: { currency: "KES" } })).toEqual({ code: "x", description: "—", effectiveFrom: null });
   });
 });

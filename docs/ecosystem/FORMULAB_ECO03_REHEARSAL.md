@@ -72,6 +72,8 @@ The production approvals, GHS reviews and SDS reviews used here are **rehearsal 
 7. **An idle-expired desktop session was not shown.** After an hour without activity the local session ends (`SESSION_IDLE_TIMEOUT_SECS`), but the screen still looked signed in while every call was refused. For example, the FormuLab Server card silently disappeared.
    - The desktop now checks every minute, and when the window regains focus, through `session_alive`. That command does not refresh the idle clock, so the check never keeps a session alive.
    - When the session has ended, the desktop returns to sign-in with a notice.
+8. **A Keycloak sign-in could not be kept on Windows (owner's run).** The desktop stored each server token as one Windows Credential Manager entry, which holds at most 2560 bytes (1280 UTF-16 characters). A Keycloak access token is about 1.5 KB (1462 characters measured), so the owner's first sign-in ended with "OS credential storage is unavailable". The stand-in IdP's short tokens had hidden this. Tokens are now sealed (ChaCha20-Poly1305) in the desktop's client.db with the key already used for the offline cache, and only that key lives in the OS store. Older sign-ins stored the old way are removed on the next sign-in.
+9. **ERP prices showed no price or date (owner's run).** The Price history tab read the price in the command's shape (`price.amount`, `effective_from`), but the ERP feed sends a flat supplier_price (`unit_price`, `currency`, `uom`, `valid_from`). It now reads both shapes; a value the record does not carry is still shown as missing.
 
 **ERP (fixed by the ERP lead the same day):**
 
@@ -139,9 +141,16 @@ This run was made while the owner slept. The ERP agent decided routine questions
 - **ERP device registration does not apply to FormuLab desktops.** A FormuLab desktop never calls the ERP directly: the server calls it with its service token and passes the person as `issued_by`.
 - The rehearsal workstation can now hand the authorization URL to an external "browser" (`FORMULAB_REH_BROWSER`) for an IdP with a real login form. The test browser used here logged in only as the synthetic buyer.
 
-**Waiting on the owner:**
+**The owner's own sign-in (K6):** the owner signed in to the desktop locally and then, through Keycloak in Chrome, with his own password and TOTP. Nobody else typed or saw them. Before that, the server account `owner` (role `owner`, company `povu`) was created with a random password that was never shown or kept, so it can only be reached through Keycloak, and linked to the owner's Keycloak subject `5c783de2-…` (read by the ERP lead from the gate ERP's identity links). The first attempt found defect 8; after the fix the owner signed in again and the desktop showed "Signed in as POVU owner (owner, povu)". The desktop was then closed and rebuilt with the defect 9 fix, and on restart it was still signed in through Keycloak and synchronized (09:36), so the sealed sign-in survives a restart. The screens were then driven on the owner's desktop. Nothing was changed or moved to the server: "Move to server" was not used.
 
-- The owner's own first Keycloak sign-in to FormuLab, and the same screens captured under Keycloak. (The ERP decision on `55973bb4` is done: K5.)
+**Screens** (`docs/screenshots/ECO-03.011-Keycloak/`):
+
+| Screenshot | Shows |
+|---|---|
+| `01-owner-signed-in-erp-status.png` | Settings > General > FormuLab Server: signed in as POVU owner (owner, povu) through Keycloak. ERP status: last synchronization and counts (crosswalk 8, material 526, packaging_item 1, product 3, supplier 8, supplier_price 1, warehouse 1). |
+| `02-price-history-erp-v2.png` | Price history, replaced by the ERP: supplier_price `248eb9f4-…` at version 2, the price the owner approved (K5): `179 KES / kg` from 2026-12-10 (after the defect 9 fix; before it, price and date read "—"). |
+| `03-approval-release-panel.png` | Approval > Release to the ERP on the owner's project: no version has a production approval yet (honest empty state on owner data). |
+| `04-suppliers-from-erp.png` | Suppliers, replaced by the ERP: the eight ERP suppliers, read-only, no local "New supplier" or Import. |
 
 ## Not covered by this rehearsal
 

@@ -687,7 +687,7 @@ interface ErpProjectionRow {
 }
 
 const refCode = (v: unknown) => (v && typeof v === "object" && typeof (v as { code?: unknown }).code === "string" ? (v as { code: string }).code : null);
-const amountOf = (v: unknown, a: "amount" | "value", b: "currency" | "unit") => {
+const amountOf = (v: unknown, a: string, b: string) => {
   const o = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
   return o && o[a] != null && o[b] != null ? `${String(o[a])} ${String(o[b])}` : null;
 };
@@ -698,14 +698,15 @@ export function describeErpRecord(row: ErpProjectionRow): { code: string; descri
   const supplier = refCode(d.supplier);
   const item = refCode(d.item);
   const code = typeof d.code === "string" ? d.code : supplier && item ? `${supplier} · ${item}` : row.recordId;
-  const price = amountOf(d.price, "amount", "currency");
-  const per = amountOf(d.per, "value", "unit");
+  // Command payload shape (price/per) or the ERP feed's flat supplier_price (unit_price, currency, uom, valid_from).
+  const price = amountOf(d.price, "amount", "currency") ?? amountOf(d, "unit_price", "currency");
+  const per = amountOf(d.per, "value", "unit") ?? (typeof d.uom === "string" ? d.uom : null);
   const parts = [
     typeof d.name === "string" ? d.name : null,
     price ? (per ? `${price} / ${per}` : price) : null,
     typeof d.status === "string" ? d.status : null,
   ].filter((p): p is string => p !== null);
-  return { code, description: parts.length ? parts.join(" · ") : "—", effectiveFrom: typeof d.effective_from === "string" ? d.effective_from : null };
+  return { code, description: parts.length ? parts.join(" · ") : "—", effectiveFrom: typeof d.effective_from === "string" ? d.effective_from : typeof d.valid_from === "string" ? d.valid_from : null };
 }
 
 /** ECO-03.009: read-only view of the ERP's records for a collection the ERP now maintains. */
