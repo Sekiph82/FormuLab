@@ -131,6 +131,7 @@ This run was made while the owner slept. The ERP agent decided routine questions
 | K3 | FormuLab → ERP | Buyer proposal `55973bb4-…` from the workstation outbox | supplier_price `248eb9f4-…` at `expected_version` 1, 179.00 KES per 1 kg from 2026-12-10 → `pending_approval`, issued by the buyer's subject. |
 | K2a | Both | Buyer sign-in again with `offline_access` | Passed; the outbox still shows `55973bb4` as `pending_approval`. |
 | K4 | Negative | Tokens FormuLab must refuse | Service token (audience `povu-erp-api`), tampered token, no token: each 401 on `/v1/me`. |
+| K5 | ERP → FormuLab | The owner's ERP decision on `55973bb4` | The owner approved it himself in the ERP web UI as `povu_owner`, signed in through Keycloak with his own password and TOTP (ERP: `decided_by=povu_owner`, audit event `ECOSYSTEM_PROPOSAL_DECIDED`). The FormuLab Server's decision poll moved the command from `pending_approval` to `applied` (record `248eb9f4-…`), and the next feed tick applied supplier_price `248eb9f4-…` version 2 at sequence 635: 179 KES per kg, valid from 2026-12-10. No agent acted for the owner. |
 
 **Findings:**
 
@@ -140,8 +141,7 @@ This run was made while the owner slept. The ERP agent decided routine questions
 
 **Waiting on the owner:**
 
-- The ERP decision on `55973bb4`. In this gate the only person who can approve is the owner.
-- The owner's own first Keycloak sign-in, and the same screens captured under Keycloak.
+- The owner's own first Keycloak sign-in to FormuLab, and the same screens captured under Keycloak. (The ERP decision on `55973bb4` is done: K5.)
 
 ## Not covered by this rehearsal
 
