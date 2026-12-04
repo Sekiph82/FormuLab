@@ -8,6 +8,7 @@ import {
 } from "@formulab/shared";
 import { listRecords, openSupplierDocumentPdf } from "@/lib/masterdata";
 import { Badge, Card } from "./ui";
+import { UploadSummaryTable } from "./UploadSummaryTable";
 
 export function SupplierAcquiredDocumentsScreen() {
   const { t } = useTranslation("session");
@@ -61,6 +62,7 @@ export function SupplierAcquiredDocumentsScreen() {
       {loadFailed && <p role="alert" className="text-[11px] text-error">{t("dataExchange.connectors.acquiredDocuments.loadError")}</p>}
       {feedback && <p role="alert" className="mb-2 text-[11px] text-error">{feedback}</p>}
       {!loading && !loadFailed && documents.length === 0 && <p className="text-[11px] text-muted">{t("dataExchange.connectors.acquiredDocuments.empty")}</p>}
+      {!loading && !loadFailed && documents.length > 0 && <UploadSummaryTable documents={documents} kinds={["FORMULATION", "SDS", "TDS"]} />}
       <div className="space-y-2">
         {documents.map((document) => {
           const linkedEvidence = evidenceByAcquisition.get(document.code);

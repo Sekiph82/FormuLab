@@ -96,7 +96,7 @@ describe("DBUI8/CFUI5: DATABASE Source Explorer renders real PK/FK/type/nullabil
     await user.click(screen.getByRole("button", { name: "Connections" }));
     await user.click(await screen.findByRole("button", { name: "Local ERP SQLite" }));
 
-    await waitFor(() => expect(screen.getByRole("combobox")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Table / view" })).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Test / Discover" }));
 
     // Never the old "no production database driver" limitation message.

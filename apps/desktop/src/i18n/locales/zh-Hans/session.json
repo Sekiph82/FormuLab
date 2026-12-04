@@ -3290,6 +3290,16 @@
         "openPdf": "Open PDF",
         "opening": "Opening…",
         "openError": "Could not open document {{document}}.",
+        "summary": {
+          "type": "Document type",
+          "last": "Last upload ({{date}})",
+          "total": "Total so far",
+          "kind": {
+            "FORMULATION": "Formulation",
+            "SDS": "SDS",
+            "TDS": "TDS"
+          }
+        },
         "parserStatus": {
           "not_started": "Not started",
           "completed": "Completed",
@@ -3389,7 +3399,12 @@
         "testing": "Testing…"
       },
       "explorer": {
-        "selectConnection": "Select a connection to explore its source.",
+        "intro": "导入前查看外部数据源的内容：字段、类型、示例行以及记录的标识方式。选择已保存的连接，或无需设置直接打开文件快速查看。",
+        "savedConnection": "已保存的连接",
+        "chooseConnection": "— 选择连接 —",
+        "noConnections": "尚无已保存的连接。请在“连接”中添加，或在此处打开文件快速查看。",
+        "quickLook": "快速查看文件",
+        "unsupportedFile": "无法读取此文件类型。支持：{{kinds}}。",
         "selectFile": "Choose a file",
         "uploadFile": "Choose file",
         "sheet": "Sheet",

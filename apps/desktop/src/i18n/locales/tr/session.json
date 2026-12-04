@@ -3290,6 +3290,16 @@
         "openPdf": "PDF’yi aç",
         "opening": "Açılıyor…",
         "openError": "{{document}} belgesi açılamadı.",
+        "summary": {
+          "type": "Belge türü",
+          "last": "Son yükleme ({{date}})",
+          "total": "Şimdiye kadar toplam",
+          "kind": {
+            "FORMULATION": "Formülasyon",
+            "SDS": "SDS",
+            "TDS": "TDS"
+          }
+        },
         "parserStatus": {
           "not_started": "Başlatılmadı",
           "completed": "Tamamlandı",
@@ -3389,7 +3399,12 @@
         "testing": "Test ediliyor…"
       },
       "explorer": {
-        "selectConnection": "Kaynağını incelemek için bir bağlantı seçin.",
+        "intro": "İçe aktarmadan önce dış bir veri kaynağının içine bakın: alanları, türleri, örnek satırları ve kayıtların nasıl tanımlandığı. Kayıtlı bir bağlantı seçin ya da kurulum yapmadan hızlıca bakmak için bir dosya açın.",
+        "savedConnection": "Kayıtlı bağlantı",
+        "chooseConnection": "— bir bağlantı seçin —",
+        "noConnections": "Henüz kayıtlı bağlantı yok. Connections sekmesinden ekleyin ya da hızlı bakış için buradan bir dosya açın.",
+        "quickLook": "Dosyaya hızlı bakış",
+        "unsupportedFile": "Bu dosya türü okunamıyor. Desteklenenler: {{kinds}}.",
         "selectFile": "Bir dosya seçin",
         "uploadFile": "Dosya seç",
         "sheet": "Sayfa",

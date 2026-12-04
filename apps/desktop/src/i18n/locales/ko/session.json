@@ -3290,6 +3290,16 @@
         "openPdf": "Open PDF",
         "opening": "Opening…",
         "openError": "Could not open document {{document}}.",
+        "summary": {
+          "type": "Document type",
+          "last": "Last upload ({{date}})",
+          "total": "Total so far",
+          "kind": {
+            "FORMULATION": "Formulation",
+            "SDS": "SDS",
+            "TDS": "TDS"
+          }
+        },
         "parserStatus": {
           "not_started": "Not started",
           "completed": "Completed",
@@ -3389,7 +3399,12 @@
         "testing": "Testing…"
       },
       "explorer": {
-        "selectConnection": "Select a connection to explore its source.",
+        "intro": "가져오기 전에 외부 데이터 소스의 내용을 확인합니다: 필드, 유형, 샘플 행, 레코드 식별 방식. 저장된 연결을 선택하거나 설정 없이 파일을 열어 빠르게 살펴보세요.",
+        "savedConnection": "저장된 연결",
+        "chooseConnection": "— 연결 선택 —",
+        "noConnections": "저장된 연결이 아직 없습니다. 연결 탭에서 추가하거나 여기에서 파일을 열어 빠르게 살펴보세요.",
+        "quickLook": "파일 빠르게 보기",
+        "unsupportedFile": "이 파일 형식은 읽을 수 없습니다. 지원 형식: {{kinds}}.",
         "selectFile": "Choose a file",
         "uploadFile": "Choose file",
         "sheet": "Sheet",

@@ -1,10 +1,16 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ConnectorConnection, ConnectorResult, DatabaseEntityDescription, SourceSchema } from "@formulab/shared";
+import { CONNECTOR_FILE_KINDS, type ConnectorConnection, type ConnectorFileKind, type ConnectorResult, type DatabaseEntityDescription, type SourceSchema } from "@formulab/shared";
 import { discoverFileEntities, inspectFile } from "@/lib/connectorFileInspect";
 import { describeDatabaseTable, inspectDatabaseTable, listDatabaseTables, type DatabaseTableOption } from "@/lib/connectorDatabaseInspect";
 import { testRestConnection } from "@/lib/connectorTest";
-import { saveConnection } from "@/lib/connectorConnections";
+import { loadConnections, newConnection, saveConnection } from "@/lib/connectorConnections";
+
+/** File kind from the file name's extension; null when the connector engine cannot read it. */
+export function fileKindOf(name: string): ConnectorFileKind | null {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  return (CONNECTOR_FILE_KINDS as readonly string[]).includes(ext) ? (ext as ConnectorFileKind) : null;
+}
 import { Badge, Card, Empty, Field, inputCls, Table } from "./ui";
 
 /** Section 8/9/10 — real Source Explorer: FILE, REST_API, and DATABASE
@@ -14,11 +20,14 @@ import { Badge, Card, Empty, Field, inputCls, Table } from "./ui";
  *  real `describeEntity()` metadata already returned — never a second,
  *  React-local schema-discovery algorithm. */
 export function SourceExplorerScreen({
-  connection,
+  connection: selectedConnection,
+  onSelectConnection,
   onInspected,
   onCreateMappingProfile,
 }: {
   connection: ConnectorConnection | null;
+  /** Picks a saved connection from this page, so the explorer never needs a detour through Connections. */
+  onSelectConnection?: (connection: ConnectorConnection) => void;
   /** Section 11 — publishes a successful inspection's real schema/entity
    *  upward so Mapping Profiles can consume it, without a second
    *  persistence store for transient inspection state. */
@@ -36,6 +45,17 @@ export function SourceExplorerScreen({
   const [dbTables, setDbTables] = useState<DatabaseTableOption[]>([]);
   const [dbTable, setDbTable] = useState("");
   const [dbDescription, setDbDescription] = useState<DatabaseEntityDescription | null>(null);
+  const [saved, setSaved] = useState<ConnectorConnection[]>([]);
+  // Quick look: an unsaved FILE connection for one file, so a file can be inspected with no setup.
+  // It is never persisted (no test status, no mapping profile).
+  const [quickLook, setQuickLook] = useState<ConnectorConnection | null>(null);
+  const connection = quickLook ?? selectedConnection;
+
+  useEffect(() => {
+    void loadConnections()
+      .then((rows) => setSaved(rows.filter((c) => !c.archived)))
+      .catch(() => setSaved([]));
+  }, []);
 
   useEffect(() => {
     setDbTables([]);
@@ -51,13 +71,86 @@ export function SourceExplorerScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connection?.code, connection?.database]);
 
-  if (!connection) {
-    return (
-      <Card title={t("dataExchange.connectors.tabs.explorer")}>
-        <Empty text={t("dataExchange.connectors.explorer.selectConnection")} />
-      </Card>
-    );
-  }
+  const resetInspection = () => {
+    setFile(null);
+    setSheetOptions([]);
+    setEntity("");
+    setMessage(null);
+    setSchema(null);
+    setStaged(null);
+    setDbDescription(null);
+  };
+
+  const onFilePicked = async (picked: File, kind: ConnectorFileKind | undefined) => {
+    setFile(picked);
+    setMessage(null);
+    if (kind === "xlsx") {
+      const sheets = await discoverFileEntities(picked, "xlsx");
+      setSheetOptions(sheets);
+      setEntity(sheets[0] ?? "");
+    } else {
+      setSheetOptions([]);
+      setEntity("");
+    }
+  };
+
+  const onQuickLook = async (picked: File) => {
+    resetInspection();
+    const kind = fileKindOf(picked.name);
+    if (!kind) {
+      setQuickLook(null);
+      setMessage({ ok: false, text: t("dataExchange.connectors.explorer.unsupportedFile", { kinds: CONNECTOR_FILE_KINDS.join(", ") }) });
+      return;
+    }
+    // eslint-disable-next-line i18next/no-literal-string -- connector type / source system id values, not display text
+    setQuickLook({ ...newConnection(picked.name, "FILE", "quick-look", "local"), fileKind: kind });
+    await onFilePicked(picked, kind);
+  };
+
+  const picker = (
+    <Card title={t("dataExchange.connectors.tabs.explorer")}>
+      <p className="mb-3 text-[11px] text-muted">{t("dataExchange.connectors.explorer.intro")}</p>
+      <div className="flex flex-wrap items-end gap-4">
+        {saved.length > 0 ? (
+          <Field label={t("dataExchange.connectors.explorer.savedConnection")}>
+            <select
+              aria-label={t("dataExchange.connectors.explorer.savedConnection")}
+              value={quickLook ? "" : (selectedConnection?.code ?? "")}
+              onChange={(e) => {
+                const picked = saved.find((c) => c.code === e.target.value);
+                if (!picked) return;
+                resetInspection();
+                setQuickLook(null);
+                onSelectConnection?.(picked);
+              }}
+              className={inputCls}
+            >
+              <option value="">{t("dataExchange.connectors.explorer.chooseConnection")}</option>
+              {saved.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name} ({c.connectorType})
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : (
+          <p className="text-[11px] text-muted">{t("dataExchange.connectors.explorer.noConnections")}</p>
+        )}
+        <Field label={t("dataExchange.connectors.explorer.quickLook")}>
+          <input
+            type="file"
+            accept={CONNECTOR_FILE_KINDS.map((k) => `.${k}`).join(",")}
+            aria-label={t("dataExchange.connectors.explorer.quickLook")}
+            onChange={(e) => e.target.files?.[0] && void onQuickLook(e.target.files[0])}
+            className="text-[11px]"
+          />
+        </Field>
+      </div>
+      {!connection && message && <p className="mt-2 rounded-input border border-error/40 px-2 py-1.5 text-[11px] text-error">{message.text}</p>}
+    </Card>
+  );
+
+  if (!connection) return picker;
 
   // Section 28/STATUS1-STATUS3 — a real Source Explorer inspection is
   // itself a real connection test; its outcome persists to the SAVED
@@ -65,23 +158,11 @@ export function SourceExplorerScreen({
   // genuine successful/failed round trip). Best-effort: a persistence
   // failure here must never block the inspection result already shown.
   const persistTestResult = async (ok: boolean, resultMessage: string) => {
+    if (quickLook) return; // a quick look is never a saved connection
     try {
       await saveConnection({ ...connection, status: ok ? "ready" : "error", lastTestedAt: new Date().toISOString(), lastTestMessage: resultMessage });
     } catch {
       /* best-effort status persistence — the inspection result itself already rendered */
-    }
-  };
-
-  const onFilePicked = async (picked: File) => {
-    setFile(picked);
-    setMessage(null);
-    if (connection.fileKind === "xlsx") {
-      const sheets = await discoverFileEntities(picked, "xlsx");
-      setSheetOptions(sheets);
-      setEntity(sheets[0] ?? "");
-    } else {
-      setSheetOptions([]);
-      setEntity("");
     }
   };
 
@@ -99,7 +180,7 @@ export function SourceExplorerScreen({
       // entity `inspectFile()`/`createFileConnector()` actually used,
       // permanently failing `validateMappingProfile()`'s own
       // `source_entity_not_found` check for any profile prefilled from it.
-      if (result.schema) onInspected?.(result.schema.entities[0]?.entity ?? entity, result.schema, result.staged ?? null);
+      if (result.schema && !quickLook) onInspected?.(result.schema.entities[0]?.entity ?? entity, result.schema, result.staged ?? null);
       await persistTestResult(result.ok, result.message);
     } finally {
       setBusy(false);
@@ -144,6 +225,7 @@ export function SourceExplorerScreen({
 
   return (
     <div className="space-y-3">
+      {picker}
       <Card title={t("dataExchange.connectors.explorer.header")}>
         <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
           <Info label={connection.name} sub={connection.connectorType} />
@@ -158,7 +240,7 @@ export function SourceExplorerScreen({
               <input
                 type="file"
                 aria-label={t("dataExchange.connectors.explorer.uploadFile")}
-                onChange={(e) => e.target.files?.[0] && void onFilePicked(e.target.files[0])}
+                onChange={(e) => e.target.files?.[0] && void (quickLook ? onQuickLook(e.target.files[0]) : onFilePicked(e.target.files[0], connection.fileKind))}
                 className="text-[11px]"
               />
             </Field>
@@ -250,7 +332,7 @@ export function SourceExplorerScreen({
         <Card
           title={t("dataExchange.connectors.explorer.schema")}
           actions={
-            onCreateMappingProfile && (
+            onCreateMappingProfile && !quickLook && (
               <button onClick={onCreateMappingProfile} className="rounded-input bg-accent px-2.5 py-1.5 text-[11px] font-medium text-accent-fg hover:opacity-90">
                 {t("dataExchange.connectors.explorer.createMappingProfile")}
               </button>

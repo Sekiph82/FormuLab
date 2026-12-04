@@ -100,6 +100,7 @@ export function ConnectorManagementShell({ actorUserId, actorRole }: { actorUser
       {tab === "explorer" && (
         <SourceExplorerScreen
           connection={selected}
+          onSelectConnection={setSelected}
           onInspected={(entity, schema, staged) => selected && setLastInspection({ sourceSystemId: selected.sourceSystemId, entity, schema, staged })}
           onCreateMappingProfile={() => {
             // eslint-disable-next-line i18next/no-literal-string -- ConnectorTab literal value, not display text

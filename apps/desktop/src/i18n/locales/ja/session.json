@@ -3290,6 +3290,16 @@
         "openPdf": "Open PDF",
         "opening": "Opening…",
         "openError": "Could not open document {{document}}.",
+        "summary": {
+          "type": "Document type",
+          "last": "Last upload ({{date}})",
+          "total": "Total so far",
+          "kind": {
+            "FORMULATION": "Formulation",
+            "SDS": "SDS",
+            "TDS": "TDS"
+          }
+        },
         "parserStatus": {
           "not_started": "Not started",
           "completed": "Completed",
@@ -3389,7 +3399,12 @@
         "testing": "Testing…"
       },
       "explorer": {
-        "selectConnection": "Select a connection to explore its source.",
+        "intro": "インポート前に外部データソースの中身を確認します：フィールド、型、サンプル行、レコードの識別方法。保存済みの接続を選ぶか、設定なしでファイルを開いて簡易確認できます。",
+        "savedConnection": "保存済みの接続",
+        "chooseConnection": "— 接続を選択 —",
+        "noConnections": "保存済みの接続はまだありません。「接続」で追加するか、ここでファイルを開いて簡易確認してください。",
+        "quickLook": "ファイルを簡易確認",
+        "unsupportedFile": "このファイル形式は読み取れません。対応形式：{{kinds}}。",
         "selectFile": "Choose a file",
         "uploadFile": "Choose file",
         "sheet": "Sheet",

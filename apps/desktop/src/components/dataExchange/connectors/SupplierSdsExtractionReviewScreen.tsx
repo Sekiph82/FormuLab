@@ -16,6 +16,7 @@ import {
 } from "@formulab/shared";
 import { appendSupplierProductClaimReview, appendSupplierProductEvidenceUpdate, listRecords, readSupplierDocumentPdf } from "@/lib/masterdata";
 import { extractSupplierSdsReview } from "@/lib/supplierSdsReview";
+import { UploadSummaryTable } from "./UploadSummaryTable";
 import { extractSupplierProductDocumentEvidence } from "@/lib/supplierProductExtraction";
 import { createSupplierProductCardVersion, deriveSupplierProductCardId } from "@/lib/supplierProductCards";
 import { SupplierSdsPdfPagePreview } from "./SupplierSdsPdfPagePreview";
@@ -45,6 +46,7 @@ type Candidate = {
 export function SupplierSdsExtractionReviewScreen() {
   const { t } = useTranslation("session");
   const [documents, setDocuments] = useState<SupplierDocumentAcquisition[]>([]);
+  const [allDocuments, setAllDocuments] = useState<SupplierDocumentAcquisition[]>([]);
   const [evidence, setEvidence] = useState<SupplierSdsProductEvidenceRecord[]>([]);
   const [productEvidence, setProductEvidence] = useState<SupplierProductEvidenceRecord[]>([]);
   const [candidateEvidence, setCandidateEvidence] = useState<SupplierProductDocumentEvidence | null>(null);
@@ -69,11 +71,13 @@ export function SupplierSdsExtractionReviewScreen() {
         listRecords("supplier_sds_product_evidence"),
         listRecords("supplier_product_evidence"),
       ]);
-      const sdsDocuments = documentRows.map((row) => supplierDocumentAcquisitionSchema.parse(row))
+      const parsedDocuments = documentRows.map((row) => supplierDocumentAcquisitionSchema.parse(row));
+      const sdsDocuments = parsedDocuments
         .filter((row) => row.documentType === "SDS" || row.documentType === "TDS")
         .sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt));
       const sdsEvidence = evidenceRows.map((row) => supplierSdsProductEvidenceRecordSchema.parse(row));
       const productRecords = productEvidenceRows.map((row) => supplierProductEvidenceRecordSchema.parse(row));
+      setAllDocuments(parsedDocuments);
       setDocuments(sdsDocuments);
       setEvidence(sdsEvidence);
       setProductEvidence(productRecords);
@@ -214,6 +218,7 @@ export function SupplierSdsExtractionReviewScreen() {
       {loading && <p className="text-[11px] text-muted">{t("dataExchange.connectors.sdsReview.loading")}</p>}
       {loadFailed && <p role="alert" className="text-[11px] text-error">{t("dataExchange.connectors.sdsReview.loadError")}</p>}
       {!loading && !loadFailed && documents.length === 0 && <p className="text-[11px] text-muted">{t("dataExchange.connectors.sdsReview.empty")}</p>}
+      {!loading && !loadFailed && allDocuments.length > 0 && <UploadSummaryTable documents={allDocuments} kinds={["SDS"]} />}
       {!loading && !loadFailed && <ProductCardLibrary cards={productCards} acquisitions={documents} records={productEvidence} savingReviewId={savingReviewId} onReviewClaim={saveClaimDecision} onOpenCitation={openPage} />}
       {!loadFailed && documents.length > 0 && (
         <div className="mb-3 flex flex-wrap items-end gap-2">

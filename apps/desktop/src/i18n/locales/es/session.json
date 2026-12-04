@@ -3290,6 +3290,16 @@
         "openPdf": "Open PDF",
         "opening": "Opening…",
         "openError": "Could not open document {{document}}.",
+        "summary": {
+          "type": "Document type",
+          "last": "Last upload ({{date}})",
+          "total": "Total so far",
+          "kind": {
+            "FORMULATION": "Formulation",
+            "SDS": "SDS",
+            "TDS": "TDS"
+          }
+        },
         "parserStatus": {
           "not_started": "Not started",
           "completed": "Completed",
@@ -3389,7 +3399,12 @@
         "testing": "Testing…"
       },
       "explorer": {
-        "selectConnection": "Select a connection to explore its source.",
+        "intro": "Examine una fuente de datos externa antes de importarla: sus campos, tipos, filas de ejemplo y cómo se identifican los registros. Elija una conexión guardada o abra un archivo para un vistazo rápido sin configuración.",
+        "savedConnection": "Conexión guardada",
+        "chooseConnection": "— elija una conexión —",
+        "noConnections": "Aún no hay conexiones guardadas. Añada una en Conexiones o abra aquí un archivo para un vistazo rápido.",
+        "quickLook": "Vistazo rápido a un archivo",
+        "unsupportedFile": "No se puede leer este tipo de archivo. Admitidos: {{kinds}}.",
         "selectFile": "Choose a file",
         "uploadFile": "Choose file",
         "sheet": "Sheet",
