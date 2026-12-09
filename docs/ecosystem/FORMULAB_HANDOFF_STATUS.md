@@ -9,7 +9,7 @@ Owner: FormuLab agent (Claude). Audience: ERP lead (fmcg-erp-system). FormuLab n
 | FormuLab stabilization (ECO-01) | In progress | Confirmed defects and gaps: `docs/ecosystem/FORMULAB_ECO01_VERIFICATION.md` |
 | FormuLab Server (ECO-02) | Not started | Independent of ERP; starts after ECO-01 closure |
 | Commercial collections | Frozen pending ERP ownership (ECO-01.009) | suppliers, material_prices, inventory, exchange_rates, factory_profiles, packaging_components, packaging_boms and label_artworks (`packages/shared/src/engine/commercialOwnership.ts`). No new FormuLab features on them; local entries are labelled provisional; local editing stays until a verified ERP sync replaces it. ERP rows will arrive through Data Exchange with external-id crosswalks; an ERP change to a locally edited row surfaces as `CANONICAL_LOCAL_CONFLICT` for a person to resolve. |
-| ERP contract v1 | **Pinned (ECO-03.001)** | `povu-ecosystem` 1.2.1, `content_sha256` `f43902fe5a61a8e2d93251eacbaf2ef2b3fe155091614d4261d1dbab406bc3bc`, released in fmcg-erp-system `7ab5d8b7`; previously 1.2.0 / `e031a588…efc3` (`7977e97`), 1.1.0 / `ad60eaa5…863c` (`8cdab7f`) and 1.0.0 / `9ad4385e…dad6` (`b77a43f`). Each hash reproduced independently with the `contracts/release.py` rule. |
+| ERP contract v1 | **Pinned (ECO-03.012, 2026-12-09)** | `povu-ecosystem` 1.6.0, `content_sha256` `45ffcb341de84586280cf4bc29d632424fe4276df158f8b2d9a85f4e88a17bd4`, released in fmcg-erp-system `2ce2e06b`; previously 1.2.1 / `f43902fe…bc3bc` (`7ab5d8b7`), 1.2.0 / `e031a588…efc3` (`7977e97`), 1.1.0 / `ad60eaa5…863c` (`8cdab7f`) and 1.0.0 / `9ad4385e…dad6` (`b77a43f`). Each hash reproduced independently with the `contracts/release.py` rule. |
 
 ## What FormuLab needs from the ERP contract (input for ERP-CONTRACT)
 
@@ -26,9 +26,13 @@ Owner: FormuLab agent (Claude). Audience: ERP lead (fmcg-erp-system). FormuLab n
 | Field | Value |
 |---|---|
 | Contract | `povu-ecosystem` |
-| Version | `1.2.1` (current pin) |
-| content_sha256 | `f43902fe5a61a8e2d93251eacbaf2ef2b3fe155091614d4261d1dbab406bc3bc` |
-| Source | `Sekiph82/fmcg-erp-system` `contracts/RELEASE.json` at `7ab5d8b7d202b4dca9622fe546e314f32cd26cdc` |
+| Version | `1.6.0` (current pin, ECO-03.012) |
+| content_sha256 | `45ffcb341de84586280cf4bc29d632424fe4276df158f8b2d9a85f4e88a17bd4` |
+| Source | `Sekiph82/fmcg-erp-system` `contracts/RELEASE.json` at `2ce2e06b` |
+| Verification (1.6.0) | Recomputed by FormuLab from the git tree at `2ce2e06b` (read-only, no checkout): same rule as below; 34 files; result equals the pin. |
+| Change 1.2.1 → 1.6.0 | All additive; no payload or digest FormuLab sends changes. 1.3.0: PackLab QC result and revision evidence commands, entity `packaging_qc_result`. 1.4.0/1.5.0: entity `product_barcode` (GS1 symbology, carton/pallet types). 1.6.0: feed and snapshot entities `bom`, `bom_line`, `lot`, `stock_balance`, `filling_target`, no costs. |
+| FormuLab use of 1.6.0 | The FormuLab Server keeps `bom`, `bom_line`, `lot` and `stock_balance` as read-only projections (`packages/shared/src/engine/erpProjections.ts`; readable under `productionEngineering` and `rawMaterials`). `product_barcode`, `filling_target` and `packaging_qc_result` are PackLab's and are counted as ignored. Local inventory and packaging BOM editing is not retired yet: that waits until availability and BOM features read the projections. |
+| 1.2.1 pin | `f43902fe5a61a8e2d93251eacbaf2ef2b3fe155091614d4261d1dbab406bc3bc` at `7ab5d8b7d202b4dca9622fe546e314f32cd26cdc`, verified as follows: |
 | Verification | Recomputed by FormuLab (read-only, GitHub API): SHA-256 over every file under `contracts/v1/` in sorted path order, each as `<path>\n<sha256 of LF-normalised bytes>\n`; 28 files; result equals the pin. |
 | Change in 1.2.1 | Packaging releases without artifacts only; `formula_release` unchanged. |
 | 1.2.0 pin | `e031a588e6ec0ffa5c11a3a072502b736c49c2ea55693c1ce6219b9fe478efc3` at `7977e97` (27 files, reproduced). |

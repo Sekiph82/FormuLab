@@ -163,4 +163,17 @@ describe("ERP change feed into projections", () => {
     expect(status.entities.find((e) => e.entity === "material")).toMatchObject({ active: 2 });
     (app as Server).close();
   });
+
+  it("keeps contract 1.6.0 BOM, lot and stock projections and ignores PackLab-only entities", async () => {
+    erp.push("bom", 20, "upsert", 1, { bom_code: "BOM-DISH-01", bom_type: "FORMULA", product_id: id(1), base_qty: "1000", base_uom: "kg" });
+    erp.push("bom_line", 21, "upsert", 1, { bom_id: id(20), line_no: 1, component_type: "RAW", item_id: id(1), required_qty: "120", required_uom: "kg" });
+    erp.push("lot", 22, "upsert", 1, { lot_number: "L-0001", expiry_date: "2027-12-01", is_quarantine: false, material_id: id(1) });
+    erp.push("stock_balance", 23, "upsert", 1, { stock_type: "MATERIAL", material_id: id(1), lot_id: id(22), quantity_on_hand: "500", quantity_available: "450", is_blocked: false });
+    erp.push("filling_target", 24, "upsert", 1, { profile_code: "FT-1" });
+    erp.push("product_barcode", 25, "upsert", 1, { gtin: "06001234567890" });
+    expect(await sync.run()).toMatchObject({ applied: 4, ignoredEntities: 2 });
+    expect((await readProjections(pg!.pool, "co", "bom_line", false))[0]!.data).toMatchObject({ bom_id: id(20), required_qty: "120" });
+    expect((await readProjections(pg!.pool, "co", "stock_balance", false))[0]!.data).toMatchObject({ quantity_available: "450" });
+    expect(await readProjections(pg!.pool, "co", "filling_target", true)).toEqual([]);
+  });
 });
