@@ -192,9 +192,12 @@ export function MaterialsPage() {
   }, [inventory]);
 
   const config = TAB_CONFIG[tab];
+  const tabReplaced = isErpOwnedCommercialCollection(config.collection) && erpReplaced.includes(config.collection);
+  // Inventory and packaging BOMs arrive already reshaped from the ERP through listRecords (ECO-03.013) and
+  // keep their own tables; the other replaced collections show the ERP's records as they are.
   const erpEntity =
-    isErpOwnedCommercialCollection(config.collection) && erpReplaced.includes(config.collection)
-      ? ERP_REPLACEMENTS[config.collection]
+    tabReplaced && config.collection !== "inventory" && config.collection !== "packaging_boms"
+      ? ERP_REPLACEMENTS[config.collection as keyof typeof ERP_REPLACEMENTS]
       : null;
   useEffect(() => {
     if (!erpEntity) return setErpRows(null);
@@ -396,7 +399,7 @@ export function MaterialsPage() {
             <Plus size={13} /> {t("packaging.newComponent")}
           </button>
         )}
-        {tab === "packagingBoms" && (
+        {tab === "packagingBoms" && !erpReplaced.includes("packaging_boms") && (
           <button
             onClick={createBom}
             className="flex items-center gap-1.5 rounded-input bg-accent px-2.5 py-1 text-xs font-medium text-accent-fg hover:opacity-90"
@@ -412,7 +415,7 @@ export function MaterialsPage() {
             <Plus size={13} /> {t("factoryProfile.newProfile")}
           </button>
         )}
-        {config.fields.length > 0 && !erpEntity && (
+        {config.fields.length > 0 && !tabReplaced && (
           <>
             <button
               onClick={downloadTemplate}
@@ -523,7 +526,7 @@ export function MaterialsPage() {
         {erpRows === null && tab === "packagingComponents" && (
           <PackagingComponentTable components={packagingComponents} onEdit={setEditingComponent} />
         )}
-        {tab === "packagingBoms" && <PackagingBomTable boms={packagingBoms} onEdit={setEditingBom} />}
+        {tab === "packagingBoms" && <PackagingBomTable boms={packagingBoms} onEdit={erpReplaced.includes("packaging_boms") ? undefined : setEditingBom} />}
         {tab === "factoryProfiles" && (
           <FactoryProfileTable
             profiles={factoryProfiles}
@@ -730,7 +733,7 @@ function ErpRecordTable({ rows }: { rows: ErpProjectionRow[] }) {
               <td className="px-3 py-1.5 font-mono text-[11px] text-text">{code}</td>
               <td className="px-3 py-1.5 text-text">{description}</td>
               <td className="px-3 py-1.5 text-muted">{effectiveFrom ?? "—"}</td>
-              <td className="px-3 py-1.5 text-right text-muted">v{r.version}</td>
+              <td className="px-3 py-1.5 text-right text-muted">{`v${r.version}`}</td>
             </tr>
           );
         })}
@@ -842,7 +845,7 @@ function PackagingComponentTable({
   );
 }
 
-function PackagingBomTable({ boms, onEdit }: { boms: PackagingBom[]; onEdit: (b: PackagingBom) => void }) {
+function PackagingBomTable({ boms, onEdit }: { boms: PackagingBom[]; onEdit?: (b: PackagingBom) => void }) {
   const { t } = useTranslation("session");
   return (
     <table className="w-full border-collapse text-[12px]">
@@ -858,9 +861,13 @@ function PackagingBomTable({ boms, onEdit }: { boms: PackagingBom[]; onEdit: (b:
         {boms.map((b) => (
           <tr key={b.code} className="border-b border-border-faint hover:bg-surface-2">
             <td className="px-3 py-1.5">
-              <button onClick={() => onEdit(b)} className="font-mono text-[11px] text-accent hover:underline">
-                {b.code}
-              </button>
+              {onEdit ? (
+                <button onClick={() => onEdit(b)} className="font-mono text-[11px] text-accent hover:underline">
+                  {b.code}
+                </button>
+              ) : (
+                <span className="font-mono text-[11px] text-text">{b.code}</span>
+              )}
             </td>
             <td className="px-3 py-1.5 text-text">{b.skuCode}</td>
             <td className="px-3 py-1.5 text-right tabular-nums text-muted">

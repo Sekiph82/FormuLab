@@ -27,18 +27,19 @@ export function isErpOwnedCommercialCollection(collection: string): collection i
 
 /**
  * ECO-03.009 — the ERP feed entity that replaces each ERP-owned collection in contract v1. Collections
- * without one keep local editing: factory profiles and label artwork are not in the feed; stock_balance
- * and bom arrive from contract 1.6.0 as projections (ECO-03.012), but local inventory and packaging BOM
- * editing stays until availability and BOM features read those projections.
+ * without one keep local editing: factory profiles and label artwork are not in the feed. From contract
+ * 1.6.0 (ECO-03.013) inventory is replaced by stock_balance and packaging BOMs by filling_target (an ERP
+ * fill profile links its packaging BOM and carries the fill); availability and packaging cost then read
+ * them through `inventoryFromErp` / `packagingBomsFromErp`.
  */
 export const ERP_REPLACEMENTS: Record<ErpOwnedCommercialCollection, string | null> = {
   suppliers: "supplier",
   material_prices: "supplier_price",
   exchange_rates: "fx_rate",
   packaging_components: "packaging_item",
-  inventory: null,
+  inventory: "stock_balance",
   factory_profiles: null,
-  packaging_boms: null,
+  packaging_boms: "filling_target",
   label_artworks: null,
 };
 

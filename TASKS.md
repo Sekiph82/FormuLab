@@ -15,12 +15,12 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
 - Canonical Tasks URL: https://github.com/Sekiph82/FormuLab/blob/main/TASKS.md
-- Blockers/Waits: None for FormuLab. ECO-03.011 closed on the FormuLab side on 2026-12-04 (D-ECO-03-2); the ECO-03 gate itself (D-ECO-03-1) is NOT closed: it still depends on PackLab PL-0503..0506, which are open and tracked in PackLab's TASKS.md. Evidence: docs/ecosystem/FORMULAB_ECO03_REHEARSAL.md, docs/screenshots/ECO-03.011-Rehearsal/, docs/screenshots/ECO-03.011-Keycloak/; ERP contract pinned at 1.6.0 (ECO-03.012): BOM, lot and stock balances arrive as read-only projections
+- Blockers/Waits: None for FormuLab. ECO-03.011 closed on the FormuLab side on 2026-12-04 (D-ECO-03-2); the ECO-03 gate itself (D-ECO-03-1) is NOT closed: it still depends on PackLab PL-0503..0506, which are open and tracked in PackLab's TASKS.md. Evidence: docs/ecosystem/FORMULAB_ECO03_REHEARSAL.md, docs/screenshots/ECO-03.011-Rehearsal/, docs/screenshots/ECO-03.011-Keycloak/; ERP contract pinned at 1.6.0 (ECO-03.012); once the ERP replacement is verified, availability and packaging cost read ERP stock and packaging BOMs (ECO-03.013)
 
 ## Progress
 
-- Total Tasks: 263
-- Completed Tasks: 263
+- Total Tasks: 264
+- Completed Tasks: 264
 - Remaining Tasks: 0
 - Completion: 100%
 
@@ -472,6 +472,7 @@ Consumes the ERP lead's pinned contract v1 (fmcg-erp-system `contracts/`, `docs/
 - [x] ECO-03.010 — Enterprise installer and update, private deployment and GitHub-blocked tests
 - [x] ECO-03.011 — ECO-03 acceptance: ERP plus two FormuLab clients, both directions, GUI evidence — FormuLab side only (D-ECO-03-2): rehearsal both directions, then under the ERP lead's Keycloak realm "povu" the owner approved proposal 55973bb4 in the ERP, FormuLab applied it, and the owner's own FormuLab sign-in and screens were captured; the gate (D-ECO-03-1) still waits on PackLab PL-0503..0506, open in PackLab's TASKS.md
 - [x] ECO-03.012 — Re-pin ERP contract to povu-ecosystem 1.6.0 / 45ffcb34…17bd4 (fmcg-erp-system 2ce2e06b, hash reproduced, 34 files) and keep the new bom, bom_line, lot and stock_balance feed entities as read-only server projections; PackLab-only entities stay ignored; local inventory and packaging BOM editing stays until consumers read them (docs/ecosystem/FORMULAB_HANDOFF_STATUS.md)
+- [x] ECO-03.013 — Availability and packaging BOMs read the ERP once its replacement is verified: ERP stock_balance (with lot, warehouse, material unit) becomes FormuLab inventory and an ERP fill profile (filling_target) with its packaging BOM and lines becomes a FormuLab packaging BOM, linked through active crosswalks only; records missing a quantity, unit, fill or line are skipped, never filled in; local inventory and packaging BOM editing retires (packages/shared/src/engine/erpStockAndBoms.ts, apps/desktop/src/lib/masterdata.ts)
 
 # COUNCIL-01
 

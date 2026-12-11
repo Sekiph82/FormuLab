@@ -2,10 +2,10 @@
  * ECO-03.003 — ERP master data FormuLab reads from the ERP change feed (contract povu-ecosystem v1,
  * `change_feed_page` / `snapshot_manifest`). FormuLab keeps read-only projections of these records; the
  * ERP owns them. Each entity is readable with the same policy area as the FormuLab collection it informs.
- * Contract 1.6.0 adds bom, bom_line, lot and stock_balance (no costs); other entities in the feed
- * (product_barcode, filling_target, packaging_qc_result) are PackLab's and are counted as ignored.
+ * Contract 1.6.0 adds bom, bom_line, lot, stock_balance and filling_target (no costs; ECO-03.012/.013);
+ * product_barcode and packaging_qc_result are PackLab's and are counted as ignored.
  */
-export const ERP_FEED_ENTITIES = ["product", "material", "packaging_item", "supplier", "supplier_price", "warehouse", "fx_rate", "crosswalk", "bom", "bom_line", "lot", "stock_balance"] as const;
+export const ERP_FEED_ENTITIES = ["product", "material", "packaging_item", "supplier", "supplier_price", "warehouse", "fx_rate", "crosswalk", "bom", "bom_line", "lot", "stock_balance", "filling_target"] as const;
 export type ErpFeedEntity = (typeof ERP_FEED_ENTITIES)[number];
 
 export const ERP_ENTITY_AREAS: Record<ErpFeedEntity, string> = {
@@ -21,6 +21,7 @@ export const ERP_ENTITY_AREAS: Record<ErpFeedEntity, string> = {
   bom_line: "productionEngineering",
   lot: "rawMaterials",
   stock_balance: "rawMaterials",
+  filling_target: "productionEngineering",
 };
 
 export const isErpFeedEntity = (s: string): s is ErpFeedEntity => (ERP_FEED_ENTITIES as readonly string[]).includes(s);

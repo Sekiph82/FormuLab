@@ -64,6 +64,25 @@ describe("MaterialsPage — ERP replacement", () => {
   });
 });
 
+describe("MaterialsPage — ERP stock and packaging BOMs (ECO-03.013)", () => {
+  it("shows the ERP-derived packaging BOMs and inventory in their own tables, read-only", async () => {
+    bridge.erp.mockResolvedValue({ source: "server", fetchedAt: 1, records: { configured: true, verifiedReplacements: ["inventory", "packaging_boms"] } });
+    const bom = { code: "ERP-FT-500", skuCode: "KE-SPRAY-500", fillQuantity: "500", fillUnit: "ml", lines: [{ componentCode: "PKG-BOTTLE-500", quantityPerUnit: "1" }] };
+    bridge.listRecords.mockImplementation(async (c: string) => (c === "packaging_boms" ? [bom] : []));
+    const user = userEvent.setup();
+    render(<MaterialsPage />);
+    await user.click(await screen.findByRole("button", { name: "Packaging BOMs" }));
+    expect(await screen.findByText("ERP-FT-500")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "ERP-FT-500" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /New BOM/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("erp-records")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Inventory" }));
+    expect(screen.queryByRole("button", { name: /Import/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("erp-records")).not.toBeInTheDocument();
+    expect(bridge.erp).not.toHaveBeenCalledWith("stock_balance");
+  });
+});
+
 describe("describeErpRecord", () => {
   it("reads the ERP feed's flat supplier_price as it arrives (gate run, sequence 635)", () => {
     const data = { id: "248eb9f4", moq: 200, uom: "kg", currency: "KES", unit_price: 179, valid_from: "2026-12-10", valid_to: null, supplier_id: "8d63b0be", material_id: "07e5ee0c" };

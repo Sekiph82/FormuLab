@@ -132,6 +132,8 @@ import { isTauri } from "./tauri";
 import { currentSessionToken } from "./sessionToken";
 import type { MasterdataCollection } from "@formulab/shared";
 import { supplierProductEvidenceRecordSchema, supplierSdsProductEvidenceRecordSchema } from "@formulab/shared";
+import { inventoryFromErp, packagingBomsFromErp, type ErpProjection } from "@formulab/shared";
+import { serverClientReadErp } from "./serverClient";
 
 /** Phase 13 Session 4A: now derived from `@formulab/shared`'s
  *  `MasterdataCollection` (`masterdataPolicyAreas.ts`) — the same 103-name
@@ -288,7 +290,38 @@ export async function listRecords<C extends Collection>(
     rows.catch(() => { if (referenceFormulationRows === rows) referenceFormulationRows = null; });
     return [...(await rows)] as CollectionTypes[C][];
   }
+  if (collection === "inventory" || collection === "packaging_boms") {
+    const erp = await erpReplacementRecords(collection);
+    if (erp) return erp as CollectionTypes[C][];
+  }
   return call<CollectionTypes[C][]>("list_master_records", { collection });
+}
+
+/**
+ * ECO-03.013: once the server reports the ERP replacement of inventory or packaging BOMs as verified
+ * (ECO-03.009), every reader (availability, cost, compatibility, Materials) gets the ERP's stock and
+ * packaging BOMs; the frozen local records stay untouched and are not read. `null`: not replaced, or no
+ * server answer, so the local collection is read. An ERP entity this person cannot read, or that is not
+ * cached offline, counts as no records: availability then says unknown, never zero.
+ */
+async function erpReplacementRecords(collection: "inventory" | "packaging_boms") {
+  let replaced: string[];
+  try {
+    replaced = (await serverClientReadErp<{ verifiedReplacements?: string[] }>("status"))?.records?.verifiedReplacements ?? [];
+  } catch {
+    return null;
+  }
+  if (!replaced.includes(collection)) return null;
+  const read = (entity: string) =>
+    serverClientReadErp<ErpProjection[]>(entity).then((r) => (Array.isArray(r?.records) ? r.records : []), () => [] as ErpProjection[]);
+  if (collection === "inventory") {
+    const [stockBalances, lots, warehouses, materials, crosswalks] = await Promise.all(["stock_balance", "lot", "warehouse", "material", "crosswalk"].map(read));
+    return inventoryFromErp({ stockBalances, lots, warehouses, materials, crosswalks }).records;
+  }
+  const [fillingTargets, boms, bomLines, products, packagingItems, crosswalks] = await Promise.all(
+    ["filling_target", "bom", "bom_line", "product", "packaging_item", "crosswalk"].map(read),
+  );
+  return packagingBomsFromErp({ fillingTargets, boms, bomLines, products, packagingItems, crosswalks }).boms;
 }
 
 /** Persist one immutable SDS extraction snapshot after the document acquisition exists. */
