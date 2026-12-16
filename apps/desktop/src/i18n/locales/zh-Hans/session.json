@@ -4239,6 +4239,15 @@
     }
   },
   "erpRelease": {
+    "fromErp": "来自 ERP（生产证据，不是实验室结果）：",
+    "decision": {"imported": "ERP：已导入，等待决定", "approved": "ERP：批准常规生产", "rejected": "ERP：已拒绝"},
+    "pilotWaiver": "QA 豁免了中试（{{name}}）：{{reason}}",
+    "pilot": "中试 {{order}} · 批次 {{batch}}",
+    "verdict": {"passed": "通过", "passed_with_deviations": "有偏差通过", "failed": "未通过"},
+    "pilotQuantities": "计划 {{planned}}，实际 {{actual}} · 收率 {{yield}} %",
+    "scrap": "报废 {{qty}}",
+    "outOfSpec": "超出规格",
+    "pilotApprovedBy": "批准人 {{name}}（{{role}}）{{at}}",
     "title": "发布到 ERP",
     "hint": "将已获生产批准的版本作为草稿配方发送到 ERP。ERP 仍需自行进行生产批准。",
     "signIn": "请登录 FormuLab Server（设置）以发布到 ERP。",

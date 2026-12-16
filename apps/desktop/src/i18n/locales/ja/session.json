@@ -4239,6 +4239,15 @@
     }
   },
   "erpRelease": {
+    "fromErp": "ERPから（生産の証拠であり、ラボ結果ではありません）:",
+    "decision": {"imported": "ERP: 取り込み済み、判断待ち", "approved": "ERP: 通常生産に承認", "rejected": "ERP: 却下"},
+    "pilotWaiver": "QAがパイロットを免除 ({{name}}): {{reason}}",
+    "pilot": "パイロット {{order}} · バッチ {{batch}}",
+    "verdict": {"passed": "合格", "passed_with_deviations": "逸脱ありで合格", "failed": "不合格"},
+    "pilotQuantities": "{{planned}} 中 {{actual}} · 収率 {{yield}} %",
+    "scrap": "廃棄 {{qty}}",
+    "outOfSpec": "規格外",
+    "pilotApprovedBy": "承認者 {{name}} ({{role}}) {{at}}",
     "title": "ERP へリリース",
     "hint": "生産承認済みのバージョンを下書きレシピとして ERP に送ります。ERP 側の生産承認は別途必要です。",
     "signIn": "ERP へリリースするには FormuLab Server にサインインしてください（設定）。",

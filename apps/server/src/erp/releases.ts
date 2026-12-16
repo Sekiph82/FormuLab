@@ -153,11 +153,46 @@ export class FormulaReleases {
     const events = ev.rows.map((e) => ({ event: e.event as string, detail: e.detail, actor: e.actor as string, at: (e.at as Date).toISOString() }));
     const superseded = await this.pool.query("SELECT release_id FROM formula_releases WHERE supersedes=$1", [releaseId]);
     const x = r.rows[0];
+    const erp = await this.fromErp(releaseId);
     return {
       releaseId: x.release_id as string, formulationId: x.formulation_id as string, versionId: x.version_id as string, supersedes: x.supersedes as string | null,
       supersededBy: (superseded.rows[0]?.release_id as string | undefined) ?? null, release: x.release, releaseSha256: x.release_sha256 as string, versionSha256: x.version_sha256 as string,
-      state: STATE_OF[events.filter((e) => !NOTE_EVENTS.has(e.event)).slice(-1)[0]?.event ?? "prepared"], events,
+      state: STATE_OF[events.filter((e) => !NOTE_EVENTS.has(e.event)).slice(-1)[0]?.event ?? "prepared"], events, erp,
     };
+  }
+
+  /**
+   * ECO-03.016 (contract 1.7.0): what the ERP published about this release, matched only by the echoed
+   * release_id: its approved pilot batch results (immutable, newest first) and its latest decision on the
+   * imported draft recipe (with any QA pilot waiver). Read from the projections each time, so a newer ERP
+   * version replaces an older one and nothing is copied; history stays in erp_projection_history.
+   * A pilot result is production evidence from the ERP, not a FormuLab laboratory result.
+   */
+  private async fromErp(releaseId: string) {
+    const r = await this.pool.query(
+      `SELECT entity, record_id, version, committed_at, data FROM erp_projections
+        WHERE company_id=$1 AND op='upsert' AND entity IN ('pilot_batch_result','formula_release_decision') AND data->>'release_id'=$2
+        ORDER BY committed_at DESC NULLS LAST, sequence DESC`,
+      [this.companyId, releaseId],
+    );
+    const shape = (x: Record<string, any>) => ({ recordId: x.record_id as string, version: x.version as number, committedAt: x.committed_at ? new Date(x.committed_at).toISOString() : null, data: x.data });
+    return {
+      pilotResults: r.rows.filter((x) => x.entity === "pilot_batch_result").map(shape),
+      decision: r.rows.filter((x) => x.entity === "formula_release_decision").map(shape)[0] ?? null,
+    };
+  }
+
+  /** ECO-03.016: ERP pilot results and decisions whose release_id is not a release of this company. They
+   *  are kept as received and never attached to a release by name or product. */
+  async unmatchedFromErp() {
+    const r = await this.pool.query(
+      `SELECT p.entity, p.record_id, p.data->>'release_id' AS release_id FROM erp_projections p
+        WHERE p.company_id=$1 AND p.op='upsert' AND p.entity IN ('pilot_batch_result','formula_release_decision')
+          AND NOT EXISTS (SELECT 1 FROM formula_releases f WHERE f.company_id=$1 AND f.release_id::text = p.data->>'release_id')
+        ORDER BY p.sequence`,
+      [this.companyId],
+    );
+    return r.rows.map((x) => ({ entity: x.entity as string, recordId: x.record_id as string, releaseId: (x.release_id as string | null) ?? null }));
   }
 
   async list(formulationId?: string) {

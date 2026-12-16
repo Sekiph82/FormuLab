@@ -342,6 +342,16 @@ export function createApp(config: ServerConfig = {}): Server {
         return send(200, await publishApprovedVersion(config.pool, user.companyId, user, (await readJson(req, MAX_IMPORT_BYTES)) as PublishInput));
       }
 
+      // ECO-03.016: the ERP's pilot results and decisions are for production engineering, the laboratory and the
+      // people who approve formulas for production.
+      const seesErpProduction = () =>
+        allowed("productionEngineering", "view") || allowed("laboratory", "view") || (!!user && (APPROVAL_AUTHORITY.production_approved as readonly string[]).includes(user.role));
+      if (config.releases && user && url.pathname === "/v1/erp/releases/unmatched" && req.method === "GET") {
+        // ECO-03.016: ERP pilot results and decisions naming a release_id this company never sent.
+        if (!seesErpProduction()) return deny(403, "forbidden", "Your role cannot read ERP production results.");
+        return send(200, await config.releases(user.companyId).unmatchedFromErp());
+      }
+
       const rel = url.pathname.match(/^\/v1\/erp\/releases(?:\/([0-9a-f-]{36})(\/revoke|\/pilot-feedback|\/erp-decision)?)?$/);
       if (config.releases && user && rel) {
         const releases = config.releases(user.companyId);
@@ -356,9 +366,10 @@ export function createApp(config: ServerConfig = {}): Server {
         }
         if (req.method === "GET") {
           if (!allowed("formulation", "view")) return deny(403, "forbidden", "Your role cannot read releases.");
-          if (!rel[1]) return send(200, await releases.list(url.searchParams.get("formulationId") ?? undefined));
+          const shown = <T extends { erp?: unknown } | undefined>(r: T) => (r && !seesErpProduction() ? { ...r, erp: null } : r);
+          if (!rel[1]) return send(200, (await releases.list(url.searchParams.get("formulationId") ?? undefined)).map(shown));
           const found = await releases.get(rel[1]);
-          return found ? send(200, found) : deny(404, "not_found", "No such release.");
+          return found ? send(200, shown(found)) : deny(404, "not_found", "No such release.");
         }
         // Releasing and revoking belong to the people who may approve for production.
         if (!(APPROVAL_AUTHORITY.production_approved as readonly string[]).includes(user.role)) return deny(403, "forbidden", "Only a production approver can release or revoke a formula.");

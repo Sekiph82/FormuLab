@@ -4239,6 +4239,15 @@
     }
   },
   "erpRelease": {
+    "fromErp": "Aus dem ERP (Produktionsnachweis, kein Laborergebnis):",
+    "decision": {"imported": "ERP: importiert, Entscheidung ausstehend", "approved": "ERP: für die Serienproduktion freigegeben", "rejected": "ERP: abgelehnt"},
+    "pilotWaiver": "QA hat auf den Pilot verzichtet ({{name}}): {{reason}}",
+    "pilot": "Pilot {{order}} · Charge {{batch}}",
+    "verdict": {"passed": "bestanden", "passed_with_deviations": "mit Abweichungen bestanden", "failed": "nicht bestanden"},
+    "pilotQuantities": "{{actual}} von {{planned}} · Ausbeute {{yield}} %",
+    "scrap": "Ausschuss {{qty}}",
+    "outOfSpec": "außerhalb der Spezifikation",
+    "pilotApprovedBy": "Freigegeben von {{name}} ({{role}}) {{at}}",
     "title": "An das ERP freigeben",
     "hint": "Sendet eine für die Produktion freigegebene Version als Rezeptentwurf an das ERP. Das ERP braucht weiterhin seine eigene Produktionsfreigabe.",
     "signIn": "Melden Sie sich beim FormuLab Server an (Einstellungen), um an das ERP freizugeben.",

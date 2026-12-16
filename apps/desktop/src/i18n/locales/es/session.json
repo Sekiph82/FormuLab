@@ -4239,6 +4239,15 @@
     }
   },
   "erpRelease": {
+    "fromErp": "Del ERP (evidencia de producción, no un resultado de laboratorio):",
+    "decision": {"imported": "ERP: importado, pendiente de decisión", "approved": "ERP: aprobado para producción regular", "rejected": "ERP: rechazado"},
+    "pilotWaiver": "QA eximió el piloto ({{name}}): {{reason}}",
+    "pilot": "Piloto {{order}} · lote {{batch}}",
+    "verdict": {"passed": "aprobado", "passed_with_deviations": "aprobado con desviaciones", "failed": "fallido"},
+    "pilotQuantities": "{{actual}} de {{planned}} · rendimiento {{yield}} %",
+    "scrap": "merma {{qty}}",
+    "outOfSpec": "fuera de especificación",
+    "pilotApprovedBy": "Aprobado por {{name}} ({{role}}) {{at}}",
     "title": "Liberar al ERP",
     "hint": "Envía una versión aprobada para producción al ERP como receta borrador. El ERP sigue necesitando su propia aprobación de producción.",
     "signIn": "Inicie sesión en FormuLab Server (Ajustes) para liberar al ERP.",

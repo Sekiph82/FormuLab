@@ -134,6 +134,42 @@ export interface ErpRelease {
   releaseSha256: string;
   state: "pending" | "imported" | "refused" | "revoked";
   events: Array<{ event: string; detail: unknown; actor: string; at: string }>;
+  /** ECO-03.016: what the ERP published about this release (null when this role may not read it). */
+  erp?: { pilotResults: ErpFeedRecord<ErpPilotBatchResult>[]; decision: ErpFeedRecord<ErpReleaseDecision> | null } | null;
+}
+
+export interface ErpFeedRecord<T> {
+  recordId: string;
+  version: number;
+  committedAt: string | null;
+  data: T;
+}
+
+/** Contract 1.7.0 `pilot_batch_result` (ERP → FormuLab). A measurement not taken is absent. */
+export interface ErpPilotBatchResult {
+  release_id: string;
+  production_order_no: string;
+  batch_no?: string | null;
+  planned: { value: string; unit: string };
+  actual: { value: string; unit: string };
+  yield_pct: string;
+  scrap?: { value: string; unit: string } | null;
+  scrap_reason?: string | null;
+  measurements: Array<{ attribute: string; value: string; unit?: string; method?: string; temperature_c?: string; spec_min?: string; spec_max?: string; in_spec?: boolean }>;
+  verdict: "passed" | "passed_with_deviations" | "failed";
+  notes?: string | null;
+  approver: { subject: string; name: string; role: string };
+  approved_at: string;
+}
+
+/** Contract 1.7.0 `formula_release_decision` (ERP → FormuLab). */
+export interface ErpReleaseDecision {
+  release_id: string;
+  status: "imported" | "approved" | "rejected";
+  decided_by?: string | null;
+  decided_at?: string | null;
+  reason?: string | null;
+  pilot_waiver?: { by: string; name?: string; role?: string; reason: string; at: string } | null;
 }
 
 /** ECO-03.011: publish a production-approved version with its approval to the server and release it to

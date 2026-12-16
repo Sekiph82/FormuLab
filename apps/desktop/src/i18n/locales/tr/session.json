@@ -4239,6 +4239,15 @@
     }
   },
   "erpRelease": {
+    "fromErp": "ERP'den (üretim kanıtı, laboratuvar sonucu değil):",
+    "decision": {"imported": "ERP: içe aktarıldı, kararı bekleniyor", "approved": "ERP: seri üretim için onaylandı", "rejected": "ERP: reddedildi"},
+    "pilotWaiver": "QA pilottan muaf tuttu ({{name}}): {{reason}}",
+    "pilot": "Pilot {{order}} · parti {{batch}}",
+    "verdict": {"passed": "geçti", "passed_with_deviations": "sapmalarla geçti", "failed": "kaldı"},
+    "pilotQuantities": "{{planned}} planlanan, {{actual}} gerçekleşen · verim %{{yield}}",
+    "scrap": "fire {{qty}}",
+    "outOfSpec": "spesifikasyon dışı",
+    "pilotApprovedBy": "Onaylayan {{name}} ({{role}}) {{at}}",
     "title": "ERP'ye yayınla",
     "hint": "Üretim onaylı sürümü ERP'ye taslak reçete olarak gönderir. ERP'nin kendi üretim onayı yine gerekir.",
     "signIn": "ERP'ye yayınlamak için FormuLab Server'a giriş yapın (Ayarlar).",

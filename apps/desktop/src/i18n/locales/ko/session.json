@@ -4239,6 +4239,15 @@
     }
   },
   "erpRelease": {
+    "fromErp": "ERP에서 (생산 증거이며 실험실 결과가 아님):",
+    "decision": {"imported": "ERP: 가져옴, 결정 대기", "approved": "ERP: 정규 생산 승인", "rejected": "ERP: 거부"},
+    "pilotWaiver": "QA가 파일럿을 면제함 ({{name}}): {{reason}}",
+    "pilot": "파일럿 {{order}} · 배치 {{batch}}",
+    "verdict": {"passed": "합격", "passed_with_deviations": "편차 있는 합격", "failed": "불합격"},
+    "pilotQuantities": "{{planned}} 중 {{actual}} · 수율 {{yield}} %",
+    "scrap": "폐기 {{qty}}",
+    "outOfSpec": "규격 외",
+    "pilotApprovedBy": "승인자 {{name}} ({{role}}) {{at}}",
     "title": "ERP로 릴리스",
     "hint": "생산 승인된 버전을 초안 레시피로 ERP에 보냅니다. ERP 자체의 생산 승인은 별도로 필요합니다.",
     "signIn": "ERP로 릴리스하려면 FormuLab Server에 로그인하세요(설정).",

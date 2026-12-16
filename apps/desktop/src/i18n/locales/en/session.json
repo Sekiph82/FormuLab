@@ -4199,6 +4199,15 @@
     }
   },
   "erpRelease": {
+    "fromErp": "From the ERP (production evidence, not a laboratory result):",
+    "decision": {"imported": "ERP: imported, waiting for its decision", "approved": "ERP: approved for regular production", "rejected": "ERP: rejected"},
+    "pilotWaiver": "QA waived the pilot ({{name}}): {{reason}}",
+    "pilot": "Pilot {{order}} · batch {{batch}}",
+    "verdict": {"passed": "passed", "passed_with_deviations": "passed with deviations", "failed": "failed"},
+    "pilotQuantities": "{{actual}} of {{planned}} · yield {{yield}} %",
+    "scrap": "scrap {{qty}}",
+    "outOfSpec": "out of spec",
+    "pilotApprovedBy": "Approved by {{name}} ({{role}}) {{at}}",
     "title": "Release to the ERP",
     "hint": "Sends a production-approved version to the ERP as a draft recipe. The ERP still needs its own production approval.",
     "signIn": "Sign in to FormuLab Server (Settings) to release to the ERP.",

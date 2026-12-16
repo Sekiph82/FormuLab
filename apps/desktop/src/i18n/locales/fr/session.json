@@ -4239,6 +4239,15 @@
     }
   },
   "erpRelease": {
+    "fromErp": "De l'ERP (preuve de production, pas un résultat de laboratoire) :",
+    "decision": {"imported": "ERP : importé, décision en attente", "approved": "ERP : approuvé pour la production régulière", "rejected": "ERP : refusé"},
+    "pilotWaiver": "La QA a dispensé du pilote ({{name}}) : {{reason}}",
+    "pilot": "Pilote {{order}} · lot {{batch}}",
+    "verdict": {"passed": "réussi", "passed_with_deviations": "réussi avec écarts", "failed": "échoué"},
+    "pilotQuantities": "{{actual}} sur {{planned}} · rendement {{yield}} %",
+    "scrap": "rebut {{qty}}",
+    "outOfSpec": "hors spécification",
+    "pilotApprovedBy": "Approuvé par {{name}} ({{role}}) {{at}}",
     "title": "Publier vers l'ERP",
     "hint": "Envoie une version approuvée pour la production à l'ERP comme recette brouillon. L'ERP doit encore donner sa propre approbation de production.",
     "signIn": "Connectez-vous à FormuLab Server (Paramètres) pour publier vers l'ERP.",

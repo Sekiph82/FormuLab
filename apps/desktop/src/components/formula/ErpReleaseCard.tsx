@@ -12,6 +12,7 @@ import { Send } from "lucide-react";
 import type { ApprovalRecord, Formulation, FormulationVersion } from "@formulab/shared";
 import { listApprovalRecords } from "@/lib/formulations";
 import { serverClientReleaseFormula, serverClientReleases, serverClientStatus, type ErpRelease } from "@/lib/serverClient";
+import { ErpProductionRecords } from "./ErpProductionRecords";
 import { isTauri } from "@/lib/tauri";
 
 /** The latest decision per version counts; only a granted production approval can be released. */
@@ -98,6 +99,7 @@ export function ErpReleaseCard({ formulation, versions }: { formulation: Formula
                     {rel.events.length > 0 && <div>{rel.events.map((e) => `${e.at.slice(0, 19).replace("T", " ")} ${e.event}`).join(" → ")}</div>}
                   </div>
                 )}
+                {rel?.erp && <ErpProductionRecords erp={rel.erp} />}
               </li>
             );
           })}

@@ -154,6 +154,35 @@ describe("formula release packages", () => {
     expect((await call("res", "POST", `/v1/erp/releases/${id}/pilot-feedback`, { outcome: "passed" })).status).toBe(200);
   });
 
+  it("shows the ERP's pilot results and decision matched by release_id, and lists unmatched ones (ECO-03.016)", async () => {
+    const list = (await call("qm", "GET", "/v1/erp/releases")).json as unknown as Array<{ releaseId: string; versionId: string }>;
+    const id = list.find((x) => x.versionId === "ver-1")!.releaseId;
+    const put = (n: number, entity: string, version: number, data: Record<string, unknown>, at: string) =>
+      pg!.pool.query(
+        `INSERT INTO erp_projections (company_id, entity, record_id, version, sequence, op, data, committed_at) VALUES ('co',$1,$2,$3,$4,'upsert',$5,$6)
+         ON CONFLICT (company_id, entity, record_id) DO UPDATE SET version=EXCLUDED.version, sequence=EXCLUDED.sequence, data=EXCLUDED.data, committed_at=EXCLUDED.committed_at`,
+        [entity, uuid(n), version, 5000 + n * 10 + version, JSON.stringify(data), at],
+      );
+    // Contract 1.7.0 fixture shapes (fmcg-erp-system 4ce46fc7), with this release's id echoed.
+    const pilot = { release_id: id, production_order_id: uuid(701), production_order_no: "PIL-2026-0007", batch_no: "PB-20261216-1", planned: { value: "10", unit: "KG" }, actual: { value: "9.500", unit: "KG" }, yield_pct: "95.00", scrap: { value: "0.300", unit: "KG" }, scrap_reason: "line flush",
+      measurements: [{ attribute: "ph", value: "6.8", unit: "pH", method: "meter", spec_min: "6.0", spec_max: "7.5", in_spec: true }, { attribute: "appearance", value: "clear green liquid", in_spec: true }],
+      verdict: "passed", notes: null, approver: { subject: uuid(702), name: "POVU QA Manager", role: "QA manager" }, approved_at: "2026-12-16T10:11:12.123Z" };
+    await put(710, "pilot_batch_result", 1, pilot, "2026-12-16T10:11:12Z");
+    await put(711, "formula_release_decision", 1, { release_id: id, status: "imported", decided_by: null, decided_at: null, reason: null, pilot_waiver: null }, "2026-12-16T09:00:00Z");
+    await put(711, "formula_release_decision", 2, { release_id: id, status: "approved", decided_by: uuid(702), decided_at: "2026-12-16T12:00:00.000Z", reason: null, pilot_waiver: null }, "2026-12-16T12:00:00Z");
+    await put(712, "pilot_batch_result", 1, { ...pilot, release_id: uuid(799) }, "2026-12-16T10:00:00Z");
+    const got = (await call("qm", "GET", `/v1/erp/releases/${id}`)).json;
+    expect(got.erp.pilotResults).toHaveLength(1);
+    expect(got.erp.pilotResults[0].data).toMatchObject({ verdict: "passed", production_order_no: "PIL-2026-0007", yield_pct: "95.00" });
+    expect(got.erp.decision).toMatchObject({ version: 2, data: { status: "approved" } });
+    // The release itself and its own events are unchanged; the ERP records are shown next to them.
+    expect(got.state).toBe("imported");
+    expect(got.events.some((e: { event: string; detail?: { source?: string } }) => e.detail?.source === "erp")).toBe(false);
+    expect((await call("qm", "GET", "/v1/erp/releases/unmatched")).json).toEqual([{ entity: "pilot_batch_result", recordId: uuid(712), releaseId: uuid(799) }]);
+    // Laboratory people see the pilot of the formula they developed.
+    expect((await call("res", "GET", `/v1/erp/releases/${id}`)).json.erp.pilotResults).toHaveLength(1);
+  });
+
   it("publishes a desktop-approved version with the server approver of record, then releases it (ECO-03.011)", async () => {
     if (!pg) throw new Error("PostgreSQL binaries not found (set FORMULAB_PG_BIN).");
     const version = { schemaVersion: "1.0", id: "ver-pub", formulationId: "form-pub", versionNumber: 1, basisBatchKg: "1000", lines: [line(1, "MAT-SLES", "14"), line(2, "MAT-WATER", "86")], createdAt: "2026-12-03T00:00:00Z" } as Record<string, any>;
