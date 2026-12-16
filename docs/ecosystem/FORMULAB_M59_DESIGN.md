@@ -125,13 +125,18 @@ fields.
 - **As built:**
   - Command `formula_release.stability_result`, payload `stability_study_result_payload` (1.7.0),
     built by `buildStabilityErpResult` (shared) and sent from `StabilityErpCard` in `StabilityPanel`.
-  - Reviewer = the signed-in person's company IdP subject; sending needs stability `approve` on the server.
+  - Reviewer = the signed-in person's company IdP subject; sending needs stability `approve` on the server
+    (alone: quality and research managers approve but do not create studies; fixed in ECO-03.019).
   - Value = replicate mean, else the single non-outlier replicate, else the recorded text/category/boolean.
     Codes the contract pattern cannot carry are refused, not rewritten.
   - Superseding a sent study: the contract makes (release_id, study_id) idempotent and answers
     `study_conflict` to a different body, and has no supersedes field. A revised study needs a new
     study id until the contract says otherwise. ERP answer (2026-12-16): contract 1.8.0 will add optional
     `supersedes_study_id`; until then a corrected study goes out under a new study id.
+  - Contract 1.8.0 (ECO-03.019, ERP `846fba0c`): a changed study the ERP already recorded goes out as a
+    correction under `<study id>.rN` with `supersedes_study_id` = the newest recorded send; a refused send
+    goes again under the same ids; an unchanged study offers no send. Refusals `unknown_study`,
+    `invalid_supersedes` and `study_already_superseded` are shown as the ERP's answer.
   - ERP confirmed (2026-12-16): the reviewer must be the IdP subject; local-only accounts do not send.
 
 ## ECO-03.018 — use the lot, CoA, QC and decision fields

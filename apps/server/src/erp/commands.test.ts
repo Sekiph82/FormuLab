@@ -39,18 +39,19 @@ beforeAll(async () => {
   const erpUrl = `http://127.0.0.1:${(erp.address() as AddressInfo).port}`;
   await pg.pool.query("INSERT INTO erp_sync_state (company_id, erp_company_id) VALUES ('co', $1)", [ERP_CO]);
   const auth = new AuthService(pg.pool);
-  for (const [u, role] of [["buyer", "procurement"], ["store", "production"], ["unlinked", "procurement"], ["res", "researcher"], ["other", "procurement"]] as const) {
+  for (const [u, role] of [["buyer", "procurement"], ["store", "production"], ["unlinked", "procurement"], ["res", "researcher"], ["other", "procurement"], ["qa", "quality_manager"]] as const) {
     await auth.createUser({ companyId: u === "other" ? "co-2" : "co", username: u, displayName: u.toUpperCase(), role, password: `${u}-password-123` });
   }
   await auth.linkIdpSubject("buyer", SUBJECT);
   await auth.linkIdpSubject("store", "8f1c2d3e-4b5a-4c6d-8e7f-0123456789ab");
   await auth.linkIdpSubject("other", "7f1c2d3e-4b5a-4c6d-8e7f-0123456789ab");
+  await auth.linkIdpSubject("qa", "4a7e9b21-3c5d-4e6f-9a8b-1c2d3e4f5a6b");
   const client = new ErpClient({ baseUrl: erpUrl, tokenUrl: `${erpUrl}/token`, clientId: "fl", clientSecret: "s", scope: "feed.read commands.write", clientVersion: "formulab/0.1.0" });
   commands = new ErpCommands(pg.pool, "co", client);
   app = createApp({ auth, erpCommands: (c) => new ErpCommands(pg!.pool, c, c === "co" ? client : undefined) });
   await new Promise<void>((r) => app.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
-  for (const u of ["buyer", "store", "unlinked", "res", "other"]) {
+  for (const u of ["buyer", "store", "unlinked", "res", "other", "qa"]) {
     tokens[u] = ((await (await fetch(`${base}/v1/auth/login`, { method: "POST", body: JSON.stringify({ username: u, password: `${u}-password-123` }) })).json()) as { token: string }).token;
   }
 }, 120_000);
@@ -151,7 +152,7 @@ describe("commands to the ERP", () => {
     expect(await commands.refreshPending(0)).toBe(1);
   });
 
-  it("keeps the ERP's pending approval of a lab movement and only lets stability approvers send studies (contract 1.7.0)", async () => {
+  it("keeps the ERP's pending approval of a lab movement and only lets stability approvers send studies (contract 1.7.0/1.8.0)", async () => {
     answers.push([200, { command_id: ref(1, "x").id, status: "pending_approval", approval_request_id: ref(601, "x").id }]);
     const lab = { item: ref(2, "RM-SLES-70"), warehouse: ref(7, "WH-MAIN"), lot_no: "LOT-2611-07", quantity: { value: "0.25", unit: "kg" }, direction: "out", reason: "Stability samples", reason_code: "STABILITY", reference: "stab-1" };
     const sent = await post("store", "formulab-lab-00000000001", { type: "stock.movement", payload: lab });
@@ -165,5 +166,13 @@ describe("commands to the ERP", () => {
     const study = { release_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", study_id: "stab-1", status: "completed", has_open_critical_failure: false, reviewer: { user_id: SUBJECT, display_name: "X" }, reviewed_at: "2026-12-15T09:00:00Z",
       conditions: [{ code: "25C", label: "25C" }], time_points: [{ code: "INITIAL", days_from_start: 0 }], results: [{ condition_code: "25C", time_point_code: "INITIAL", test_code: "PH", pass_fail: "pass" }] };
     expect((await post("res", "formulab-stab-00000000001", { type: "formula_release.stability_result", payload: study })).status).toBe(403);
+    // Contract 1.8.0: a correction names the study it supersedes; the ERP's refusals are kept as sent.
+    answers.push([409, { error: "conflict", code: "study_already_superseded", detail: "stab-1 is already superseded by stab-1.r2; supersede the newest study", retryable: false, correlation_id: "c" }]);
+    const again = await post("qa", "formulab-stab-00000000002", { type: "formula_release.stability_result", payload: { ...study, study_id: "stab-1.r3", supersedes_study_id: "stab-1" } });
+    expect(again.json).toMatchObject({ state: "rejected", lastError: "study_already_superseded: stab-1 is already superseded by stab-1.r2; supersede the newest study" });
+    expect(received[received.length - 1]!.body.payload).toMatchObject({ study_id: "stab-1.r3", supersedes_study_id: "stab-1" });
+    answers.push([422, { error: "unprocessable", code: "unknown_study", detail: "stab-0 was never recorded for this release", retryable: false, correlation_id: "c" }]);
+    const unknown = await post("qa", "formulab-stab-00000000003", { type: "formula_release.stability_result", payload: { ...study, study_id: "stab-1.r4", supersedes_study_id: "stab-0" } });
+    expect(unknown.json).toMatchObject({ state: "rejected", lastError: "unknown_study: stab-0 was never recorded for this release" });
   });
 });

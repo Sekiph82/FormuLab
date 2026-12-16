@@ -58,4 +58,35 @@ describe("StabilityErpCard", () => {
     render(<StabilityErpCard study={study} results={[]} failures={[]} />);
     expect(await screen.findByText(/Sign in to FormuLab Server with your company account/)).toBeInTheDocument();
   });
+
+  it("sends a changed study as a correction that supersedes the recorded one, and offers nothing when unchanged (contract 1.8.0)", async () => {
+    const user = userEvent.setup();
+    const reviewed = [result("r1", "tp-initial", "6.8", true), result("r2", "tp-3mo", "6.7", true)];
+    // What the ERP recorded first, as the server returns it (jsonb key order).
+    const recorded = { shelf_life_days: 730, study_id: "stab-1", release_id: RELEASE, status: "completed", has_open_critical_failure: false, reviewer: { user_id: SUBJECT, display_name: "POVU QA", role: "quality_manager" }, reviewed_at: "2026-12-15T09:00:00Z",
+      conditions: [{ code: "25C", label: "25°C / long-term", temperature_c: "25", humidity_percent: "60", light_condition: "none", orientation: "not_applicable" }],
+      time_points: [{ code: "INITIAL", days_from_start: 0 }, { code: "3MO", days_from_start: 90 }],
+      results: [{ condition_code: "25C", time_point_code: "INITIAL", test_code: "PH", value: "6.8", unit: "pH", pass_fail: "pass" }, { condition_code: "25C", time_point_code: "3MO", test_code: "PH", value: "6.7", unit: "pH", pass_fail: "pass" }] };
+    bridge.commands.mockResolvedValue({ records: [{ id: "c1", type: "formula_release.stability_result", state: "applied", result: null, lastError: null, payload: recorded, createdAt: "2026-12-15T10:00:00Z", updatedAt: "" }], source: "server", fetchedAt: 1 });
+    render(<StabilityErpCard study={study} results={reviewed} failures={[]} />);
+    expect(await screen.findByRole("status")).toHaveTextContent("Stored by the ERP with the release. · study stab-1");
+    expect(await screen.findByText("Nothing changed since the ERP recorded it.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send correction to ERP" })).not.toBeInTheDocument();
+    // The shelf life is restated: that is a correction under a new study id.
+    const days = screen.getByRole("textbox", { name: "Shelf life (days)" });
+    expect(days).toHaveValue("730");
+    await user.clear(days);
+    await user.type(days, "548");
+    await user.click(screen.getByRole("button", { name: "Send correction to ERP" }));
+    expect(bridge.queue.mock.calls[0]![0]).toMatchObject({ type: "formula_release.stability_result", payload: { study_id: "stab-1.r2", supersedes_study_id: "stab-1", shelf_life_days: 548, release_id: RELEASE } });
+  });
+
+  it("sends a refused study again under the same ids", async () => {
+    const user = userEvent.setup();
+    bridge.commands.mockResolvedValue({ records: [{ id: "c1", type: "formula_release.stability_result", state: "rejected", result: null, lastError: "superseded study unknown", payload: { study_id: "stab-1.r2", supersedes_study_id: "stab-1" }, createdAt: "1", updatedAt: "" }], source: "server", fetchedAt: 1 });
+    render(<StabilityErpCard study={study} results={[result("r1", "tp-initial", "6.8", true)]} failures={[]} />);
+    expect(await screen.findByRole("status")).toHaveTextContent("Refused by the ERP · study stab-1.r2 · superseded study unknown");
+    await user.click(screen.getByRole("button", { name: "Send again" }));
+    expect(bridge.queue.mock.calls[0]![0]).toMatchObject({ payload: { study_id: "stab-1.r2", supersedes_study_id: "stab-1" } });
+  });
 });

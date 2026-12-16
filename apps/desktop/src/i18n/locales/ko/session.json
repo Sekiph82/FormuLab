@@ -1775,7 +1775,7 @@
     }
   },
   "stability": {
-    "erp": {"title": "ERP로 보내기", "signIn": "이 연구를 ERP로 보내려면 회사 계정으로 FormuLab Server에 로그인하세요.", "hint": "완료된 이 연구의 검토된 결과를 처방 버전의 릴리스와 함께 ERP로 보냅니다. 검토는 본인이 보증하며, ERP는 릴리스와 함께 저장하고 유통기한을 스스로 바꾸지 않습니다.", "counts": "검토된 결과 {{sent}}건을 보냅니다. 검토되지 않은 {{leftOut}}건은 제외됩니다.", "conclusion": "결론", "shelfLifeDays": "유통기한(일)", "justification": "유통기한 근거", "send": "연구를 ERP로 보내기", "state": {"queued": "ERP 전송 대기 중.", "applied": "ERP가 릴리스와 함께 저장함.", "pending_approval": "ERP 승인 대기 중.", "rejected": "ERP가 거부함"}},
+    "erp": {"title": "ERP로 보내기", "signIn": "이 연구를 ERP로 보내려면 회사 계정으로 FormuLab Server에 로그인하세요.", "hint": "완료된 이 연구의 검토된 결과를 처방 버전의 릴리스와 함께 ERP로 보냅니다. 검토는 본인이 보증하며, ERP는 릴리스와 함께 저장하고 유통기한을 스스로 바꾸지 않습니다.", "counts": "검토된 결과 {{sent}}건을 보냅니다. 검토되지 않은 {{leftOut}}건은 제외됩니다.", "conclusion": "결론", "shelfLifeDays": "유통기한(일)", "justification": "유통기한 근거", "send": "연구를 ERP로 보내기", "state": {"queued": "ERP 전송 대기 중.", "applied": "ERP가 릴리스와 함께 저장함.", "pending_approval": "ERP 승인 대기 중.", "rejected": "ERP가 거부함"}, "correctionHint": "ERP가 이 연구를 기록했습니다. 결과, 결론 또는 유통기한이 바뀌었다면 수정본을 보내세요. 새 연구 ID로 전송되어 {{study}}를 대체하며, ERP는 이전 것을 대체됨으로 보관합니다.", "noChanges": "ERP가 기록한 이후 변경 사항이 없습니다.", "sendCorrection": "수정본을 ERP로 보내기", "sendAgain": "다시 보내기", "studyId": "연구 {{id}}"},
     "heading": "Stability Studies",
     "newTitlePlaceholder": "New study title",
     "skuPlaceholder": "Packaging SKU code",

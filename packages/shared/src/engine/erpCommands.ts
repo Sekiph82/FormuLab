@@ -65,6 +65,8 @@ export const stabilityStudyResultPayloadSchema = z
   .object({
     release_id: uuid,
     study_id: z.string().min(1).max(200),
+    /** Contract 1.8.0: the earlier study of the same release this corrected study replaces. */
+    supersedes_study_id: z.string().min(1).max(200).optional(),
     status: z.string().regex(/^[a-z][a-z_]{0,39}$/),
     has_open_critical_failure: z.boolean(),
     failure_types: z.array(z.string().max(100)).optional(),

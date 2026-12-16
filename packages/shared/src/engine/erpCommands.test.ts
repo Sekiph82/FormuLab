@@ -64,5 +64,10 @@ describe("validateErpCommand", () => {
     expect(validateErpCommand({ type: "formula_release.stability_result", payload: bad }).ok).toBe(false);
     expect(validateErpCommand({ type: "formula_release.stability_result", payload: { ...fixtureStability, results: [] } }).ok).toBe(false);
     expect(validateErpCommand({ type: "formula_release.stability_result", payload: { ...fixtureStability, extra: 1 } }).ok).toBe(false);
+    // Contract 1.8.0 fixture stability_study_result_payload__supersedes (fmcg-erp-system 846fba0c): the
+    // 1.7.0 fixture under a new study id, naming the study it replaces.
+    const supersedes = { ...fixtureStability, study_id: "stab-2026-015", supersedes_study_id: "stab-2026-014" };
+    expect(validateErpCommand({ type: "formula_release.stability_result", payload: supersedes })).toEqual({ ok: true });
+    expect(validateErpCommand({ type: "formula_release.stability_result", payload: { ...supersedes, supersedes_study_id: "" } }).ok).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildStabilityErpResult, type StabilityErpInput } from "./stabilityErpResult";
+import { buildStabilityErpResult, nextStabilitySend, sameStudyContent, type StabilityErpInput } from "./stabilityErpResult";
 import type { StabilityResult, StabilityStudy } from "../schemas/stability";
 
 const RELEASE = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -64,5 +64,35 @@ describe("buildStabilityErpResult (ECO-03.017)", () => {
     expect(failed.ok && (failed.command.payload as { failure_types: string[] }).failure_types).toEqual(["phase_separation"]);
     const bad = buildStabilityErpResult({ ...base, conditions: [{ ...base.conditions[0]!, code: "25 °C / 60 %" }, base.conditions[1]!] });
     expect(bad).toMatchObject({ ok: false, issues: [expect.stringContaining("25 °C / 60 %")] });
+  });
+});
+
+describe("corrections after the ERP recorded a study (contract 1.8.0)", () => {
+  const sent = (studyId: string, state: string, createdAt: string, supersedes?: string) => ({ state, createdAt, payload: { study_id: studyId, ...(supersedes ? { supersedes_study_id: supersedes } : {}) } });
+
+  it("plans the first send, waits while one is on its way, retries a refusal under the same ids, and supersedes the newest recorded one", () => {
+    expect(nextStabilitySend("stab-1", [sent("other", "applied", "1")])).toEqual({ kind: "first", send: { studyId: "stab-1" } });
+    expect(nextStabilitySend("stab-1", [sent("stab-1", "queued", "1")]).kind).toBe("in_flight");
+    expect(nextStabilitySend("stab-1", [sent("stab-1", "rejected", "1")])).toMatchObject({ kind: "retry", send: { studyId: "stab-1" } });
+    expect(nextStabilitySend("stab-1", [sent("stab-1", "applied", "1")])).toMatchObject({ kind: "recorded", send: { studyId: "stab-1.r2", supersedesStudyId: "stab-1" } });
+    const history = [sent("stab-1", "applied", "1"), sent("stab-1.r2", "applied", "2", "stab-1"), sent("stab-1.r3", "rejected", "3", "stab-1.r2")];
+    expect(nextStabilitySend("stab-1", history)).toMatchObject({ kind: "retry", send: { studyId: "stab-1.r3", supersedesStudyId: "stab-1.r2" } });
+    expect(nextStabilitySend("stab-1", history.slice(0, 2))).toMatchObject({ kind: "recorded", send: { studyId: "stab-1.r3", supersedesStudyId: "stab-1.r2" } });
+    // Another study whose id starts the same is not this study's send.
+    expect(nextStabilitySend("stab-1", [sent("stab-10", "applied", "1"), sent("stab-1x.r2", "applied", "2")]).kind).toBe("first");
+  });
+
+  it("sends a correction under the planned ids and tells whether anything changed", () => {
+    const first = buildStabilityErpResult(base);
+    const plan = nextStabilitySend(study.id, [{ state: "applied", createdAt: "1", payload: first.ok ? (first.command.payload as Record<string, unknown>) : null }]);
+    if (plan.kind !== "recorded") throw new Error(plan.kind);
+    const same = buildStabilityErpResult({ ...base, send: plan.send });
+    if (!first.ok || !same.ok) throw new Error("not built");
+    expect(same.command.payload).toMatchObject({ study_id: "stab-2026-014.r2", supersedes_study_id: "stab-2026-014" });
+    // Key order from the server (jsonb) does not matter; a changed value does.
+    const reordered = Object.fromEntries(Object.entries(first.command.payload as Record<string, unknown>).reverse());
+    expect(sameStudyContent(reordered, same.command.payload as Record<string, unknown>)).toBe(true);
+    const changed = buildStabilityErpResult({ ...base, send: plan.send, shelfLifeDays: 548 });
+    expect(changed.ok && sameStudyContent(first.command.payload as Record<string, unknown>, changed.command.payload as Record<string, unknown>)).toBe(false);
   });
 });

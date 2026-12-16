@@ -11,6 +11,9 @@
  *   boolean recorded. A missing value stays absent; codes the contract cannot carry are refused, never
  *   rewritten.
  * - Shelf life is the person's statement (days, justification, conclusion), never derived here.
+ * - Contract 1.8.0: a correction after the ERP recorded the study goes out under a new study id
+ *   (`<study id>.r2`, `.r3` …) and names the newest recorded one in `supersedes_study_id`; the ERP keeps
+ *   the old study and marks it superseded. See `nextStabilitySend`.
  */
 import type { StabilityCondition, StabilityFailure, StabilityResult, StabilityStudy, StabilityTimePoint } from "../schemas/stability";
 import { validateErpCommand, type ErpCommandInput } from "./erpCommands";
@@ -31,6 +34,8 @@ export interface StabilityErpInput {
   conclusion?: string;
   shelfLifeDays?: number;
   shelfLifeJustification?: string;
+  /** From `nextStabilitySend`: the study id to send under and the one it replaces. */
+  send?: { studyId: string; supersedesStudyId?: string };
 }
 
 export type StabilityErpResult =
@@ -90,7 +95,8 @@ export function buildStabilityErpResult(input: StabilityErpInput): StabilityErpR
     type: "formula_release.stability_result",
     payload: {
       release_id: input.releaseId!,
-      study_id: study.id.slice(0, 200),
+      study_id: (input.send?.studyId ?? study.id).slice(0, 200),
+      ...(input.send?.supersedesStudyId ? { supersedes_study_id: input.send.supersedesStudyId.slice(0, 200) } : {}),
       status: study.status,
       has_open_critical_failure: study.hasOpenCriticalFailure,
       ...(failureTypes.length ? { failure_types: failureTypes } : {}),
@@ -113,4 +119,59 @@ export function buildStabilityErpResult(input: StabilityErpInput): StabilityErpR
   };
   const check = validateErpCommand(command);
   return check.ok ? { ok: true, command, sentResults: rows.length, leftOut } : { ok: false, issues: check.issues, leftOut };
+}
+
+/** One earlier send of this study, from the server's command list. */
+export interface StabilitySendRecord {
+  state: "queued" | "applied" | "pending_approval" | "rejected" | string;
+  createdAt: string;
+  payload: Record<string, unknown> | null;
+  lastError?: string | null;
+}
+
+export type StabilitySendPlan =
+  | { kind: "first"; send: { studyId: string } }
+  | { kind: "in_flight"; last: StabilitySendRecord }
+  | { kind: "retry"; last: StabilitySendRecord; send: { studyId: string; supersedesStudyId?: string } }
+  | { kind: "recorded"; last: StabilitySendRecord; send: { studyId: string; supersedesStudyId: string } };
+
+/**
+ * What the next send of a FormuLab stability study is (contract 1.8.0). Its sends are the study id itself
+ * and its corrections `<id>.rN`. Nothing sent → the study id. The newest send still on its way → wait. The
+ * newest refused → send again under the same ids (the ERP did not record it). The newest recorded → a
+ * correction under the next `.rN`, superseding it; whether there is anything to correct is `sameStudyContent`.
+ */
+export function nextStabilitySend(studyId: string, sends: StabilitySendRecord[]): StabilitySendPlan {
+  const rev = new RegExp(`^${studyId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\.r(\\d+))?$`);
+  const mine = sends
+    .filter((s) => typeof s.payload?.study_id === "string" && rev.test(s.payload.study_id as string))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const last = mine[mine.length - 1];
+  if (!last) return { kind: "first", send: { studyId } };
+  if (last.state === "queued" || last.state === "pending_approval") return { kind: "in_flight", last };
+  const lastId = last.payload!.study_id as string;
+  const supersedes = typeof last.payload!.supersedes_study_id === "string" ? (last.payload!.supersedes_study_id as string) : undefined;
+  if (last.state === "rejected") return { kind: "retry", last, send: { studyId: lastId, ...(supersedes ? { supersedesStudyId: supersedes } : {}) } };
+  const n = Math.max(1, ...mine.map((s) => Number(rev.exec(s.payload!.study_id as string)?.[1] ?? 1)));
+  return { kind: "recorded", last, send: { studyId: `${studyId}.r${n + 1}`, supersedesStudyId: lastId } };
+}
+
+/** Whether two payloads say the same about the study, ignoring which send they were. */
+export function sameStudyContent(a: Record<string, unknown> | null | undefined, b: Record<string, unknown> | null | undefined): boolean {
+  if (!a || !b) return false;
+  const canon = (v: unknown): string =>
+    Array.isArray(v)
+      ? `[${v.map(canon).join(",")}]`
+      : v && typeof v === "object"
+        ? `{${Object.keys(v as object)
+            .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+            .sort()
+            .map((k) => `${JSON.stringify(k)}:${canon((v as Record<string, unknown>)[k])}`)
+            .join(",")}}`
+        : JSON.stringify(v);
+  const strip = (p: Record<string, unknown>) => {
+    const { study_id: _s, supersedes_study_id: _x, reviewer: _r, reviewed_at: _t, ...rest } = p;
+    return canon(rest);
+  };
+  return strip(a) === strip(b);
 }
