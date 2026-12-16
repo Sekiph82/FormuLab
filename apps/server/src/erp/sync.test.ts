@@ -16,6 +16,8 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 class MockErp {
   events: ChangeEvent[] = [];
   expireCursorOnce = false;
+  acks: number[] = [];
+  ackStatus = 200;
   rejectTokenOnce = false;
   company = ERP_CO;
   seen: Array<{ path: string; auth?: string; version?: string }> = [];
@@ -36,6 +38,15 @@ class MockErp {
     if (this.rejectTokenOnce) {
       this.rejectTokenOnce = false;
       return send(401, { code: "token_expired" });
+    }
+    if (url.pathname === "/api/v1/sync/feed/ack" && req.method === "POST") {
+      let raw = "";
+      for await (const c of req) raw += c;
+      const { sequence } = JSON.parse(raw) as { sequence: number };
+      if (this.ackStatus !== 200) return send(this.ackStatus, { code: "not_found" });
+      if (sequence > this.high()) return send(422, { code: "validation_failed" });
+      this.acks.push(sequence);
+      return send(200, { acked_sequence: sequence, high_watermark: this.high() });
     }
     if (url.pathname === "/api/v1/sync/feed") {
       if (this.expireCursorOnce) {
@@ -175,5 +186,23 @@ describe("ERP change feed into projections", () => {
     expect((await readProjections(pg!.pool, "co", "bom_line", false))[0]!.data).toMatchObject({ bom_id: id(20), required_qty: "120" });
     expect((await readProjections(pg!.pool, "co", "stock_balance", false))[0]!.data).toMatchObject({ quantity_available: "450" });
     expect(await readProjections(pg!.pool, "co", "product_barcode", true)).toEqual([]);
+  });
+
+  it("keeps the contract 1.7.0 entities and acknowledges what it applied", async () => {
+    const release = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    erp.push("pilot_batch_result", 30, "upsert", 1, { release_id: release, production_order_no: "PIL-2026-0007", verdict: "passed", yield_pct: "95.00" });
+    erp.push("formula_release_decision", 31, "upsert", 1, { release_id: release, status: "approved" });
+    erp.push("coa_result", 32, "upsert", 1, { lot_id: id(22), coa_number: "SUP-COA-1", retest_date: "2027-11-02", results: [] });
+    erp.push("product_release_spec", 33, "upsert", 1, { product_id: id(1), attribute: "pH", parameter_type: "NUMERIC", min: "6", max: "7.5" });
+    const report = await sync.run();
+    expect(report).toMatchObject({ applied: 4, ignoredEntities: 0, acked: erp.high() });
+    expect(erp.acks[erp.acks.length - 1]).toBe(erp.high());
+    expect((await readProjections(pg!.pool, "co", "pilot_batch_result", false))[0]!.data).toMatchObject({ release_id: release, verdict: "passed" });
+    expect((await readProjections(pg!.pool, "co", "product_release_spec", false))[0]!.data).toMatchObject({ attribute: "pH", min: "6" });
+    // An ERP without the acknowledgement endpoint does not fail the synchronization.
+    erp.ackStatus = 404;
+    erp.push("coa_result", 34, "upsert", 1, { lot_id: id(22), results: null });
+    expect(await sync.run()).toMatchObject({ applied: 1, ackError: "ERP answered 404" });
+    erp.ackStatus = 200;
   });
 });

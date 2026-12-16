@@ -8,21 +8,21 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-03
 - Current Sprint: ECO-03-S01
-- Current Task: ECO-03.014 — Pin the ERP contract version carrying the M59 fields (pilot_batch_result, formula release decision event, lot retest/QC/CoA fields, lab movement reason codes, stability_study_result) and keep the new feed entities; BLOCKED until the ERP sends the merged version and sha (design: docs/ecosystem/FORMULAB_M59_DESIGN.md)
-- Current Task Status: BLOCKED
-- Next Task: None
+- Current Task: ECO-03.015 — Lab sample draws (LAB_SAMPLE) and lab trial/stability consumption (LAB_TRIAL, STABILITY) sent from the desktop as ERP stock.movement commands; pending_approval (QC manager) is the normal answer
+- Current Task Status: IN_PROGRESS
+- Next Task: ECO-03.016 — Pilot batch results from the ERP feed (pilot_batch_result keyed by release_id) recorded as release pilot_feedback events and shown with the release; not measured validation
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
 - Canonical Tasks URL: https://github.com/Sekiph82/FormuLab/blob/main/TASKS.md
-- Blockers/Waits: None for FormuLab. ECO-03.011 closed on the FormuLab side on 2026-12-04 (D-ECO-03-2); the ECO-03 gate itself (D-ECO-03-1) is NOT closed: it still depends on PackLab PL-0503..0506, which are open and tracked in PackLab's TASKS.md. Evidence: docs/ecosystem/FORMULAB_ECO03_REHEARSAL.md, docs/screenshots/ECO-03.011-Rehearsal/, docs/screenshots/ECO-03.011-Keycloak/; ERP contract pinned at 1.6.0 (ECO-03.012); once the ERP replacement is verified, availability and packaging cost read ERP stock and packaging BOMs (ECO-03.013). ECO-03.014..018 (ERP plan M59) are BLOCKED until the ERP publishes the contract version with the M59 fields and sends its version and sha; the design is in docs/ecosystem/FORMULAB_M59_DESIGN.md
+- Blockers/Waits: None for FormuLab. ECO-03.011 closed on the FormuLab side on 2026-12-04 (D-ECO-03-2); the ECO-03 gate itself (D-ECO-03-1) is NOT closed: it still depends on PackLab PL-0503..0506, which are open and tracked in PackLab's TASKS.md. Evidence: docs/ecosystem/FORMULAB_ECO03_REHEARSAL.md, docs/screenshots/ECO-03.011-Rehearsal/, docs/screenshots/ECO-03.011-Keycloak/; ERP contract pinned at 1.6.0 (ECO-03.012); once the ERP replacement is verified, availability and packaging cost read ERP stock and packaging BOMs (ECO-03.013). ERP contract re-pinned at 1.7.0 (ECO-03.014); ECO-03.015..018 (ERP plan M59) in progress, design in docs/ecosystem/FORMULAB_M59_DESIGN.md
 
 ## Progress
 
 - Total Tasks: 269
-- Completed Tasks: 264
-- Remaining Tasks: 5
-- Completion: 98.1%
+- Completed Tasks: 265
+- Remaining Tasks: 4
+- Completion: 98.5%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -473,11 +473,11 @@ Consumes the ERP lead's pinned contract v1 (fmcg-erp-system `contracts/`, `docs/
 - [x] ECO-03.011 — ECO-03 acceptance: ERP plus two FormuLab clients, both directions, GUI evidence — FormuLab side only (D-ECO-03-2): rehearsal both directions, then under the ERP lead's Keycloak realm "povu" the owner approved proposal 55973bb4 in the ERP, FormuLab applied it, and the owner's own FormuLab sign-in and screens were captured; the gate (D-ECO-03-1) still waits on PackLab PL-0503..0506, open in PackLab's TASKS.md
 - [x] ECO-03.012 — Re-pin ERP contract to povu-ecosystem 1.6.0 / 45ffcb34…17bd4 (fmcg-erp-system 2ce2e06b, hash reproduced, 34 files) and keep the new bom, bom_line, lot and stock_balance feed entities as read-only server projections; PackLab-only entities stay ignored; local inventory and packaging BOM editing stays until consumers read them (docs/ecosystem/FORMULAB_HANDOFF_STATUS.md)
 - [x] ECO-03.013 — Availability and packaging BOMs read the ERP once its replacement is verified: ERP stock_balance (with lot, warehouse, material unit) becomes FormuLab inventory and an ERP fill profile (filling_target) with its packaging BOM and lines becomes a FormuLab packaging BOM, linked through active crosswalks only; records missing a quantity, unit, fill or line are skipped, never filled in; local inventory and packaging BOM editing retires (packages/shared/src/engine/erpStockAndBoms.ts, apps/desktop/src/lib/masterdata.ts)
-- [!] ECO-03.014 — Pin the ERP contract version carrying the M59 fields (pilot_batch_result, formula release decision event, lot retest/QC/CoA fields, lab movement reason codes, stability_study_result) and keep the new feed entities; BLOCKED until the ERP sends the merged version and sha (design: docs/ecosystem/FORMULAB_M59_DESIGN.md)
-- [!] ECO-03.015 — Lab sample draws (LAB_SAMPLE) and lab trial/stability consumption (LAB_TRIAL, STABILITY) sent from the desktop as ERP stock.movement commands; pending_approval (QC manager) is the normal answer; BLOCKED on ECO-03.014
-- [!] ECO-03.016 — Pilot batch results from the ERP feed (pilot_batch_result keyed by release_id) recorded as release pilot_feedback events and shown with the release; not measured validation; BLOCKED on ECO-03.014
-- [!] ECO-03.017 — Stability study results (reviewed only) sent to the ERP as stability_study_result keyed by the source version's release_id; BLOCKED on ECO-03.014
-- [!] ECO-03.018 — Availability uses ERP lot retest and QC release status; CoA results, finished-product release specs and the ERP formula release decision are shown and recorded; BLOCKED on ECO-03.014
+- [x] ECO-03.014 — Pin ERP contract 1.7.0 (0f1767cf…edfef, fmcg-erp-system 4ce46fc7, hash reproduced over 43 files); keep pilot_batch_result, formula_release_decision, coa_result and product_release_spec as projections; acknowledge applied feed sequences (POST /sync/feed/ack, best effort); validate the 1.7.0 stock reason codes and formula_release.stability_result against the contract fixtures
+- [~] ECO-03.015 — Lab sample draws (LAB_SAMPLE) and lab trial/stability consumption (LAB_TRIAL, STABILITY) sent from the desktop as ERP stock.movement commands; pending_approval (QC manager) is the normal answer
+- [ ] ECO-03.016 — Pilot batch results from the ERP feed (pilot_batch_result keyed by release_id) recorded as release pilot_feedback events and shown with the release; not measured validation
+- [ ] ECO-03.017 — Stability study results (reviewed only) sent to the ERP as stability_study_result keyed by the source version's release_id
+- [ ] ECO-03.018 — Availability uses ERP lot retest and QC release status; CoA results, finished-product release specs and the ERP formula release decision are shown and recorded
 
 # COUNCIL-01
 

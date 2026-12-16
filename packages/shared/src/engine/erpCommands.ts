@@ -44,6 +44,64 @@ export const stockMovementPayloadSchema = z
     counted: z.boolean().optional(),
     reverses_movement_id: uuid.optional(),
     reason: z.string().min(1).max(500),
+    /** Contract 1.7.0: destination bin of an in-warehouse transfer (reason_code TRANSFER). */
+    to_location_code: code.optional(),
+    /** Contract 1.7.0: the ERP movement class; raw-material movements wait for an ERP manager's approval. */
+    reason_code: z.enum(["COUNT", "TRANSFER", "SCRAP", "SAMPLE_DRAW", "LAB_SAMPLE", "LAB_TRIAL", "STABILITY"]).optional(),
+    /** Contract 1.7.0: the laboratory trial or stability study id (required with LAB_TRIAL and STABILITY). */
+    reference: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+
+/** ECO-03.015: what a lab movement needs (decided with the ERP for M59): out, from a named lot. */
+export const LAB_REASON_CODES = ["LAB_SAMPLE", "LAB_TRIAL", "STABILITY"] as const;
+export type LabReasonCode = (typeof LAB_REASON_CODES)[number];
+
+/**
+ * ECO-03.017 — contract 1.7.0 `stability_study_result_payload`, sent with command
+ * `formula_release.stability_result`: a reviewed stability study of a released formula version.
+ */
+export const stabilityStudyResultPayloadSchema = z
+  .object({
+    release_id: uuid,
+    study_id: z.string().min(1).max(200),
+    status: z.string().regex(/^[a-z][a-z_]{0,39}$/),
+    has_open_critical_failure: z.boolean(),
+    failure_types: z.array(z.string().max(100)).optional(),
+    reviewer: z.object({ user_id: uuid, display_name: z.string().min(1).max(200), role: z.string().max(100).optional() }).strict(),
+    reviewed_at: timestamp,
+    conditions: z
+      .array(
+        z
+          .object({
+            code,
+            label: z.string().max(200),
+            temperature_c: decimal.optional(),
+            humidity_percent: decimal.optional(),
+            light_condition: z.string().max(100).optional(),
+            orientation: z.string().max(100).optional(),
+          })
+          .strict(),
+      )
+      .min(1),
+    time_points: z.array(z.object({ code, days_from_start: z.number().int().min(0) }).strict()).min(1),
+    results: z
+      .array(
+        z
+          .object({
+            condition_code: code,
+            time_point_code: code,
+            test_code: code,
+            value: z.string().max(200).optional(),
+            unit: z.string().max(20).optional(),
+            pass_fail: z.enum(["pass", "fail", "not_evaluated"]),
+          })
+          .strict(),
+      )
+      .min(1),
+    conclusion: z.string().max(4000).optional(),
+    shelf_life_justification: z.string().max(4000).optional(),
+    shelf_life_days: z.number().int().min(1).optional(),
   })
   .strict();
 
@@ -91,6 +149,7 @@ export const ERP_COMMAND_RULES = {
   "stock.count": { area: "production", payload: stockMovementPayloadSchema, targetEntity: undefined },
   "stock.correction": { area: "production", payload: stockMovementPayloadSchema, targetEntity: undefined },
   "crosswalk.link": { area: "rawMaterials", payload: crosswalkLinkPayloadSchema, targetEntity: undefined },
+  "formula_release.stability_result": { area: "stability", payload: stabilityStudyResultPayloadSchema, targetEntity: undefined },
 } as const;
 export type ErpCommandType = keyof typeof ERP_COMMAND_RULES;
 export const isErpCommandType = (s: unknown): s is ErpCommandType => typeof s === "string" && s in ERP_COMMAND_RULES;
@@ -124,5 +183,13 @@ export function validateErpCommand(input: ErpCommandInput): ErpCommandCheck {
   if (input.type === "stock.movement" && (!p.direction || p.counted || p.reverses_movement_id)) issues.push("payload: a stock movement needs direction in/out and is neither a count nor a correction");
   if (input.type === "stock.count" && (p.counted !== true || p.direction || p.reverses_movement_id)) issues.push("payload: a stock count has counted: true and no direction (the ERP books the difference)");
   if (input.type === "stock.correction" && !p.reverses_movement_id) issues.push("payload: a stock correction names the movement it reverses");
+  // Contract 1.7.0 movement classes.
+  if (p.reason_code === "TRANSFER" && !(p.location_code && p.to_location_code)) issues.push("payload: a transfer names the source location_code and the to_location_code");
+  if (p.to_location_code !== undefined && p.reason_code !== "TRANSFER") issues.push("payload: to_location_code is only for reason_code TRANSFER");
+  if ((p.reason_code === "LAB_TRIAL" || p.reason_code === "STABILITY") && !p.reference) issues.push(`payload: reason_code ${p.reason_code} needs the trial or study id in reference`);
+  if ((LAB_REASON_CODES as readonly unknown[]).includes(p.reason_code)) {
+    if (input.type !== "stock.movement" || p.direction !== "out") issues.push("payload: a lab movement is a stock.movement out of stock");
+    if (!p.lot_no) issues.push("payload: a lab movement names the lot it was taken from");
+  }
   return issues.length ? { ok: false, issues } : { ok: true };
 }

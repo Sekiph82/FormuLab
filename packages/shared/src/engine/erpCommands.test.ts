@@ -35,4 +35,34 @@ describe("validateErpCommand", () => {
     expect(validateErpCommand({ type: "recipe.import_formula_release", payload: {} }).ok).toBe(false);
     expect(validateErpCommand({ type: "stock.movement", target: { entity: "material" }, payload: { ...move, direction: "in" } }).ok).toBe(false);
   });
+
+  // Contract 1.7.0 fixtures (fmcg-erp-system 4ce46fc7, contracts/v1/fixtures), copied verbatim.
+  const fixtureMove = { item: { id: "00000000-0000-4000-8000-000000000002", code: "RM-SLES-70" }, warehouse: { id: "00000000-0000-4000-8000-000000000006", code: "WH-MAIN" }, location_code: "A-01-02", lot_no: "LOT-2611-07", quantity: { value: "50", unit: "kg" }, direction: "out", reason: "Issue to batch DW-LEMON pilot (synthetic)" };
+  const fixtureStability = { release_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", study_id: "stab-2026-014", status: "completed", has_open_critical_failure: false, failure_types: [], reviewer: { user_id: "b8d0a2f1-9e44-4a58-8a3c-2d1f7e6b5c40", display_name: "POVU Stability Reviewer" }, reviewed_at: "2026-12-15T09:00:00.000Z", conditions: [{ code: "LT25", label: "Long term 25C/60%RH", temperature_c: "25", humidity_percent: "60", light_condition: "dark", orientation: "upright" }], time_points: [{ code: "T0", days_from_start: 0 }, { code: "M3", days_from_start: 90 }], results: [{ condition_code: "LT25", time_point_code: "T0", test_code: "ph", value: "6.8", unit: "pH", pass_fail: "pass" }, { condition_code: "LT25", time_point_code: "M3", test_code: "ph", value: "6.7", unit: "pH", pass_fail: "pass" }], conclusion: "Stable for 24 months at 25C.", shelf_life_justification: "No trend over 3 months; accelerated study supports 24 months.", shelf_life_days: 730 };
+
+  it("accepts the contract 1.7.0 stock movement and lab movement classes (ECO-03.015)", () => {
+    expect(validateErpCommand({ type: "stock.movement", payload: fixtureMove })).toEqual({ ok: true });
+    const lab = { ...fixtureMove, reason: "Sample for retained library" };
+    expect(validateErpCommand({ type: "stock.movement", payload: { ...lab, reason_code: "LAB_SAMPLE" } })).toEqual({ ok: true });
+    expect(validateErpCommand({ type: "stock.movement", payload: { ...lab, reason_code: "LAB_TRIAL", reference: "trial-42" } })).toEqual({ ok: true });
+    expect(validateErpCommand({ type: "stock.movement", payload: { ...lab, reason_code: "STABILITY", reference: "stab-2026-014" } })).toEqual({ ok: true });
+    // A trial or stability draw names its trial or study; every lab movement names its lot and goes out.
+    expect(validateErpCommand({ type: "stock.movement", payload: { ...lab, reason_code: "LAB_TRIAL" } }).ok).toBe(false);
+    const { lot_no: _lot, ...noLot } = lab;
+    expect(validateErpCommand({ type: "stock.movement", payload: { ...noLot, reason_code: "LAB_SAMPLE" } }).ok).toBe(false);
+    expect(validateErpCommand({ type: "stock.movement", payload: { ...lab, direction: "in", reason_code: "LAB_SAMPLE" } }).ok).toBe(false);
+    expect(validateErpCommand({ type: "stock.movement", payload: { ...lab, reason_code: "LAB_OTHER" } }).ok).toBe(false);
+    // Transfers name both bins; a destination bin belongs only to a transfer.
+    expect(validateErpCommand({ type: "stock.movement", payload: { ...lab, reason_code: "TRANSFER", to_location_code: "B-02-01" } })).toEqual({ ok: true });
+    expect(validateErpCommand({ type: "stock.movement", payload: { ...lab, reason_code: "TRANSFER" } }).ok).toBe(false);
+    expect(validateErpCommand({ type: "stock.movement", payload: { ...lab, to_location_code: "B-02-01" } }).ok).toBe(false);
+  });
+
+  it("accepts the contract 1.7.0 stability study result and refuses the invalid fixture (ECO-03.017)", () => {
+    expect(validateErpCommand({ type: "formula_release.stability_result", payload: fixtureStability })).toEqual({ ok: true });
+    const bad = { ...fixtureStability, results: [{ ...fixtureStability.results[0], pass_fail: "maybe" }, fixtureStability.results[1]] };
+    expect(validateErpCommand({ type: "formula_release.stability_result", payload: bad }).ok).toBe(false);
+    expect(validateErpCommand({ type: "formula_release.stability_result", payload: { ...fixtureStability, results: [] } }).ok).toBe(false);
+    expect(validateErpCommand({ type: "formula_release.stability_result", payload: { ...fixtureStability, extra: 1 } }).ok).toBe(false);
+  });
 });

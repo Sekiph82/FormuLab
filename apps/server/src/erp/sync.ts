@@ -29,6 +29,9 @@ export interface ChangeEvent {
 export interface SyncReport {
   snapshot: boolean;
   snapshotReason?: string;
+  /** Last applied sequence the ERP accepted as acknowledged (contract 1.7.0). */
+  acked?: number;
+  ackError?: string;
   applied: number;
   skipped: number;
   ignoredEntities: number;
@@ -119,10 +122,29 @@ export class ErpSync {
         report.lastSequence = last;
         if (!page.has_more) break;
       }
+      await this.ack(report);
       return report;
     } catch (e) {
       await this.pool.query("UPDATE erp_sync_state SET last_error=$2, last_error_at=clock_timestamp() WHERE company_id=$1", [this.companyId, String(e instanceof Error ? e.message : e)]);
       throw e;
+    }
+  }
+
+  /**
+   * Contract 1.7.0 (`POST /api/v1/sync/feed/ack`): tell the ERP every change up to the last sequence is
+   * applied (committed above), so its sync health measures FormuLab's real lag. Best effort: the data is
+   * already applied, and an ERP before 1.7.0 has no such endpoint, so a refusal is reported, not thrown.
+   */
+  private async ack(report: SyncReport) {
+    const st = await this.state(this.pool);
+    const sequence = Number(st.last_sequence);
+    if (!(sequence > 0)) return;
+    try {
+      const res = await this.client.request("POST", "/api/v1/sync/feed/ack", { sequence });
+      if (res.status === 200) report.acked = sequence;
+      else report.ackError = `ERP answered ${res.status}`;
+    } catch (e) {
+      report.ackError = String(e instanceof Error ? e.message : e);
     }
   }
 
