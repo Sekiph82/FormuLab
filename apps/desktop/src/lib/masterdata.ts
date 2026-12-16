@@ -315,8 +315,11 @@ async function erpReplacementRecords(collection: "inventory" | "packaging_boms")
   const read = (entity: string) =>
     serverClientReadErp<ErpProjection[]>(entity).then((r) => (Array.isArray(r?.records) ? r.records : []), () => [] as ErpProjection[]);
   if (collection === "inventory") {
-    const [stockBalances, lots, warehouses, materials, crosswalks] = await Promise.all(["stock_balance", "lot", "warehouse", "material", "crosswalk"].map(read));
-    return inventoryFromErp({ stockBalances, lots, warehouses, materials, crosswalks }).records;
+    const [stockBalances, lots, warehouses, materials, crosswalks, coaResults] = await Promise.all(
+      ["stock_balance", "lot", "warehouse", "material", "crosswalk", "coa_result"].map(read),
+    );
+    const asOf = new Date().toISOString().slice(0, 10);
+    return inventoryFromErp({ stockBalances, lots, warehouses, materials, crosswalks, coaResults, asOf }).records;
   }
   const [fillingTargets, boms, bomLines, products, packagingItems, crosswalks] = await Promise.all(
     ["filling_target", "bom", "bom_line", "product", "packaging_item", "crosswalk"].map(read),

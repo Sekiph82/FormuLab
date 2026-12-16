@@ -1,6 +1,6 @@
 # FormuLab side of ERP plan M59 — design (waiting for the contract)
 
-Status: contract 1.7.0 pinned (ECO-03.014, 2026-12-16); implementation follows this design. Originally: design only. The ERP coordinator asked that no code be written against guessed field names
+Status: contract 1.7.0 pinned (ECO-03.014, 2026-12-16); ECO-03.014..018 implemented (2026-12-16), see the "As built" notes. Originally: design only. The ERP coordinator asked that no code be written against guessed field names
 until the contract version with the M59 fields is merged on ERP main and its version and sha are sent
 (2026-12-16). Every field name below that the contract does not have today is marked *(contract)* and
 will be replaced by the published name when FormuLab pins the new version.
@@ -86,6 +86,14 @@ fields.
   - feed record → release event;
   - unmatched `release_id`;
   - a new version of the same ERP record supersedes the earlier one, and history is kept.
+- **As built:**
+  - The release (`GET /v1/erp/releases…`) carries `erp: { pilotResults, decision }`, read from the
+    projections by the echoed `release_id`; history stays in `erp_projection_history`.
+  - Each applied ERP version of a pilot result is also a `pilot_feedback` release event with source `erp`
+    (and the ERP record id and version); the manual entry stays, labelled "recorded in FormuLab".
+  - Unmatched: `GET /v1/erp/releases/unmatched`.
+  - Visible to production engineering, the laboratory and production approvers.
+  - Desktop: `ErpProductionRecords` in the Approval workspace release card.
 
 ## ECO-03.017 — stability study results to the ERP
 
@@ -114,6 +122,15 @@ fields.
   - a draft-sourced study is refused;
   - a version with no release is refused;
   - the payload is deterministic for the same records.
+- **As built:**
+  - Command `formula_release.stability_result`, payload `stability_study_result_payload` (1.7.0),
+    built by `buildStabilityErpResult` (shared) and sent from `StabilityErpCard` in `StabilityPanel`.
+  - Reviewer = the signed-in person's company IdP subject; sending needs stability `approve` on the server.
+  - Value = replicate mean, else the single non-outlier replicate, else the recorded text/category/boolean.
+    Codes the contract pattern cannot carry are refused, not rewritten.
+  - Superseding a sent study: the contract makes (release_id, study_id) idempotent and answers
+    `study_conflict` to a different body, and has no supersedes field. A revised study needs a new
+    study id until the contract says otherwise (raised with the ERP).
 
 ## ECO-03.018 — use the lot, CoA, QC and decision fields
 
@@ -136,6 +153,16 @@ fields.
   - QC status overrides the fallback rule;
   - absent fields keep today's behaviour;
   - decision event → release event.
+- **As built:**
+  - `inventoryFromErp` takes `coaResults` and `asOf`; lot `qc_status` (else the stock balance's) decides
+    `released`; `quarantine`/`rejected` are quarantined; `pending` is neither; retest overdue (flag, or
+    `retest_date` before `asOf`) is not usable; a lot with a CoA result is CoA `received`.
+  - CoA results and finished-product release specs are shown read-only in Materials > Inventory
+    (`ErpQualityRecords`) when the inventory is ERP-replaced; FormuLab's own specifications are untouched.
+  - Each applied ERP version of a decision is an `erp_decision` release event with source `erp`.
+  - Also from 1.7.0: the SDS artifact carries `language: "en"` and `revision_date` (the approved SDS
+    review date). `approved_claim_details` / `revoked_claims` are not sent yet: FormuLab's claim reviews
+    do not record per-claim conditions in that shape.
 
 ## Not changing
 

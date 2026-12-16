@@ -4267,6 +4267,18 @@
       "revoked": "철회됨"
     }
   },
+  "erpQuality": {
+    "coaTitle": "공급업체 분석 성적서 (ERP에서)",
+    "coaNote": "ERP가 받은 공급업체 신고 값이며 FormuLab 측정값이 아닙니다.",
+    "coaHeader": "CoA {{coa}} · 로트 {{lot}}",
+    "issued": "발행 {{date}}",
+    "retest": "재시험 {{date}}",
+    "expiry": "만료 {{date}}",
+    "outOfSpec": "규격 외",
+    "specTitle": "완제품 출하 규격 (ERP에서)",
+    "critical": "중요",
+    "target": "목표 {{value}}"
+  },
   "labMovement": {
     "action": "실험실용으로 가져오기",
     "title": "실험실용 원료 가져오기",

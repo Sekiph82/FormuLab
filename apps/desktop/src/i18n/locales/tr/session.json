@@ -4267,6 +4267,18 @@
       "revoked": "Geri çekildi"
     }
   },
+  "erpQuality": {
+    "coaTitle": "Tedarikçi analiz sertifikaları (ERP'den)",
+    "coaNote": "Tedarikçinin beyan ettiği, ERP'nin aldığı değerler; FormuLab ölçümü değildir.",
+    "coaHeader": "CoA {{coa}} · lot {{lot}}",
+    "issued": "düzenlenme {{date}}",
+    "retest": "yeniden test {{date}}",
+    "expiry": "son kullanma {{date}}",
+    "outOfSpec": "spesifikasyon dışı",
+    "specTitle": "Bitmiş ürün serbest bırakma spesifikasyonları (ERP'den)",
+    "critical": "kritik",
+    "target": "hedef {{value}}"
+  },
   "labMovement": {
     "action": "Laboratuvar için al",
     "title": "Laboratuvar için malzeme al",

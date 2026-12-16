@@ -4267,6 +4267,18 @@
       "revoked": "Widerrufen"
     }
   },
+  "erpQuality": {
+    "coaTitle": "Analysenzertifikate der Lieferanten (aus dem ERP)",
+    "coaNote": "Vom ERP empfangene Angaben des Lieferanten; keine FormuLab-Messungen.",
+    "coaHeader": "CoA {{coa}} · Charge {{lot}}",
+    "issued": "ausgestellt {{date}}",
+    "retest": "Nachprüfung {{date}}",
+    "expiry": "verfällt {{date}}",
+    "outOfSpec": "außerhalb der Spezifikation",
+    "specTitle": "Freigabespezifikationen für Fertigprodukte (aus dem ERP)",
+    "critical": "kritisch",
+    "target": "Ziel {{value}}"
+  },
   "labMovement": {
     "action": "Für Labor entnehmen",
     "title": "Material für das Labor entnehmen",

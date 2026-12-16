@@ -31,6 +31,9 @@ export interface ReleaseArtifact {
   content_sha256: string;
   file_name: string;
   kind?: string;
+  /** Contract 1.7.0 (optional). */
+  language?: string;
+  revision_date?: string;
 }
 
 export interface FormulaReleaseInput {

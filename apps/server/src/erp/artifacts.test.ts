@@ -102,6 +102,8 @@ describe("SDS as a release artifact", () => {
     expect(art).toMatchObject({ media_type: "application/pdf", kind: "sds", file_name: "SDS-F-1-v3.pdf" });
     expect(stored.get(art.content_sha256)?.byteLength).toBe(art.byte_size);
     expect(requests[0]).toEqual({ content_sha256: art.content_sha256, byte_size: art.byte_size, media_type: "application/pdf", file_name: "SDS-F-1-v3.pdf", kind: "sds" });
+    // Contract 1.7.0: language and revision date travel with the SDS artifact.
+    expect(art).toMatchObject({ kind: "sds", language: "en", revision_date: "2026-12-02" });
     expect(first.json.hazardSummary).toMatchObject({ pictograms: ["GHS07"], h_statements: ["H319"], signal_word: "Warning", sds_revision_date: "2026-12-02" });
     expect(first.json.hazardSummary).not.toHaveProperty("un_number");
     // Again: remembered, nothing uploaded or announced a second time.

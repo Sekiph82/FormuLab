@@ -4267,6 +4267,18 @@
       "revoked": "取り消し済み"
     }
   },
+  "erpQuality": {
+    "coaTitle": "サプライヤー分析証明書（ERPから）",
+    "coaNote": "ERPが受け取ったサプライヤー申告値であり、FormuLabの測定値ではありません。",
+    "coaHeader": "CoA {{coa}} · ロット {{lot}}",
+    "issued": "発行 {{date}}",
+    "retest": "再試験 {{date}}",
+    "expiry": "有効期限 {{date}}",
+    "outOfSpec": "規格外",
+    "specTitle": "最終製品出荷規格（ERPから）",
+    "critical": "重要",
+    "target": "目標 {{value}}"
+  },
   "labMovement": {
     "action": "ラボ用に取り出す",
     "title": "ラボ用に原料を取り出す",

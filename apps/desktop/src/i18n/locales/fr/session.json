@@ -4267,6 +4267,18 @@
       "revoked": "Révoquée"
     }
   },
+  "erpQuality": {
+    "coaTitle": "Certificats d'analyse fournisseur (de l'ERP)",
+    "coaNote": "Valeurs déclarées par le fournisseur, telles que reçues par l'ERP ; pas des mesures FormuLab.",
+    "coaHeader": "CoA {{coa}} · lot {{lot}}",
+    "issued": "émis le {{date}}",
+    "retest": "recontrôle {{date}}",
+    "expiry": "expire le {{date}}",
+    "outOfSpec": "hors spécification",
+    "specTitle": "Spécifications de libération des produits finis (de l'ERP)",
+    "critical": "critique",
+    "target": "cible {{value}}"
+  },
   "labMovement": {
     "action": "Prélever pour le labo",
     "title": "Prélever du matériel pour le laboratoire",

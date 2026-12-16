@@ -148,4 +148,33 @@ describe("describeErpRecord", () => {
   it("leaves a missing price and date missing", () => {
     expect(describeErpRecord({ recordId: "x", version: 1, data: { currency: "KES" } })).toEqual({ code: "x", description: "—", effectiveFrom: null });
   });
+
+});
+
+describe("MaterialsPage — ERP quality records (ECO-03.018)", () => {
+  const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  it("shows the ERP's supplier CoA results and finished-product release specs, read-only", async () => {
+    const quality: Record<string, unknown[]> = {
+      lot: [{ recordId: u(4), version: 1, data: { lot_number: "LOT-2611-07" } }],
+      coa_result: [{ recordId: u(20), version: 1, data: { lot_id: u(4), supplier_id: u(9), coa_number: "SUP-COA-1", issued_date: "2026-11-02", retest_date: "2027-11-02", expiry_date: "2028-11-02", results: [{ attribute: "purity", value: "98.6", unit: "%", spec_min: "98.0", spec_max: "100", in_spec: true }, { attribute: "water", value: "3.1", unit: "%", spec_max: "3.0", in_spec: false }] } }],
+      product_release_spec: [
+        { recordId: u(31), version: 1, data: { product_id: u(8), template_name: "POVU-ALC-1L finished goods release", attribute: "Viscosity", parameter_type: "NUMERIC", unit: "mPa.s", min: "1200", max: "1800", is_critical: false, method: "Brookfield", display_order: 2 } },
+        { recordId: u(30), version: 1, data: { product_id: u(8), template_name: "POVU-ALC-1L finished goods release", attribute: "pH", parameter_type: "NUMERIC", unit: "pH", target: "7.0", min: "6", max: "7.5", is_critical: true, method: "pH meter, 25 C", method_reference: "ISO 4316", display_order: 1 } },
+        { recordId: u(32), version: 2, data: null },
+      ],
+    };
+    bridge.erp.mockImplementation(async (e: string) => ({ source: "server", fetchedAt: 1, records: e === "status" ? { verifiedReplacements: ["inventory"] } : quality[e] ?? [] }));
+    bridge.listRecords.mockImplementation(async () => []);
+    const user = userEvent.setup();
+    render(<MaterialsPage />);
+    await user.click(await screen.findByRole("button", { name: "Inventory" }));
+    const coa = await screen.findByRole("region", { name: "Supplier certificates of analysis (from the ERP)" });
+    expect(coa).toHaveTextContent("CoA SUP-COA-1 · lot LOT-2611-07");
+    expect(coa).toHaveTextContent("issued 2026-11-02 · retest 2027-11-02 · expires 2028-11-02");
+    expect(coa).toHaveTextContent("purity: 98.6 % (98.0 – 100)");
+    expect(coa).toHaveTextContent("water: 3.1 % (… – 3.0) · out of spec");
+    const spec = screen.getByRole("region", { name: "Finished-product release specifications (from the ERP)" });
+    expect(spec.textContent).toMatch(/pH · critical: target 7\.0 pH \(6 – 7\.5\) · pH meter, 25 C, ISO 4316.*Viscosity: mPa\.s \(1200 – 1800\) · Brookfield/);
+    expect(screen.queryByRole("textbox", { name: /purity/i })).not.toBeInTheDocument();
+  });
 });

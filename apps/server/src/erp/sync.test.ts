@@ -205,4 +205,30 @@ describe("ERP change feed into projections", () => {
     expect(await sync.run()).toMatchObject({ applied: 1, ackError: "ERP answered 404" });
     erp.ackStatus = 200;
   });
+
+  it("records the ERP's pilot results and decisions on this company's releases as release events, once per version (ECO-03.016/.018)", async () => {
+    const release = "3d6f0a6e-2c1b-4c8e-9a51-0e7b2f4d9c11";
+    const other = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d";
+    await pg!.pool.query(
+      "INSERT INTO formula_releases (release_id, company_id, formulation_id, version_id, release, release_sha256, version_sha256, created_by) VALUES ($1,'co','f1','v-decision','{}',$2,$2,'u1')",
+      [release, "a".repeat(64)],
+    );
+    erp.push("formula_release_decision", 40, "upsert", 1, { release_id: release, status: "imported" });
+    erp.push("formula_release_decision", 41, "upsert", 1, { release_id: other, status: "approved" });
+    erp.push("pilot_batch_result", 42, "upsert", 1, { release_id: release, production_order_no: "PIL-2026-0009", batch_no: "PB-9", verdict: "passed_with_deviations", notes: "viscosity low", approver: { subject: id(703), name: "QA", role: "QA manager" }, approved_at: "2026-12-16T10:00:00.000Z" });
+    await sync.run();
+    erp.push("formula_release_decision", 40, "upsert", 2, { release_id: release, status: "approved", decided_by: id(702), decided_at: "2026-12-16T12:00:00.000Z", reason: null, pilot_waiver: { by: id(703), name: "QA", reason: "same composition", at: "2026-12-16T11:00:00.000Z" } });
+    await sync.run();
+    await sync.run(); // nothing new: no second event
+    const ev = await pg!.pool.query("SELECT event, detail, actor FROM formula_release_events WHERE release_id=$1 ORDER BY seq", [release]);
+    expect(ev.rows.map((r) => [r.event, r.detail.outcome, r.detail.source, r.actor])).toEqual([
+      ["erp_decision", "imported", "erp", "erp"],
+      ["pilot_feedback", "passed_with_deviations", "erp", "erp"],
+      ["erp_decision", "approved", "erp", "erp"],
+    ]);
+    expect(ev.rows[1].detail).toMatchObject({ batchCode: "PB-9", productionOrderNo: "PIL-2026-0009", decidedBy: "QA", erpRecordId: id(42) });
+    expect(ev.rows[2].detail).toMatchObject({ decidedBy: id(702), erpVersion: 2, pilotWaiver: { reason: "same composition" } });
+    // A decision on a release this company never sent records nothing.
+    expect((await pg!.pool.query("SELECT 1 FROM formula_release_events WHERE release_id::text=$1", [other])).rowCount).toBe(0);
+  });
 });

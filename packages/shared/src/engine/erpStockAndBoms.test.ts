@@ -45,6 +45,37 @@ describe("inventoryFromErp", () => {
     const { records } = inventoryFromErp({ ...base, stockBalances: [row("s1", { stock_type: "MATERIAL", material_id: "m-sles", quantity_on_hand: "5", quantity_reserved: "0", is_blocked: true })] });
     expect(records[0]).toMatchObject({ quarantined: true, released: false, warehouse: "erp" });
   });
+
+  it("follows the ERP's QC status and lot retest, and marks CoA received from ERP CoA results (contract 1.7.0)", () => {
+    const stock = (id: string, lotId: string, extra: Record<string, unknown> = {}) =>
+      row(id, { stock_type: "MATERIAL", material_id: "m-sles", lot_id: lotId, quantity_on_hand: "100", quantity_reserved: "0", is_blocked: false, ...extra });
+    const lots = [
+      row("q-rel", { lot_number: "R", is_quarantine: false, qc_status: "released", retest_date: "2027-06-01", retest_overdue: false }),
+      row("q-pend", { lot_number: "P", is_quarantine: false, qc_status: "pending" }),
+      row("q-rej", { lot_number: "X", is_quarantine: false, qc_status: "rejected" }),
+      row("q-due", { lot_number: "D", is_quarantine: false, qc_status: "released", retest_date: "2026-12-01", retest_overdue: false }),
+      row("q-flag", { lot_number: "F", is_quarantine: false, qc_status: "released", retest_overdue: true }),
+      row("q-old", { lot_number: "O", is_quarantine: false }),
+    ];
+    const { records } = inventoryFromErp({
+      ...base,
+      lots,
+      stockBalances: [stock("a", "q-rel"), stock("b", "q-pend"), stock("c", "q-rej"), stock("d", "q-due"), stock("e", "q-flag"), stock("f", "q-old")],
+      coaResults: [row("coa-1", { lot_id: "q-rel", coa_number: "SUP-COA-1", results: [] })],
+      asOf: "2026-12-16",
+    });
+    const by = Object.fromEntries(records.map((r) => [r.lot, r]));
+    expect(by.R).toMatchObject({ released: true, quarantined: false, coaStatus: "received" });
+    expect(by.R!.notes).toContain("ERP QC released; retest 2027-06-01");
+    expect(by.P).toMatchObject({ released: false, quarantined: false, coaStatus: "pending" });
+    expect(by.X).toMatchObject({ released: false, quarantined: true });
+    expect(by.D).toMatchObject({ released: false });
+    expect(by.D!.notes).toContain("retest overdue");
+    expect(by.F).toMatchObject({ released: false });
+    // An ERP that does not send QC status keeps the earlier rule.
+    expect(by.O).toMatchObject({ released: true, quarantined: false });
+    expect(evaluateMaterialAvailability(records, "SLES-70", "2026-12-16").usableQuantity?.toString()).toBe("200");
+  });
 });
 
 describe("packagingBomsFromErp", () => {

@@ -18,6 +18,9 @@ export interface Artifact {
   content_sha256: string;
   file_name: string;
   kind: "sds";
+  /** Contract 1.7.0: the SDS PDF is rendered in English; its revision date is the approved review's date. */
+  language?: string;
+  revision_date?: string;
 }
 
 /** Characters the standard PDF font cannot draw are written out, never dropped silently. */
@@ -97,8 +100,9 @@ export class ErpArtifacts {
     if (!this.client) throw new StoreError("erp_not_connected", "This FormuLab company is not connected to the ERP.");
     const pdf = await renderSdsPdf(pick.sds);
     const digest = sha256(pdf);
+    const meta = { language: "en", ...(/^\d{4}-\d{2}-\d{2}/.test(pick.sds.reviewedAt ?? "") ? { revision_date: pick.sds.reviewedAt!.slice(0, 10) } : {}) };
     const known = await this.pool.query("SELECT artifact FROM erp_artifacts WHERE company_id=$1 AND content_sha256=$2", [this.companyId, digest]);
-    if (known.rowCount) return { artifact: known.rows[0].artifact as Artifact, hazardSummary: hazardSummary(pick.ghs, pick.sds), uploaded: false };
+    if (known.rowCount) return { artifact: { ...(known.rows[0].artifact as Artifact), ...meta }, hazardSummary: hazardSummary(pick.ghs, pick.sds), uploaded: false };
     const fileName = `SDS-${pick.sds.formulationId}-${versionId}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_");
     const request = { content_sha256: digest, byte_size: pdf.byteLength, media_type: "application/pdf", file_name: fileName, kind: "sds" };
     const res = await this.client.request("POST", "/api/v1/ecosystem/artifacts/upload-requests", request);
@@ -115,7 +119,7 @@ export class ErpArtifacts {
       if (!put.ok) throw new StoreError("erp_refused", `ERP storage refused the SDS file (${put.status}).`);
       uploaded = true;
     }
-    const artifact: Artifact = { artifact_id: grant.artifact_id, media_type: "application/pdf", byte_size: pdf.byteLength, content_sha256: digest, file_name: fileName, kind: "sds" };
+    const artifact: Artifact = { artifact_id: grant.artifact_id, media_type: "application/pdf", byte_size: pdf.byteLength, content_sha256: digest, file_name: fileName, kind: "sds", ...meta };
     await this.pool.query(
       "INSERT INTO erp_artifacts (company_id, content_sha256, kind, version_id, artifact, uploaded_by) VALUES ($1,$2,'sds',$3,$4,$5) ON CONFLICT DO NOTHING",
       [this.companyId, digest, versionId, JSON.stringify(artifact), actor],

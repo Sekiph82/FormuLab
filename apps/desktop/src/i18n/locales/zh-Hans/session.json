@@ -4267,6 +4267,18 @@
       "revoked": "已撤销"
     }
   },
+  "erpQuality": {
+    "coaTitle": "供应商分析证书（来自 ERP）",
+    "coaNote": "ERP 收到的供应商声明值；不是 FormuLab 的测量值。",
+    "coaHeader": "CoA {{coa}} · 批次 {{lot}}",
+    "issued": "签发 {{date}}",
+    "retest": "复检 {{date}}",
+    "expiry": "到期 {{date}}",
+    "outOfSpec": "超出规格",
+    "specTitle": "成品放行规格（来自 ERP）",
+    "critical": "关键",
+    "target": "目标 {{value}}"
+  },
   "labMovement": {
     "action": "取用于实验室",
     "title": "为实验室取用物料",

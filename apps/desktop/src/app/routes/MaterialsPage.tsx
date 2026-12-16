@@ -46,6 +46,7 @@ import {
 import { cn } from "@/lib/cn";
 import { serverClientReadErp } from "@/lib/serverClient";
 import { LabMovementDialog, LabMovementList } from "@/components/inventory/LabMovementDialog";
+import { ErpQualityRecords } from "@/components/inventory/ErpQualityRecords";
 import { isTauri } from "@/lib/tauri";
 
 type Tab =
@@ -529,6 +530,7 @@ export function MaterialsPage() {
           <>
             <InventoryTable inventory={inventory} onLab={erpReplaced.includes("inventory") ? setLabFor : undefined} />
             {erpReplaced.includes("inventory") && <LabMovementList refreshKey={labSent} />}
+            {erpReplaced.includes("inventory") && <ErpQualityRecords />}
           </>
         )}
         {labFor && (

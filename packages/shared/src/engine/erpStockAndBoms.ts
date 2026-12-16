@@ -10,9 +10,13 @@
  * - Missing stays missing: a record without the quantities, unit or fill it needs is skipped and reported,
  *   never filled in. A BOM with a line that cannot be resolved is skipped whole (a partial pack would
  *   understate cost).
- * - ERP stock is usable when it is not blocked and its lot is not quarantined (the contract has no
- *   separate release flag; the ERP owns QC release). A lot the feed has not delivered yet counts as
- *   not released.
+ * - ERP stock is usable when it is not blocked and its lot is not quarantined. A lot the feed has not
+ *   delivered yet counts as not released.
+ * - ECO-03.018 (contract 1.7.0): when the ERP states a QC status (lot `qc_status`, else the stock
+ *   balance's), only `released` is usable; `quarantine` and `rejected` are quarantined; `pending` is
+ *   neither. A lot whose retest is overdue (the ERP's `retest_overdue`, or its `retest_date` before
+ *   `asOf`) is not usable. An ERP without these fields keeps the rule above.
+ * - A lot with an ERP CoA result counts as CoA received; the CoA values stay the supplier's.
  */
 import { tryDec } from "./decimal";
 import type { InventoryRecord } from "../schemas/materials";
@@ -54,7 +58,11 @@ export function inventoryFromErp(input: {
   warehouses: ErpProjection[];
   materials: ErpProjection[];
   crosswalks: ErpProjection[];
+  coaResults?: ErpProjection[];
+  /** Today's date (YYYY-MM-DD) for the retest check; without it only the ERP's own overdue flag counts. */
+  asOf?: string;
 }): { records: InventoryRecord[]; skipped: ErpSkip[] } {
+  const coaLots = new Set((input.coaResults ?? []).map((r) => text(r.data?.lot_id)).filter((v): v is string => !!v));
   const materialCodes = crosswalkByErpId(input.crosswalks, "material");
   const materials = byId(input.materials);
   const lots = byId(input.lots);
@@ -84,8 +92,15 @@ export function inventoryFromErp(input: {
     }
     const lotId = text(d.lot_id);
     const lot = lotId ? lots.get(lotId)?.data ?? undefined : undefined;
-    const quarantined = d.is_blocked === true || lot?.is_quarantine === true;
-    const released = d.is_blocked === false && (!lotId || lot?.is_quarantine === false);
+    const qc = text(lot?.qc_status) ?? text(d.qc_status);
+    const retestDate = text(lot?.retest_date);
+    const retestOverdue = lot?.retest_overdue === true || (!!retestDate && !!input.asOf && retestDate.slice(0, 10) < input.asOf);
+    const quarantined = d.is_blocked === true || lot?.is_quarantine === true || qc === "quarantine" || qc === "rejected";
+    const released =
+      !retestOverdue &&
+      (qc !== undefined
+        ? d.is_blocked !== true && qc === "released" && lot?.is_quarantine !== true
+        : d.is_blocked === false && (!lotId || lot?.is_quarantine === false));
     const warehouseId = text(d.warehouse_id);
     records.push({
       schemaVersion: "1.0",
@@ -98,11 +113,19 @@ export function inventoryFromErp(input: {
       reservedQuantity: reserved,
       ...(text(lot?.manufacture_date) ? { manufacturedAt: text(lot?.manufacture_date) } : {}),
       ...(text(lot?.expiry_date) ? { expiresAt: text(lot?.expiry_date) } : {}),
-      coaStatus: "pending",
+      coaStatus: lotId && coaLots.has(lotId) ? "received" : "pending",
       quarantined,
       released,
       updatedAt: row.committedAt ?? "",
-      notes: `ERP stock_balance v${row.version}${lotId && !lot ? "; lot not synchronized yet" : ""}`,
+      notes: [
+        `ERP stock_balance v${row.version}`,
+        lotId && !lot ? "lot not synchronized yet" : undefined,
+        qc ? `ERP QC ${qc}` : undefined,
+        retestDate ? `retest ${retestDate.slice(0, 10)}` : undefined,
+        retestOverdue ? "retest overdue" : undefined,
+      ]
+        .filter(Boolean)
+        .join("; "),
     });
   }
   return { records, skipped };

@@ -66,7 +66,29 @@ async function apply(c: PoolClient, companyId: string, e: ChangeEvent, report: S
      ON CONFLICT DO NOTHING`,
     [companyId, e.entity, e.record_id, e.version, e.sequence, e.op, data, e.committed_at],
   );
+  if ((e.entity === "formula_release_decision" || e.entity === "pilot_batch_result") && e.op === "upsert") await recordReleaseEvent(c, companyId, e);
   report.applied += 1;
+}
+
+/**
+ * ECO-03.016/.018: the ERP's approved pilot result (`pilot_batch_result`) and its decision on an imported
+ * release (`formula_release_decision`, contract 1.7.0) become `pilot_feedback` / `erp_decision` release
+ * events with source `erp`, once per applied ERP version. They are notes on the release: its own state is
+ * unchanged, and a pilot result is production evidence, not a laboratory result. A release_id this company
+ * never sent is left to the unmatched list.
+ */
+async function recordReleaseEvent(c: PoolClient, companyId: string, e: ChangeEvent) {
+  const d = e.data as Record<string, unknown>;
+  const releaseId = typeof d.release_id === "string" ? d.release_id : "";
+  const mine = await c.query("SELECT 1 FROM formula_releases WHERE company_id=$1 AND release_id::text=$2", [companyId, releaseId]);
+  if (!mine.rowCount) return;
+  const s = (v: unknown, n: number) => (typeof v === "string" && v !== "" ? v.slice(0, n) : undefined);
+  const pilot = e.entity === "pilot_batch_result";
+  const approver = (d.approver ?? {}) as Record<string, unknown>;
+  const detail = pilot
+    ? { source: "erp", outcome: s(d.verdict, 40), notes: s(d.notes, 4000), batchCode: s(d.batch_no, 100), productionOrderNo: s(d.production_order_no, 100), decidedBy: s(approver.name, 200), decidedAt: s(d.approved_at, 40), erpRecordId: e.record_id, erpVersion: e.version }
+    : { source: "erp", outcome: s(d.status, 40), notes: s(d.reason, 4000), decidedBy: s(d.decided_by, 200), decidedAt: s(d.decided_at, 40), pilotWaiver: d.pilot_waiver ?? undefined, erpRecordId: e.record_id, erpVersion: e.version };
+  await c.query("INSERT INTO formula_release_events (release_id, event, detail, actor) VALUES ($1,$2,$3,'erp')", [releaseId, pilot ? "pilot_feedback" : "erp_decision", JSON.stringify(detail)]);
 }
 
 export class ErpSync {
