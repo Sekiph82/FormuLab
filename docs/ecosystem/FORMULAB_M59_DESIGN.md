@@ -130,7 +130,9 @@ fields.
     Codes the contract pattern cannot carry are refused, not rewritten.
   - Superseding a sent study: the contract makes (release_id, study_id) idempotent and answers
     `study_conflict` to a different body, and has no supersedes field. A revised study needs a new
-    study id until the contract says otherwise (raised with the ERP).
+    study id until the contract says otherwise. ERP answer (2026-12-16): contract 1.8.0 will add optional
+    `supersedes_study_id`; until then a corrected study goes out under a new study id.
+  - ERP confirmed (2026-12-16): the reviewer must be the IdP subject; local-only accounts do not send.
 
 ## ECO-03.018 — use the lot, CoA, QC and decision fields
 
@@ -163,6 +165,17 @@ fields.
   - Also from 1.7.0: the SDS artifact carries `language: "en"` and `revision_date` (the approved SDS
     review date). `approved_claim_details` / `revoked_claims` are not sent yet: FormuLab's claim reviews
     do not record per-claim conditions in that shape.
+
+## ERP answers on acceptance (2026-12-16)
+
+The ERP lead recorded FormuLab's acceptance of 1.7.0 at commit 031f515 and confirmed:
+
+- QC hold is lot-level only. Lot-less stock is never QC-held: FormuLab uses `is_blocked` for it, and a
+  null `qc_status` means "no QC statement".
+- The ERP never relies on FormuLab sending `pilot_batch_result` back as lab data.
+- `approved_claims` alone counts as "supported" in the ERP. `approved_claim_details` and `revoked_claims`
+  are sent once FormuLab's claim reviews record them.
+- FormuLab Server stays down until the ERP announces the S04 real-server acceptance.
 
 ## Not changing
 
