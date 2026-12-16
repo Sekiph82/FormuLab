@@ -45,6 +45,7 @@ import {
 } from "@/lib/masterdata";
 import { cn } from "@/lib/cn";
 import { serverClientReadErp } from "@/lib/serverClient";
+import { LabMovementDialog, LabMovementList } from "@/components/inventory/LabMovementDialog";
 import { isTauri } from "@/lib/tauri";
 
 type Tab =
@@ -121,6 +122,9 @@ export function MaterialsPage() {
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [editingComponent, setEditingComponent] = useState<PackagingComponent | null>(null);
   const [editingBom, setEditingBom] = useState<PackagingBom | null>(null);
+  // ECO-03.015: the ERP stock row a lab movement is being entered for.
+  const [labFor, setLabFor] = useState<InventoryRecord | null>(null);
+  const [labSent, setLabSent] = useState(0);
   const [editingProfile, setEditingProfile] = useState<FactoryCostProfile | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
@@ -521,7 +525,22 @@ export function MaterialsPage() {
         )}
         {erpRows === null && tab === "suppliers" && <SupplierTable suppliers={suppliers} onEdit={setEditingSupplier} />}
         {erpRows === null && tab === "prices" && <PriceTable prices={prices} />}
-        {tab === "inventory" && <InventoryTable inventory={inventory} />}
+        {tab === "inventory" && (
+          <>
+            <InventoryTable inventory={inventory} onLab={erpReplaced.includes("inventory") ? setLabFor : undefined} />
+            {erpReplaced.includes("inventory") && <LabMovementList refreshKey={labSent} />}
+          </>
+        )}
+        {labFor && (
+          <LabMovementDialog
+            stockRecordId={labFor.code.slice("ERP-".length)}
+            label={`${labFor.materialCode} · ${labFor.lot ?? "—"} · ${labFor.warehouse}`}
+            onClose={() => {
+              setLabFor(null);
+              setLabSent((n) => n + 1);
+            }}
+          />
+        )}
         {erpRows === null && tab === "rates" && <RateTable rates={rates} />}
         {erpRows === null && tab === "packagingComponents" && (
           <PackagingComponentTable components={packagingComponents} onEdit={setEditingComponent} />
@@ -1001,7 +1020,7 @@ function PriceTable({ prices }: { prices: MaterialPrice[] }) {
   );
 }
 
-function InventoryTable({ inventory }: { inventory: InventoryRecord[] }) {
+function InventoryTable({ inventory, onLab }: { inventory: InventoryRecord[]; onLab?: (r: InventoryRecord) => void }) {
   const { t } = useTranslation("session");
   return (
     <table className="w-full border-collapse text-[12px]">
@@ -1013,6 +1032,7 @@ function InventoryTable({ inventory }: { inventory: InventoryRecord[] }) {
           <th className="px-3 py-1.5 text-right font-medium">{t("materials.available")}</th>
           <th className="px-3 py-1.5 font-medium">{t("materials.expiry")}</th>
           <th className="px-3 py-1.5 font-medium">{t("materials.qcState")}</th>
+          {onLab && <th className="px-3 py-1.5 font-medium" />}
         </tr>
       </thead>
       <tbody>
@@ -1040,12 +1060,21 @@ function InventoryTable({ inventory }: { inventory: InventoryRecord[] }) {
                   ? t("materials.released")
                   : t("materials.pending")}
             </td>
+            {onLab && (
+              <td className="px-3 py-1.5 text-right">
+                {i.code.startsWith("ERP-") && (
+                  <button type="button" onClick={() => onLab(i)} className="text-[11px] text-accent hover:underline">
+                    {t("labMovement.action")}
+                  </button>
+                )}
+              </td>
+            )}
           </tr>
           );
         })}
         {inventory.length === 0 && (
           <tr>
-            <td colSpan={6} className="py-10 text-center text-muted">
+            <td colSpan={onLab ? 7 : 6} className="py-10 text-center text-muted">
               {t("materials.empty")}
             </td>
           </tr>

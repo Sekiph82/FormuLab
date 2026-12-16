@@ -4256,5 +4256,31 @@
       "refused": "Rechazada por el ERP",
       "revoked": "Revocada"
     }
+  },
+  "labMovement": {
+    "action": "Tomar para laboratorio",
+    "title": "Tomar material para el laboratorio",
+    "kind": "Para",
+    "kinds": {
+      "LAB_SAMPLE": "Muestra de laboratorio",
+      "LAB_TRIAL": "Ensayo de laboratorio",
+      "STABILITY": "Estudio de estabilidad"
+    },
+    "reference": "ID de ensayo o estudio",
+    "quantity": "Cantidad ({{unit}})",
+    "reason": "Motivo",
+    "note": "El ERP lo registra solo después de la aprobación de su responsable de QC. El stock de FormuLab cambia cuando cambia el del ERP.",
+    "send": "Enviar al ERP",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "sent": "Enviado. Espera la aprobación del responsable de QC del ERP.",
+    "recent": "Sus movimientos de laboratorio",
+    "approvalId": "aprobación {{id}}",
+    "state": {
+      "queued": "En cola",
+      "applied": "Registrado",
+      "pending_approval": "Esperando aprobación de QC",
+      "rejected": "Rechazado"
+    }
   }
 }

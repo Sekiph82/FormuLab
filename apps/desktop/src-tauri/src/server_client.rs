@@ -1076,6 +1076,14 @@ pub async fn server_client_read_erp(app: AppHandle, token: String, entity: Strin
     blocking(move || read_command(&app, &format!("/v1/erp/{entity}"), &format!("erp:{entity}"))).await
 }
 
+/// ECO-03.015: the signed-in person's ERP commands with the ERP's answers (applied, pending_approval with
+/// its approval request, rejected), fresh or the offline copy.
+#[tauri::command]
+pub async fn server_client_erp_commands(app: AppHandle, token: String) -> Result<CollectionRead, String> {
+    crate::authz::current_actor_app(&app, &token)?;
+    blocking(move || read_command(&app, "/v1/erp/commands", "erp-commands")).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -4256,5 +4256,31 @@
       "refused": "ERP が拒否",
       "revoked": "取り消し済み"
     }
+  },
+  "labMovement": {
+    "action": "ラボ用に取り出す",
+    "title": "ラボ用に原料を取り出す",
+    "kind": "用途",
+    "kinds": {
+      "LAB_SAMPLE": "ラボサンプル",
+      "LAB_TRIAL": "ラボ試作",
+      "STABILITY": "安定性試験"
+    },
+    "reference": "試作または試験ID",
+    "quantity": "数量 ({{unit}})",
+    "reason": "理由",
+    "note": "ERPはQC責任者の承認後にのみ記帳します。FormuLabの在庫はERPの在庫が変わったときに変わります。",
+    "send": "ERPに送信",
+    "cancel": "キャンセル",
+    "close": "閉じる",
+    "sent": "送信しました。ERPのQC責任者の承認を待っています。",
+    "recent": "あなたのラボ移動",
+    "approvalId": "承認 {{id}}",
+    "state": {
+      "queued": "待機中",
+      "applied": "記帳済み",
+      "pending_approval": "QC承認待ち",
+      "rejected": "却下"
+    }
   }
 }

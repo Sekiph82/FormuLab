@@ -110,6 +110,21 @@ export function serverClientQueueErpCommand(command: ErpCommandInput) {
   return call<ServerClientStatus>("server_client_queue_erp_command", { command });
 }
 
+/** ECO-03.015: one ERP command as the server keeps it, with the ERP's answer (contract `command_result`). */
+export interface ErpCommandRecord {
+  id: string;
+  type: string;
+  state: "queued" | "applied" | "pending_approval" | "rejected";
+  result: { status?: string; approval_request_id?: string; error?: { code?: string; detail?: string } } | null;
+  lastError: string | null;
+  payload: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** ECO-03.015: the signed-in person's ERP commands, newest first (fresh, or the offline copy). */
+export const serverClientErpCommands = () => call<{ records: ErpCommandRecord[]; source: "server" | "cache"; fetchedAt: number }>("server_client_erp_commands");
+
 export interface ErpRelease {
   releaseId: string;
   formulationId: string;

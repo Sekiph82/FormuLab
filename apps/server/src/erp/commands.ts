@@ -23,6 +23,8 @@ export class ErpCommandInputError extends Error {
 
 const rowOut = (r: Record<string, any>) => ({
   id: r.id as string, type: r.type as string, state: r.state as string, result: r.result ?? null, lastError: r.last_error ?? null,
+  // ECO-03.015: what was asked, so people can see their lab movements next to the ERP's answer.
+  payload: (r.command?.payload as unknown) ?? null,
   attempts: r.attempts as number, createdBy: r.created_by as string, createdAt: (r.created_at as Date).toISOString(), updatedAt: (r.updated_at as Date).toISOString(),
 });
 

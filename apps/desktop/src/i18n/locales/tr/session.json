@@ -4256,5 +4256,31 @@
       "refused": "ERP reddetti",
       "revoked": "Geri çekildi"
     }
+  },
+  "labMovement": {
+    "action": "Laboratuvar için al",
+    "title": "Laboratuvar için malzeme al",
+    "kind": "Amaç",
+    "kinds": {
+      "LAB_SAMPLE": "Laboratuvar numunesi",
+      "LAB_TRIAL": "Laboratuvar denemesi",
+      "STABILITY": "Stabilite çalışması"
+    },
+    "reference": "Deneme veya çalışma no",
+    "quantity": "Miktar ({{unit}})",
+    "reason": "Gerekçe",
+    "note": "ERP bunu ancak QC müdürü onayladıktan sonra işler. FormuLab'daki stok, ERP stoğu değişince değişir.",
+    "send": "ERP'ye gönder",
+    "cancel": "Vazgeç",
+    "close": "Kapat",
+    "sent": "Gönderildi. ERP QC müdürünün onayını bekliyor.",
+    "recent": "Laboratuvar hareketleriniz",
+    "approvalId": "onay {{id}}",
+    "state": {
+      "queued": "Sırada",
+      "applied": "İşlendi",
+      "pending_approval": "QC onayı bekliyor",
+      "rejected": "Reddedildi"
+    }
   }
 }

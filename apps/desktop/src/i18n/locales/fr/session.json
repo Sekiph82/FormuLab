@@ -4256,5 +4256,31 @@
       "refused": "Refusée par l'ERP",
       "revoked": "Révoquée"
     }
+  },
+  "labMovement": {
+    "action": "Prélever pour le labo",
+    "title": "Prélever du matériel pour le laboratoire",
+    "kind": "Pour",
+    "kinds": {
+      "LAB_SAMPLE": "Échantillon de laboratoire",
+      "LAB_TRIAL": "Essai de laboratoire",
+      "STABILITY": "Étude de stabilité"
+    },
+    "reference": "ID d'essai ou d'étude",
+    "quantity": "Quantité ({{unit}})",
+    "reason": "Motif",
+    "note": "L'ERP ne l'enregistre qu'après approbation de son responsable QC. Le stock de FormuLab change quand celui de l'ERP change.",
+    "send": "Envoyer à l'ERP",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "sent": "Envoyé. En attente de l'approbation du responsable QC de l'ERP.",
+    "recent": "Vos mouvements de laboratoire",
+    "approvalId": "approbation {{id}}",
+    "state": {
+      "queued": "En file",
+      "applied": "Enregistré",
+      "pending_approval": "En attente d'approbation QC",
+      "rejected": "Refusé"
+    }
   }
 }

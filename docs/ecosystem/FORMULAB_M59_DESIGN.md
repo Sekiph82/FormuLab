@@ -1,6 +1,6 @@
 # FormuLab side of ERP plan M59 — design (waiting for the contract)
 
-Status: design only. The ERP coordinator asked that no code be written against guessed field names
+Status: contract 1.7.0 pinned (ECO-03.014, 2026-12-16); implementation follows this design. Originally: design only. The ERP coordinator asked that no code be written against guessed field names
 until the contract version with the M59 fields is merged on ERP main and its version and sha are sent
 (2026-12-16). Every field name below that the contract does not have today is marked *(contract)* and
 will be replaced by the published name when FormuLab pins the new version.
@@ -40,10 +40,10 @@ fields.
 | Lab consumption, trial | out | required | `LAB_TRIAL` | laboratory trial id |
 | Lab consumption, stability | out | required | `STABILITY` | stability study id |
 
-- **Where:**
-  - Sample draws: the Materials inventory tab, on a lot row that comes from ERP stock (`ERP-…` records).
-  - Trial consumption: the laboratory trial screen, after a trial is made.
-  - Stability consumption: `StabilityPanel`, when samples are filled.
+- **Where (as built):** one "Take for lab" action on each ERP stock row of Materials > Inventory
+  (`ERP-…` records). The person picks lab sample, laboratory trial or stability study and enters the
+  trial or study id for the last two. The list under the table shows the person's lab movements with the
+  ERP's answer and approval id.
 - **Values:**
   - The amount is entered by the person, in the material's ERP unit. It is never derived.
   - Item and warehouse come from the ERP stock record's crosswalk. A lot that FormuLab cannot link has no

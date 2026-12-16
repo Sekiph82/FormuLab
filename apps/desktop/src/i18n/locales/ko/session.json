@@ -4256,5 +4256,31 @@
       "refused": "ERP가 거부함",
       "revoked": "철회됨"
     }
+  },
+  "labMovement": {
+    "action": "실험실용으로 가져오기",
+    "title": "실험실용 원료 가져오기",
+    "kind": "용도",
+    "kinds": {
+      "LAB_SAMPLE": "실험실 샘플",
+      "LAB_TRIAL": "실험실 시험",
+      "STABILITY": "안정성 시험"
+    },
+    "reference": "시험 또는 연구 ID",
+    "quantity": "수량 ({{unit}})",
+    "reason": "사유",
+    "note": "ERP는 QC 관리자 승인 후에만 기록합니다. FormuLab 재고는 ERP 재고가 바뀔 때 바뀝니다.",
+    "send": "ERP로 보내기",
+    "cancel": "취소",
+    "close": "닫기",
+    "sent": "보냈습니다. ERP QC 관리자의 승인을 기다립니다.",
+    "recent": "내 실험실 이동",
+    "approvalId": "승인 {{id}}",
+    "state": {
+      "queued": "대기 중",
+      "applied": "기록됨",
+      "pending_approval": "QC 승인 대기",
+      "rejected": "거부됨"
+    }
   }
 }

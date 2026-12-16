@@ -4256,5 +4256,31 @@
       "refused": "ERP 已拒绝",
       "revoked": "已撤销"
     }
+  },
+  "labMovement": {
+    "action": "取用于实验室",
+    "title": "为实验室取用物料",
+    "kind": "用途",
+    "kinds": {
+      "LAB_SAMPLE": "实验室样品",
+      "LAB_TRIAL": "实验室试验",
+      "STABILITY": "稳定性研究"
+    },
+    "reference": "试验或研究编号",
+    "quantity": "数量 ({{unit}})",
+    "reason": "原因",
+    "note": "ERP 仅在其 QC 经理批准后记账。FormuLab 的库存随 ERP 库存变化而变化。",
+    "send": "发送到 ERP",
+    "cancel": "取消",
+    "close": "关闭",
+    "sent": "已发送。等待 ERP QC 经理批准。",
+    "recent": "您的实验室移动",
+    "approvalId": "批准 {{id}}",
+    "state": {
+      "queued": "排队中",
+      "applied": "已记账",
+      "pending_approval": "等待 QC 批准",
+      "rejected": "已拒绝"
+    }
   }
 }

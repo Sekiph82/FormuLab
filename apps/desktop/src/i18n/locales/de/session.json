@@ -4256,5 +4256,31 @@
       "refused": "Vom ERP abgelehnt",
       "revoked": "Widerrufen"
     }
+  },
+  "labMovement": {
+    "action": "Für Labor entnehmen",
+    "title": "Material für das Labor entnehmen",
+    "kind": "Zweck",
+    "kinds": {
+      "LAB_SAMPLE": "Labormuster",
+      "LAB_TRIAL": "Laborversuch",
+      "STABILITY": "Stabilitätsstudie"
+    },
+    "reference": "Versuchs- oder Studien-ID",
+    "quantity": "Menge ({{unit}})",
+    "reason": "Grund",
+    "note": "Das ERP bucht dies erst nach Freigabe durch den QC-Leiter. Der Bestand in FormuLab ändert sich, wenn sich der ERP-Bestand ändert.",
+    "send": "An ERP senden",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "sent": "Gesendet. Wartet auf die Freigabe durch den QC-Leiter im ERP.",
+    "recent": "Ihre Laborbewegungen",
+    "approvalId": "Freigabe {{id}}",
+    "state": {
+      "queued": "In Warteschlange",
+      "applied": "Gebucht",
+      "pending_approval": "Wartet auf QC-Freigabe",
+      "rejected": "Abgelehnt"
+    }
   }
 }

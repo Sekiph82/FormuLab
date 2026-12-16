@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MaterialsPage, describeErpRecord } from "./MaterialsPage";
 
-const bridge = { listRecords: vi.fn(), erp: vi.fn() };
+const bridge = { listRecords: vi.fn(), erp: vi.fn(), queue: vi.fn(), commands: vi.fn() };
 vi.mock("@/lib/masterdata", () => ({
   listRecords: (...a: [string]) => bridge.listRecords(...a),
   upsertRecords: vi.fn(),
@@ -13,11 +13,17 @@ vi.mock("@/lib/masterdata", () => ({
   nowIso: () => "2026-01-01T00:00:00.000Z",
 }));
 vi.mock("@/lib/tauri", async (orig) => ({ ...(await orig<typeof import("@/lib/tauri")>()), isTauri: true }));
-vi.mock("@/lib/serverClient", () => ({ serverClientReadErp: (e: string) => bridge.erp(e) }));
+vi.mock("@/lib/serverClient", () => ({
+  serverClientReadErp: (e: string) => bridge.erp(e),
+  serverClientQueueErpCommand: (c: unknown) => bridge.queue(c),
+  serverClientErpCommands: () => bridge.commands(),
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();
   bridge.listRecords.mockResolvedValue([]);
+  bridge.commands.mockResolvedValue({ source: "server", fetchedAt: 1, records: [] });
+  bridge.queue.mockResolvedValue({});
 });
 
 describe("MaterialsPage — ERP replacement", () => {
@@ -80,6 +86,56 @@ describe("MaterialsPage — ERP stock and packaging BOMs (ECO-03.013)", () => {
     expect(screen.queryByRole("button", { name: /Import/ })).not.toBeInTheDocument();
     expect(screen.queryByTestId("erp-records")).not.toBeInTheDocument();
     expect(bridge.erp).not.toHaveBeenCalledWith("stock_balance");
+  });
+});
+
+describe("MaterialsPage — lab movements to the ERP (ECO-03.015)", () => {
+  const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const feed: Record<string, unknown[]> = {
+    stock_balance: [{ recordId: u(1), version: 1, data: { stock_type: "MATERIAL", material_id: u(2), warehouse_id: u(3), lot_id: u(4), quantity_on_hand: "500", quantity_reserved: "0", is_blocked: false } }],
+    material: [{ recordId: u(2), version: 1, data: { code: "RM-SLES-70", uom: "KG" } }],
+    warehouse: [{ recordId: u(3), version: 1, data: { code: "WH-MAIN" } }],
+    lot: [{ recordId: u(4), version: 1, data: { lot_number: "LOT-2611-07" } }],
+  };
+
+  it("sends a stability draw from an ERP lot and lists it as waiting for QC approval", async () => {
+    bridge.erp.mockImplementation(async (e: string) => ({ source: "server", fetchedAt: 1, records: e === "status" ? { verifiedReplacements: ["inventory"] } : feed[e] ?? [] }));
+    bridge.listRecords.mockImplementation(async (c: string) => (c === "inventory" ? [{ code: `ERP-${u(1)}`, materialCode: "SLES-70", warehouse: "WH-MAIN", lot: "LOT-2611-07", quantity: "500", unit: "kg", reservedQuantity: "0", quarantined: false, released: true, coaStatus: "pending", updatedAt: "" }] : []));
+    const user = userEvent.setup();
+    render(<MaterialsPage />);
+    await user.click(await screen.findByRole("button", { name: "Inventory" }));
+    await user.click(await screen.findByRole("button", { name: "Take for lab" }));
+    const dialog = await screen.findByRole("dialog", { name: "Take material for the lab" });
+    expect(dialog).toHaveTextContent("Quantity (kg)");
+    await user.selectOptions(screen.getByRole("combobox"), "STABILITY");
+    await user.type(screen.getByRole("textbox", { name: "Trial or study id" }), "stab-2026-014");
+    await user.type(screen.getByRole("textbox", { name: "Quantity (kg)" }), "0.25");
+    await user.type(screen.getByRole("textbox", { name: "Reason" }), "Fill stability samples");
+    await user.click(screen.getByRole("button", { name: "Send to ERP" }));
+    expect(bridge.queue).toHaveBeenCalledWith({
+      type: "stock.movement",
+      payload: { item: { id: u(2), code: "RM-SLES-70" }, warehouse: { id: u(3), code: "WH-MAIN" }, lot_no: "LOT-2611-07", quantity: { value: "0.25", unit: "kg" }, direction: "out", reason: "Fill stability samples", reason_code: "STABILITY", reference: "stab-2026-014" },
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent(/waits for the ERP QC manager/);
+    bridge.commands.mockResolvedValue({ source: "server", fetchedAt: 2, records: [
+      { id: "c1", type: "stock.movement", state: "pending_approval", result: { status: "pending_approval", approval_request_id: u(601) }, lastError: null, payload: { item: { code: "RM-SLES-70" }, lot_no: "LOT-2611-07", quantity: { value: "0.25", unit: "kg" }, reason_code: "STABILITY", reference: "stab-2026-014" }, createdAt: "", updatedAt: "" },
+      { id: "c2", type: "stock.movement", state: "applied", result: null, lastError: null, payload: { reason_code: "COUNT" }, createdAt: "", updatedAt: "" },
+    ] });
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    const list = await screen.findByRole("region", { name: "Your lab movements" });
+    expect(list).toHaveTextContent("Waiting for QC approval");
+    expect(list).toHaveTextContent(`approval ${u(601)}`);
+    expect(list).not.toHaveTextContent("Booked");
+  });
+
+  it("offers no lab action on local inventory", async () => {
+    bridge.erp.mockResolvedValue({ source: "server", fetchedAt: 1, records: { verifiedReplacements: [] } });
+    bridge.listRecords.mockImplementation(async (c: string) => (c === "inventory" ? [{ code: "INV-1", materialCode: "SLES-70", warehouse: "main", quantity: "5", unit: "kg", reservedQuantity: "0", quarantined: false, released: true, coaStatus: "pending", updatedAt: "" }] : []));
+    const user = userEvent.setup();
+    render(<MaterialsPage />);
+    await user.click(await screen.findByRole("button", { name: "Inventory" }));
+    expect(await screen.findByText("SLES-70")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Take for lab" })).not.toBeInTheDocument();
   });
 });
 

@@ -4216,5 +4216,31 @@
       "refused": "Refused by the ERP",
       "revoked": "Revoked"
     }
+  },
+  "labMovement": {
+    "action": "Take for lab",
+    "title": "Take material for the lab",
+    "kind": "For",
+    "kinds": {
+      "LAB_SAMPLE": "Lab sample",
+      "LAB_TRIAL": "Laboratory trial",
+      "STABILITY": "Stability study"
+    },
+    "reference": "Trial or study id",
+    "quantity": "Quantity ({{unit}})",
+    "reason": "Reason",
+    "note": "The ERP books this only after its QC manager approves. FormuLab's stock changes when the ERP's stock does.",
+    "send": "Send to ERP",
+    "cancel": "Cancel",
+    "close": "Close",
+    "sent": "Sent. It waits for the ERP QC manager's approval.",
+    "recent": "Your lab movements",
+    "approvalId": "approval {{id}}",
+    "state": {
+      "queued": "Queued",
+      "applied": "Booked",
+      "pending_approval": "Waiting for QC approval",
+      "rejected": "Refused"
+    }
   }
 }
