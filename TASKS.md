@@ -8,9 +8,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 
 - Current Milestone: ECO-03
 - Current Sprint: ECO-03-S01
-- Current Task: ECO-03.017 — Stability study results (reviewed only) sent to the ERP as stability_study_result keyed by the source version's release_id
+- Current Task: ECO-03.018 — Availability uses ERP lot retest and QC release status; CoA results, finished-product release specs and the ERP formula release decision are shown and recorded
 - Current Task Status: IN_PROGRESS
-- Next Task: ECO-03.018 — Availability uses ERP lot retest and QC release status; CoA results, finished-product release specs and the ERP formula release decision are shown and recorded
+- Next Task: None
 - Required Actor: CLAUDE
 - Tracking Repository: https://github.com/Sekiph82/FormuLab
 - Tracking Branch: main
@@ -20,9 +20,9 @@ GitHub repository metadata, the tracked branch, and this file are the project-ma
 ## Progress
 
 - Total Tasks: 269
-- Completed Tasks: 267
-- Remaining Tasks: 2
-- Completion: 99.3%
+- Completed Tasks: 268
+- Remaining Tasks: 1
+- Completion: 99.6%
 
 H!veAI derives metrics from the checkbox rows below. These summary numbers are human-readable mirrors and must remain consistent with the ledger.
 
@@ -476,8 +476,8 @@ Consumes the ERP lead's pinned contract v1 (fmcg-erp-system `contracts/`, `docs/
 - [x] ECO-03.014 — Pin ERP contract 1.7.0 (0f1767cf…edfef, fmcg-erp-system 4ce46fc7, hash reproduced over 43 files); keep pilot_batch_result, formula_release_decision, coa_result and product_release_spec as projections; acknowledge applied feed sequences (POST /sync/feed/ack, best effort); validate the 1.7.0 stock reason codes and formula_release.stability_result against the contract fixtures
 - [x] ECO-03.015 — Lab sample draws (LAB_SAMPLE) and lab trial/stability consumption (LAB_TRIAL, STABILITY) sent to the ERP as contract 1.7.0 stock.movement commands from ERP stock rows in Materials > Inventory (out, from the ERP lot, in the material's ERP unit; trial/study id required); pending_approval with the ERP approval_request_id is shown as waiting for QC approval; FormuLab stock changes only with the ERP's (packages/shared/src/engine/labMovement.ts, apps/desktop/src/components/inventory/LabMovementDialog.tsx)
 - [x] ECO-03.016 — Pilot batch results and the ERP's decision on an imported release (contract 1.7.0 pilot_batch_result, formula_release_decision) shown with the release, matched only by the echoed release_id and read from the projections (newer ERP versions replace older; history kept); unmatched release_ids listed at GET /v1/erp/releases/unmatched; shown as ERP production evidence, not a laboratory result; the release, its events and the manual ECO-03.008 entries are unchanged; visible to production engineering, laboratory and production approvers (apps/server/src/erp/releases.ts, apps/desktop/src/components/formula/ErpProductionRecords.tsx)
-- [~] ECO-03.017 — Stability study results (reviewed only) sent to the ERP as stability_study_result keyed by the source version's release_id
-- [ ] ECO-03.018 — Availability uses ERP lot retest and QC release status; CoA results, finished-product release specs and the ERP formula release decision are shown and recorded
+- [x] ECO-03.017 — Reviewed stability studies sent to the ERP as contract 1.7.0 formula_release.stability_result, keyed by the release of the study's saved version (draft-sourced or unreleased studies refused, study must be completed or failed); only reviewed, current results go (left-out count shown); values as measured, codes never rewritten; the sender (stability approver, company IdP subject) attests the review and states conclusion and shelf life; the ERP's answer is shown (packages/shared/src/engine/stabilityErpResult.ts, apps/desktop/src/components/formula/StabilityErpCard.tsx)
+- [~] ECO-03.018 — Availability uses ERP lot retest and QC release status; CoA results, finished-product release specs and the ERP formula release decision are shown and recorded
 
 # COUNCIL-01
 

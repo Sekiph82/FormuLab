@@ -1775,6 +1775,7 @@
     }
   },
   "stability": {
+    "erp": {"title": "Envoyer à l'ERP", "signIn": "Connectez-vous à FormuLab Server avec votre compte d'entreprise pour envoyer cette étude à l'ERP.", "hint": "Envoie les résultats revus de cette étude terminée à l'ERP, avec la libération de sa version de formule. Vous attestez la revue ; l'ERP la conserve avec la libération et ne modifie pas la durée de conservation lui-même.", "counts": "{{sent}} résultats revus seront envoyés ; {{leftOut}} non revus sont exclus.", "conclusion": "Conclusion", "shelfLifeDays": "Durée de conservation (jours)", "justification": "Justification de la durée de conservation", "send": "Envoyer l'étude à l'ERP", "state": {"queued": "En file pour l'ERP.", "applied": "Enregistré par l'ERP avec la libération.", "pending_approval": "En attente d'une approbation ERP.", "rejected": "Refusé par l'ERP"}},
     "heading": "Stability Studies",
     "newTitlePlaceholder": "New study title",
     "skuPlaceholder": "Packaging SKU code",

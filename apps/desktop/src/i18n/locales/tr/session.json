@@ -1775,6 +1775,7 @@
     }
   },
   "stability": {
+    "erp": {"title": "ERP'ye gönder", "signIn": "Bu çalışmayı ERP'ye göndermek için şirket hesabınızla FormuLab Server'a giriş yapın.", "hint": "Bitmiş bu çalışmanın incelenmiş sonuçlarını, formül sürümünün ERP'ye gönderilen kaydıyla birlikte ERP'ye gönderir. İncelemeyi siz onaylarsınız; ERP bunu sürümle birlikte saklar ve raf ömrünü kendisi değiştirmez.", "counts": "{{sent}} incelenmiş sonuç gönderilecek; incelenmemiş {{leftOut}} sonuç dışarıda kalır.", "conclusion": "Sonuç", "shelfLifeDays": "Raf ömrü (gün)", "justification": "Raf ömrü gerekçesi", "send": "Çalışmayı ERP'ye gönder", "state": {"queued": "ERP için sırada.", "applied": "ERP sürümle birlikte kaydetti.", "pending_approval": "ERP onayı bekleniyor.", "rejected": "ERP reddetti"}},
     "heading": "Stabilite Çalışmaları",
     "newTitlePlaceholder": "Yeni çalışma başlığı",
     "skuPlaceholder": "Ambalaj SKU kodu",

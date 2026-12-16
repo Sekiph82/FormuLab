@@ -150,4 +150,20 @@ describe("commands to the ERP", () => {
     answers.push([200, { command_id: "x", status: "pending_approval", entity: "supplier_price", record_id: ref(401, "x").id }]);
     expect(await commands.refreshPending(0)).toBe(1);
   });
+
+  it("keeps the ERP's pending approval of a lab movement and only lets stability approvers send studies (contract 1.7.0)", async () => {
+    answers.push([200, { command_id: ref(1, "x").id, status: "pending_approval", approval_request_id: ref(601, "x").id }]);
+    const lab = { item: ref(2, "RM-SLES-70"), warehouse: ref(7, "WH-MAIN"), lot_no: "LOT-2611-07", quantity: { value: "0.25", unit: "kg" }, direction: "out", reason: "Stability samples", reason_code: "STABILITY", reference: "stab-1" };
+    const sent = await post("store", "formulab-lab-00000000001", { type: "stock.movement", payload: lab });
+    expect(sent.status).toBe(202);
+    expect(sent.json).toMatchObject({ state: "pending_approval", result: { approval_request_id: ref(601, "x").id }, payload: { reason_code: "STABILITY", lot_no: "LOT-2611-07" } });
+    expect(received[received.length - 1]!.body.payload).toMatchObject({ reason_code: "STABILITY", reference: "stab-1" });
+    // A unit the ERP cannot convert comes back refused with its code.
+    answers.push([200, { command_id: ref(1, "x").id, status: "rejected", error: { error: "unit", code: "unit_mismatch", detail: "mL is not convertible to KG", retryable: false, correlation_id: "c" } }]);
+    const mismatch = await post("store", "formulab-lab-00000000002", { type: "stock.movement", payload: { ...lab, quantity: { value: "250", unit: "mL" } } });
+    expect(mismatch.json).toMatchObject({ state: "rejected", lastError: "mL is not convertible to KG" });
+    const study = { release_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", study_id: "stab-1", status: "completed", has_open_critical_failure: false, reviewer: { user_id: SUBJECT, display_name: "X" }, reviewed_at: "2026-12-15T09:00:00Z",
+      conditions: [{ code: "25C", label: "25C" }], time_points: [{ code: "INITIAL", days_from_start: 0 }], results: [{ condition_code: "25C", time_point_code: "INITIAL", test_code: "PH", pass_fail: "pass" }] };
+    expect((await post("res", "formulab-stab-00000000001", { type: "formula_release.stability_result", payload: study })).status).toBe(403);
+  });
 });

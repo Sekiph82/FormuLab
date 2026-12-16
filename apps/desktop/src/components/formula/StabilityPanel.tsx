@@ -55,6 +55,7 @@ import { InfoTooltip } from "@/components/help/InfoTooltip";
 import { AttachmentField } from "./AttachmentField";
 import { ExclusionExplorer } from "./ExclusionExplorer";
 import { ResultHistoryBrowser } from "./ResultHistoryBrowser";
+import { StabilityErpCard } from "./StabilityErpCard";
 import { downloadBlob, downloadText } from "@/lib/download";
 import { buildXlsxBlob } from "@/lib/xlsx";
 
@@ -564,6 +565,10 @@ export function StabilityPanel({
                 </button>
               ))}
             </div>
+
+            {(selectedStudy.status === "completed" || selectedStudy.status === "failed") && (
+              <StabilityErpCard study={selectedStudy} results={results.filter((r) => r.studyId === selectedStudy.id)} failures={studyFailures} />
+            )}
 
             {selectedStudy.testRequirementSnapshot && (
               <div className="mb-3">

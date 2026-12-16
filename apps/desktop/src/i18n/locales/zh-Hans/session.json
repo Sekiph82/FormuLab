@@ -1775,6 +1775,7 @@
     }
   },
   "stability": {
+    "erp": {"title": "发送到 ERP", "signIn": "请使用公司账户登录 FormuLab Server，以将此研究发送到 ERP。", "hint": "将此已完成研究的已审核结果连同其配方版本的发布一起发送到 ERP。您对审核负责；ERP 将其与发布一起保存，不会自行更改保质期。", "counts": "将发送 {{sent}} 个已审核结果；{{leftOut}} 个未审核结果不发送。", "conclusion": "结论", "shelfLifeDays": "保质期（天）", "justification": "保质期依据", "send": "将研究发送到 ERP", "state": {"queued": "等待发送到 ERP。", "applied": "ERP 已与发布一起保存。", "pending_approval": "等待 ERP 批准。", "rejected": "ERP 已拒绝"}},
     "heading": "Stability Studies",
     "newTitlePlaceholder": "New study title",
     "skuPlaceholder": "Packaging SKU code",

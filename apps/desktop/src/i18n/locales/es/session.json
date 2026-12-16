@@ -1775,6 +1775,7 @@
     }
   },
   "stability": {
+    "erp": {"title": "Enviar al ERP", "signIn": "Inicie sesión en FormuLab Server con su cuenta de empresa para enviar este estudio al ERP.", "hint": "Envía los resultados revisados de este estudio terminado al ERP, con la liberación de su versión de fórmula. Usted da fe de la revisión; el ERP la guarda con la liberación y no cambia la vida útil por sí mismo.", "counts": "Se enviarán {{sent}} resultados revisados; {{leftOut}} sin revisar quedan fuera.", "conclusion": "Conclusión", "shelfLifeDays": "Vida útil (días)", "justification": "Justificación de la vida útil", "send": "Enviar estudio al ERP", "state": {"queued": "En cola para el ERP.", "applied": "Guardado por el ERP con la liberación.", "pending_approval": "Esperando una aprobación del ERP.", "rejected": "Rechazado por el ERP"}},
     "heading": "Stability Studies",
     "newTitlePlaceholder": "New study title",
     "skuPlaceholder": "Packaging SKU code",

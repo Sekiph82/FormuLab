@@ -420,6 +420,8 @@ export function createApp(config: ServerConfig = {}): Server {
           if (!isErpCommandType(body?.type)) throw new HttpError(400, "unknown_command", "FormuLab does not send this command type to the ERP.");
           const area = ERP_COMMAND_RULES[body.type].area;
           if (!allowed(area, "create") && !allowed(area, "edit")) return deny(403, "forbidden", "Your role cannot send this command to the ERP.");
+          // ECO-03.017: the sender attests the review of the stability study, so it takes a stability approver.
+          if (body.type === "formula_release.stability_result" && !allowed("stability", "approve")) return deny(403, "forbidden", "Only a stability approver can send a reviewed study to the ERP.");
           try {
             return send(202, await commands.submit(user, body as never, key));
           } catch (e) {

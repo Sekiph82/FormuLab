@@ -1775,6 +1775,7 @@
     }
   },
   "stability": {
+    "erp": {"title": "ERPに送信", "signIn": "この試験をERPに送信するには、会社アカウントでFormuLab Serverにサインインしてください。", "hint": "完了したこの試験のレビュー済み結果を、処方バージョンのリリースとともにERPに送信します。レビューはあなたが保証します。ERPはリリースとともに保存し、保存期間を自ら変更しません。", "counts": "レビュー済み {{sent}} 件を送信します。未レビューの {{leftOut}} 件は除外されます。", "conclusion": "結論", "shelfLifeDays": "保存期間（日）", "justification": "保存期間の根拠", "send": "試験をERPに送信", "state": {"queued": "ERP送信待ち。", "applied": "ERPがリリースとともに保存しました。", "pending_approval": "ERPの承認待ち。", "rejected": "ERPが却下"}},
     "heading": "Stability Studies",
     "newTitlePlaceholder": "New study title",
     "skuPlaceholder": "Packaging SKU code",
